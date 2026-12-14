@@ -3,22 +3,22 @@ using System.Collections.Generic;
 
 namespace Within.Core
 {
-    // Bounded lookahead over canonical board states: no score-dependent difficulty.
+    // Bounded lookahead with a fixed, transparent progression based on current score.
     public static class SmartGenerator
     {
-        public static Piece[] Generate(Piece[] board, Func<uint> next)
+        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0)
         {
-            Piece[] best = null;
-            int bestValue = int.MinValue;
+            var options = new List<(Piece[] tray, int value)>();
+            int level = Difficulty(score);
             int occupied = 0;
             foreach (var p in board) if (p != null) occupied++;
-            for (int attempt = 0; attempt < 18; attempt++)
+            for (int attempt = 0; attempt < 12; attempt++)
             {
                 var candidate = new Piece[3];
                 for (int i = 0; i < 3; i++)
                 {
                     var existing = board[(int)(next() % (uint)board.Length)];
-                    if (existing != null && next() % 100 < (occupied >= 6 ? 75u : 45u))
+                    if (existing != null && next() % 100 < (occupied >= 7 ? 35u : (uint)(25 - level * 5)))
                     {
                         int size = existing.Inner > 0 && (existing.Outer == 3 || next()%2 == 0)
                             ? existing.Inner - 1 : existing.Outer + 1;
@@ -29,9 +29,25 @@ namespace Within.Core
                     candidate[i] = new Piece((Shape)(n/4),n%4,n%4);
                 }
                 int value = Evaluate(board,candidate);
-                if(value > bestValue){bestValue=value;best=candidate;}
+                options.Add((candidate,value));
             }
-            return best;
+            return Choose(options, next, level);
+        }
+
+        public static int Difficulty(long score) => score < 500 ? 0 : score < 1500 ? 1 : score < 3500 ? 2 : 3;
+
+        private static Piece[] Choose(List<(Piece[] tray,int value)> options, Func<uint> next, int level)
+        {
+            options.Sort((a,b)=>a.value.CompareTo(b.value));
+            var playable=options.FindAll(o=>o.value>=330);
+            // Prefer a proven full-tray route when one is found. Choose from harder
+            // candidates rather than maximizing free space on every refill.
+            if(playable.Count==0)return options[options.Count-1].tray;
+            int min=level==0 ? playable.Count/2 : 0;
+            int max=level==0 ? playable.Count : level==1 ? Math.Max(1,(playable.Count*3+3)/4) : Math.Max(1,(playable.Count+1)/2);
+            if(level==3)max=Math.Max(1,(playable.Count+3)/4);
+            // A full board still receives a proven route if available; no rescue bonus.
+            return playable[min+(int)(next()%(uint)(max-min))].tray;
         }
 
         // Slots are interchangeable under current rules.
