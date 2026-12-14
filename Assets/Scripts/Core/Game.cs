@@ -89,7 +89,7 @@ namespace Within.Core
         }
         private void Refill()
         {
-            var next = SmartGenerator.Generate(board, Next);
+            var next = SmartGenerator.Generate(board, Next, Score);
             Array.Copy(next, tray, TraySize);
         }
         public bool Move(bool fromTray, int source, int target)
