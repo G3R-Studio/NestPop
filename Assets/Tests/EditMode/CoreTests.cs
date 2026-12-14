@@ -41,4 +41,24 @@ public class CoreTests
         for(int i=0;i<3;i++) Assert.AreEqual(a.Tray(i).ToString(),b.Tray(i).ToString());
         Assert.IsFalse(a.IsOver);
     }
+
+    [Test] public void GeneratorRecognizesCompletionOnFullBoard()
+    {
+        var board = new Piece[9];
+        for(int i=0;i<9;i++) board[i]=new Piece(Shape.Square,3,1);
+        var tray = new[]{new Piece(Shape.Square,0,0),new Piece(Shape.Square,0,0),new Piece(Shape.Square,0,0)};
+        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),330);
+        Assert.Less(SmartGenerator.Evaluate(board,new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)}),100);
+    }
+    [Test] public void GeneratorDoesNotMutateBoard()
+    {
+        var board = new Piece[9];
+        board[0]=new Piece(Shape.Circle,3,2);
+        var original=board[0];
+        uint seed=7;
+        var tray=SmartGenerator.Generate(board,()=>{seed=unchecked(seed*1664525u+1013904223u);return seed;});
+        Assert.AreEqual(3,tray.Length);
+        Assert.AreSame(original,board[0]);
+        for(int i=1;i<9;i++)Assert.IsNull(board[i]);
+    }
 }
