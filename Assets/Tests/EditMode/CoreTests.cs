@@ -83,4 +83,14 @@ public class CoreTests
         Assert.IsFalse(Game.TryLoad(snapshot,out var restored));
         Assert.IsNull(restored);
     }
+
+    [TestCase(0,0)]
+    [TestCase(499,0)]
+    [TestCase(500,1)]
+    [TestCase(1500,2)]
+    [TestCase(3500,3)]
+    public void DifficultyThresholds(long score,int expected)
+    {
+        Assert.AreEqual(expected,SmartGenerator.Difficulty(score));
+    }
 }
