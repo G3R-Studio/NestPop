@@ -7,6 +7,11 @@ namespace Within.Presentation
     public sealed class Prototype : MonoBehaviour
     {
         private Game game;
+        private PlayerStatistics stats;
+        private Vector2 historyScroll;
+        private float checkpoint;
+        private Piece logo;
+        private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
         private bool fromTray, over;
         private float flashTime;
@@ -22,7 +27,7 @@ namespace Within.Presentation
         private AudioClip pickClip, mergeClip, clearClip;
         private bool sound = true, vibration = true;
         private bool learned;
-        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End }
+        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -54,6 +59,8 @@ namespace Within.Presentation
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
             long.TryParse(PlayerPrefs.GetString("within.best","0"),out best);
+            stats=PlayerStatistics.Load();
+            logo=new Piece(Shape.Square,3,1);
             panel = MakePanel();
             backdrop=MakeBackdrop(); tile=MakeTile(); glow=MakeGlow();
             for(int s=0;s<3;s++) for(int n=0;n<4;n++)
@@ -71,13 +78,26 @@ namespace Within.Presentation
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
             { over=game.IsOver; best=System.Math.Max(best,game.Score); hasSession=!over; }
             else { game=null; hasSession=false; }
+            if(hasSession && !stats.active){stats.Start();stats.current.score=game.Score;}
+            if(!hasSession && stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
+            stats.Save();PlayerPrefs.Save();
             Navigate(Page.Home);
+        }
+        private void Update()
+        {
+            if(page==Page.Play && !InLesson && !over && stats!=null)
+            {
+                stats.Tick(Time.unscaledDeltaTime);
+                checkpoint+=Time.unscaledDeltaTime;
+                if(checkpoint>=15f){checkpoint=0;Persist();}
+            }
         }
         private void Persist()
         {
             if(game==null||InLesson)return;
             PlayerPrefs.SetString(SaveKey,game.Save());
             PlayerPrefs.SetString("within.best",best.ToString());
+            stats.Save();
             PlayerPrefs.Save();
         }
         private static AudioClip Tone(string name,float start,float end,float duration)
@@ -99,6 +119,8 @@ namespace Within.Presentation
         {if(sound&&audioSource!=null)audioSource.PlayOneShot(clip);}
         private void Restart()
         {
+            if(stats.active && game!=null)stats.Finish(game.Score,true);
+            stats.Start();checkpoint=0;
             game = new Game(unchecked((uint)System.Environment.TickCount));
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;
@@ -312,7 +334,7 @@ namespace Within.Presentation
                     if(vibration)Handheld.Vibrate();
                     #endif
                 }
-                if(!InLesson){best=System.Math.Max(best,game.Score);Persist();}
+                if(!InLesson){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);best=System.Math.Max(best,game.Score);Persist();}
             }
         }
         private void Handle(Event e)
@@ -332,7 +354,7 @@ namespace Within.Presentation
             {Drop(Hit(pointer,false));source=hover=-1;e.Use();}
         }
         private void Fill(Rect r,Color color,Texture texture)
-        {var old=GUI.color;GUI.color=color;GUI.DrawTexture(r,texture);GUI.color=old;}
+        {if(Event.current.type!=EventType.Repaint)return;var old=GUI.color;GUI.color=color;GUI.DrawTexture(r,texture);GUI.color=old;}
         private void DrawPiece(Piece p,Rect r,float alpha=1)
         {
             if(p==null)return;
@@ -418,14 +440,15 @@ namespace Within.Presentation
             if(page==Page.Home)
             {
                 float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
-                DrawPiece(new Piece(Shape.Square,3,1),Around(new Vector2(180,172),156*pulse));
+                DrawPiece(logo,Around(new Vector2(180,172),156*pulse));
                 GUI.Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
                 GUI.Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 GUI.Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
                 if(Action(new Rect(45,430,270,54),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
                 {if(hasSession)Navigate(Page.Play);else if(!tutorialDone)BeginTutorial();else Restart();}
                 if(hasSession&&Action(new Rect(45,494,270,48),T("New game","Новая игра")))NewRequest();
-                if(Action(new Rect(45,552,270,48),T("Settings","Настройки")))Settings();
+                if(Action(new Rect(45,552,270,42),T("Settings","Настройки")))Settings();
+                if(Action(new Rect(45,602,270,42),T("Statistics","Статистика"))){statsReturn=Page.Home;historyScroll=Vector2.zero;Navigate(Page.Statistics);}
             }
             else if(page==Page.Settings)
             {
@@ -453,6 +476,29 @@ namespace Within.Presentation
                 GUI.Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
                 if(Action(new Rect(45,325,270,54),T("New game","Новая игра"),true))Restart();
                 if(Action(new Rect(45,389,270,54),T("Cancel","Отмена")))Navigate(confirmReturn);
+            }
+            else if(page==Page.Statistics)
+            {
+                GUI.Label(new Rect(0,82,360,45),T("Statistics","Статистика"),menuTitle);
+                int matches=stats.completed+stats.abandoned;
+                string[] labels={T("Finished / restarted","Завершено / сброшено"),T("Average score","Средний счёт"),T("Max combo","Макс. комбо"),T("Cleared stacks","Уничтожено фигур"),T("Play time (min)","Время игры (мин)")};
+                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":(stats.totalScore/matches).ToString("N0"),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60).ToString("N1")};
+                for(int i=0;i<labels.Length;i++)
+                {
+                    Rounded(new Rect(24,138+i*42,312,38),new Color32(29,43,65,255));
+                    GUI.Label(new Rect(30,138+i*42,190,38),labels[i],caption);
+                    GUI.Label(new Rect(220,138+i*42,110,38),values[i],heading);
+                }
+                GUI.Label(new Rect(0,355,360,30),T("LAST 20 MATCHES","ПОСЛЕДНИЕ 20 ПАРТИЙ"),smallCaps);
+                if(stats.history.Count==0)GUI.Label(new Rect(0,395,360,30),T("No matches yet","Пока нет завершённых партий"),caption);
+                historyScroll=GUI.BeginScrollView(new Rect(24,390,312,210),historyScroll,new Rect(0,0,290,Mathf.Max(210,stats.history.Count*40)));
+                for(int i=0;i<stats.history.Count;i++)
+                {
+                    var match=stats.history[i];
+                    GUI.Label(new Rect(0,i*40,290,38),match.date+"  •  "+match.score.ToString("N0")+"  •  "+(match.abandoned?T("Restart","Сброс"):T("End","Конец")),caption);
+                }
+                GUI.EndScrollView();
+                if(Action(new Rect(45,610,270,40),T("Back","Назад"),true))Navigate(statsReturn);
             }
             else if(page==Page.End)
             {
