@@ -45,12 +45,8 @@ namespace Within.Core
         }
         private void Refill()
         {
-            for (int i = 0; i < TraySize; i++)
-            {
-                var shape = (Shape)(Next() % 3);
-                int size = (int)(Next() % 4);
-                tray[i] = new Piece(shape, size, size);
-            }
+            var next = SmartGenerator.Generate(board, Next);
+            Array.Copy(next, tray, TraySize);
         }
         public bool Move(bool fromTray, int source, int target)
         {
