@@ -38,6 +38,50 @@ namespace Within.Core
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
         public Game(uint seed) { rng = seed == 0 ? 1u : seed; Refill(); }
+        // Versioned, deterministic snapshot; no Unity dependencies.
+        public string Save()
+        {
+            return string.Join(";", new[]{"1",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode))});
+        }
+        private static string Encode(Piece p) => p == null ? "-" : p.ToString();
+        private static Piece Decode(string s)
+        {
+            if(s=="-")return null;
+            var fields=s.Split(':');
+            if(fields.Length!=3)throw new FormatException();
+            var p=new Piece((Shape)int.Parse(fields[0]),int.Parse(fields[1]),int.Parse(fields[2]));
+            if(p.Complete)throw new FormatException();
+            return p;
+        }
+        private Game() {}
+        public static bool TryLoad(string snapshot,out Game game)
+        {
+            game=null;
+            if(string.IsNullOrEmpty(snapshot)||snapshot.Length>4096)return false;
+            try
+            {
+                var f=snapshot.Split(';');
+                if(f.Length!=6||f[0]!="1")return false;
+                var restored=new Game{rng=uint.Parse(f[1]),Score=long.Parse(f[2]),Combo=int.Parse(f[3])};
+                if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
+                var b=f[4].Split(',');var t=f[5].Split(',');
+                if(b.Length!=BoardSize||t.Length!=TraySize)return false;
+                for(int i=0;i<BoardSize;i++)restored.board[i]=Decode(b[i]);
+                for(int i=0;i<TraySize;i++)
+                {
+                    var p=Decode(t[i]);
+                    if(p!=null&&p.Outer!=p.Inner)return false;
+                    restored.tray[i]=p;
+                }
+                if(restored.tray.All(p=>p==null))return false;
+                game=restored;return true;
+            }
+            catch(FormatException){return false;}
+            catch(OverflowException){return false;}
+            catch(ArgumentException){return false;}
+        }
         private uint Next()
         {
             rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
