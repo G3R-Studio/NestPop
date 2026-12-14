@@ -25,6 +25,13 @@ namespace Within.Presentation
         private enum Page { Home, Play, Pause, Settings, ConfirmNew, End }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
+        private bool tutorialDone;
+        private int lesson=-1;
+        private Game regularGame;
+        private bool regularOver, regularSession;
+        private Page lessonReturn;
+        private float lessonTime;
+        private bool InLesson => lesson>=0;
         
         private GUIStyle menuTitle, menuButton, primaryButton;
         private string T(string en,string ru)=>russian?ru:en;
@@ -55,6 +62,7 @@ namespace Within.Presentation
             vibration=PlayerPrefs.GetInt("within.vibration",1)!=0;
             learned=PlayerPrefs.GetInt("within.learned",0)!=0;
             russian=PlayerPrefs.GetInt("within.ru",0)!=0;
+            tutorialDone=PlayerPrefs.GetInt("within.tutorial.v1",0)!=0;
             audioSource=gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake=false;
             pickClip=Tone("Pick",520,680,0.07f);
@@ -67,7 +75,7 @@ namespace Within.Presentation
         }
         private void Persist()
         {
-            if(game==null)return;
+            if(game==null||InLesson)return;
             PlayerPrefs.SetString(SaveKey,game.Save());
             PlayerPrefs.SetString("within.best",best.ToString());
             PlayerPrefs.Save();
@@ -95,6 +103,71 @@ namespace Within.Presentation
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;
             hasSession=true; Persist(); Navigate(Page.Play);
+        }
+        // Fixed scenarios use the same validated snapshot and move rules as normal play.
+        private static readonly string[] LessonBoards={
+            "-,-,-,-,-,-,-,-,-",
+            "-,-,-,-,0:1:1,-,-,-,-",
+            "1:3:2,-,-,-,1:1:0,-,-,-,-",
+            "-,-,-,-,2:3:1,-,-,-,-",
+            "0:3:1,1:2:2,2:3:2,1:0:0,2:1:1,0:2:2,2:0:0,1:3:3,0:1:1"
+        };
+        private static readonly string[] LessonTrays={
+            "0:3:3,1:2:2,2:1:1",
+            "0:0:0,1:3:3,2:2:2",
+            "0:1:1,2:2:2,0:0:0",
+            "2:0:0,1:1:1,0:2:2",
+            "0:0:0,1:1:1,2:2:2"
+        };
+        private static int LessonTarget(int step)=>step==4?0:4;
+        private void BeginTutorial()
+        {
+            regularGame=game;regularOver=over;regularSession=hasSession;lessonReturn=page;
+            LoadLesson(0);
+        }
+        private void LoadLesson(int step)
+        {
+            string snapshot="1;7;0;0;"+LessonBoards[step]+";"+LessonTrays[step];
+            if(!Game.TryLoad(snapshot,out var demo)){EndTutorial(false);return;}
+            lesson=step;game=demo;over=false;source=hover=flash=moveTarget=-1;
+            moving=completed=destinationBefore=null;moveTime=-10;
+            trayTime=lessonTime=Time.unscaledTime;Navigate(Page.Play);
+        }
+        private void EndTutorial(bool finished)
+        {
+            game=regularGame;over=regularOver;hasSession=regularSession;lesson=-1;
+            regularGame=null;source=hover=flash=moveTarget=-1;moveTime=-10;
+            moving=completed=destinationBefore=null;
+            if(finished){tutorialDone=true;PlayerPrefs.SetInt("within.tutorial.v1",1);PlayerPrefs.Save();}
+            Navigate(lessonReturn);
+        }
+        private string LessonHint()
+        {
+            switch(lesson)
+            {
+                case 0:return T("Drag the blue ring to the center","Перетащи синее кольцо в центр");
+                case 1:return T("Put the small core inside the ring","Вложи ядро внутрь кольца");
+                case 2:return T("Merge the two stacks","Объедини две конструкции");
+                case 3:return T("Complete all four layers","Собери четыре слоя");
+                default:return T("Free space on the full board","Освободи место на полном поле");
+            }
+        }
+        private bool LessonSource(bool tray,int i)=>!InLesson||(lesson==2?!tray&&i==0:tray&&i==0);
+        private void LessonGuide()
+        {
+            if(!InLesson)return;
+            var a=lesson==2?BoardRect(0):TrayRect(0);
+            var b=BoardRect(LessonTarget(lesson));
+            float pulse=.35f+.25f*Mathf.Sin(Time.unscaledTime*5);
+            Fill(a,new Color(.4f,.7f,1,pulse),panel);
+            Fill(b,new Color(.35f,1,.75f,pulse),panel);
+            if(source<0)
+            {
+                float t=Mathf.PingPong((Time.unscaledTime-lessonTime)*.75f,1);
+                var p=Vector2.Lerp(a.center,b.center,t);
+                Fill(Around(p,24),new Color(1,1,1,.7f),glow);
+                Fill(Around(p,8),Color.white,panel);
+            }
         }
         private static Texture2D MakePanel()
         {
@@ -201,7 +274,7 @@ namespace Within.Presentation
         private bool Legal(int i)
         {
             var p=Held();
-            return p!=null && i>=0 && (fromTray||i!=source) &&
+            return p!=null && i>=0 && (!InLesson||i==LessonTarget(lesson)) && (fromTray||i!=source) &&
                 (game.Board(i)==null||Piece.Join(p,game.Board(i))!=null);
         }
         private void Drop(int i)
@@ -215,7 +288,7 @@ namespace Within.Presentation
             if(refill)for(int j=0;j<3;j++)if(j!=source&&game.Tray(j)!=null)refill=false;
             if(game.Move(fromTray,source,i))
             {
-                over=game.IsOver;hasSession=!over;
+                over=game.IsOver;if(!InLesson)hasSession=!over;
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
                 moving=held;destinationBefore=before;completed=result.Complete?result:null;
                 gain=game.Score-old;
@@ -224,25 +297,24 @@ namespace Within.Presentation
                 if(completed!=null)
                 {
                     flash=i;flashTime=moveTime;
-                    learned=true;PlayerPrefs.SetInt("within.learned",1);
+                    if(!InLesson){learned=true;PlayerPrefs.SetInt("within.learned",1);}
                     #if UNITY_ANDROID || UNITY_IOS
                     if(vibration)Handheld.Vibrate();
                     #endif
                 }
-                best=System.Math.Max(best,game.Score);
-                Persist();
+                if(!InLesson){best=System.Math.Max(best,game.Score);Persist();}
             }
         }
         private void Handle(Event e)
         {
-            if(over)return;
+            if(over||(InLesson&&moveTarget>=0))return;
             if(source<0 && Time.unscaledTime-moveTime<0.20f)return;
             pointer=e.mousePosition;
             if(e.type==EventType.MouseDown && e.button==0)
             {
                 int t=Hit(pointer,true), b=Hit(pointer,false);
-                if(t>=0 && game.Tray(t)!=null){source=t;fromTray=true;Play(pickClip);e.Use();}
-                else if(b>=0 && game.Board(b)!=null){source=b;fromTray=false;Play(pickClip);e.Use();}
+                if(t>=0 && LessonSource(true,t) && game.Tray(t)!=null){source=t;fromTray=true;Play(pickClip);e.Use();}
+                else if(b>=0 && LessonSource(false,b) && game.Board(b)!=null){source=b;fromTray=false;Play(pickClip);e.Use();}
             }
             else if(e.type==EventType.MouseDrag && source>=0)
             {hover=Hit(pointer,false);e.Use();}
@@ -308,9 +380,26 @@ namespace Within.Presentation
         {
             source=hover=-1; page=next;
         }
+        // Nine-slice the rounded texture to preserve corner radius on wide buttons.
+        private void Rounded(Rect r,Color color)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            float k=Mathf.Min(12,Mathf.Min(r.width,r.height)*.5f);
+            float[] xx={r.x,r.x+k,r.xMax-k,r.xMax};
+            float[] yy={r.y,r.y+k,r.yMax-k,r.yMax};
+            float[] uv={0,0.25f,0.75f,1};
+            var old=GUI.color;GUI.color=color;
+            for(int y=0;y<3;y++)for(int x=0;x<3;x++)
+            {
+                var dst=new Rect(xx[x],yy[y],xx[x+1]-xx[x],yy[y+1]-yy[y]);
+                var src=new Rect(uv[x],1-uv[y+1],uv[x+1]-uv[x],uv[y+1]-uv[y]);
+                if(dst.width>0&&dst.height>0)GUI.DrawTextureWithTexCoords(dst,panel,src,true);
+            }
+            GUI.color=old;
+        }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            Fill(r,primary?new Color32(99,151,248,255):new Color32(29,43,65,255),panel);
+            Rounded(r,primary?new Color32(99,151,248,255):new Color32(29,43,65,255));
             return GUI.Button(r,label,primary?primaryButton:menuButton);
         }
         private void NewRequest()
@@ -330,7 +419,7 @@ namespace Within.Presentation
                 GUI.Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 GUI.Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
                 if(Action(new Rect(45,430,270,54),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
-                {if(hasSession)Navigate(Page.Play);else Restart();}
+                {if(hasSession)Navigate(Page.Play);else if(!tutorialDone)BeginTutorial();else Restart();}
                 if(hasSession&&Action(new Rect(45,494,270,48),T("New game","Новая игра")))NewRequest();
                 if(Action(new Rect(45,552,270,48),T("Settings","Настройки")))Settings();
             }
@@ -343,6 +432,7 @@ namespace Within.Presentation
                 {vibration=!vibration;PlayerPrefs.SetInt("within.vibration",vibration?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,373,270,54),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("within.ru",russian?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(45,437,270,54),T("Tutorial","Обучение")))BeginTutorial();
                 if(Action(new Rect(45,505,270,54),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
@@ -391,16 +481,18 @@ namespace Within.Presentation
             var previous=GUI.matrix;
             Fill(new Rect(0,0,Screen.width,Screen.height),Color.white,backdrop);
             GUI.matrix=Matrix4x4.TRS(new Vector3(safe.x+(safe.width-360*scale)/2,Screen.height-safe.yMax+(safe.height-660*scale)/2,0),Quaternion.identity,new Vector3(scale,scale,1));
-            if(page==Page.Play && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
+            if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
+            {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
+            if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
             {
                 DrawMenu();GUI.matrix=previous;return;
             }
             Handle(Event.current);
-            if(Action(new Rect(296,12,44,32),"II")){Navigate(Page.Pause);GUI.matrix=previous;return;}
+            if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);GUI.matrix=previous;return;}
             GUI.Label(new Rect(0,12,360,32),"W I T H I N",heading);
-            Fill(new Rect(112,46,136,24),new Color32(25,36,55,255),panel);
-            GUI.Label(new Rect(112,46,136,24),T("BEST  ","РЕКОРД  ")+best.ToString("N0"),smallCaps);
+            Rounded(new Rect(112,46,136,24),new Color32(25,36,55,255));
+            GUI.Label(new Rect(112,46,136,24),InLesson?T("LESSON ","УРОК ")+(lesson+1)+"/5":T("BEST  ","РЕКОРД  ")+best.ToString("N0"),smallCaps);
             GUI.Label(new Rect(0,69,360,58),game.Score.ToString("N0"),scoreStyle);
             GUI.Label(new Rect(0,130,360,24),game.Combo>0?T("COMBO x","КОМБО x")+game.Combo:T("NEST  /  COMPLETE  /  CLEAR","ВЛОЖИ  /  СОБЕРИ  /  ОЧИСТИ"),game.Combo>0?comboStyle:smallCaps);
             Fill(new Rect(14,154,332,332),new Color32(10,17,29,220),panel);
@@ -428,8 +520,8 @@ namespace Within.Presentation
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
                 DrawPiece(game.Tray(i),Around(r.center,94*(0.6f+0.4f*appear)),(fromTray&&source==i?0.25f:1f)*appear);
             }
-            GUI.Label(new Rect(0,604,360,24),learned?T("Drag matching shapes together","Соединяй одинаковые формы"):T("Fill all four layers","Собери все четыре слоя"),caption);
-            if(Action(new Rect(115,630,130,26),T("Pause","Пауза")))Navigate(Page.Pause);
+            GUI.Label(new Rect(0,604,360,24),InLesson?LessonHint():learned?T("Drag matching shapes together","Соединяй одинаковые формы"):T("Fill all four layers","Собери все четыре слоя"),caption);
+            LessonGuide();
             if(Held()!=null)DrawPiece(Held(),new Rect(pointer.x-50,pointer.y-50,100,100),0.9f);
             GUI.matrix=previous;
         }
@@ -443,6 +535,6 @@ namespace Within.Presentation
             foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
         }
         private void OnApplicationFocus(bool focus){if(!focus){source=hover=-1;Persist();}}
-        private void OnApplicationPause(bool paused){if(paused){source=hover=-1;Persist();if(page==Page.Play&&!over)Navigate(Page.Pause);}}
+        private void OnApplicationPause(bool paused){if(paused){source=hover=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
