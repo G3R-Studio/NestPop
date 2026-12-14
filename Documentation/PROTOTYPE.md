@@ -1,4 +1,4 @@
-# Prototype 0.0.7
+# Prototype 0.0.8
 
 Open the existing Unity project (editor version in ProjectSettings/ProjectVersion.txt), pull main, and enter Play Mode. Drag equal shapes with adjacent size ranges together. Complete all four layers to clear a construction. Green slots accept the held piece. The board-aware generator from 0.0.3 is unchanged.
 
@@ -14,3 +14,6 @@ Procedurally generated beveled shape textures at 256x256, directional highlights
 
 ## Navigation update 0.0.7
 Home, Continue, New Game with confirmation, Pause, Settings, Game Over; persisted English/Russian choice and sound/vibration preferences. Automatic pause on application suspension. Revised square geometry, enlarged tray and custom IMGUI buttons. Existing game rules, difficulty and snapshot format remain unchanged. Canvas migration and animated page transitions are not implemented yet. Unity compilation and device tests remain unverified.
+
+## Tutorial and polish 0.0.8
+Five fixed guided scenarios using the real Game snapshot and move rules. Tutorial state is isolated from regular session and best score. New players without an active save enter tutorial on Play; completion returns to the originating screen; Settings allows replay. X exits without marking completion. Nine-slice custom buttons preserve corners; redundant lower pause removed. English/Russian hints. IMGUI remains in use; Canvas migration, custom font and page transitions remain pending. Verify all five lessons, cancel/resume, saved game isolation and mobile touch in Unity; compilation not run here.
