@@ -1,12 +1,10 @@
-# Prototype 0.0.1 — source preview
+# Prototype 0.0.2 — geometric UI
 
 ## Run
-Install Unity 6 with Android Build Support if needed. Create a fresh Unity 6 2D project and copy the repository Assets folder into it (merge folders). Install Unity Test Framework via Package Manager. Open any empty scene and enter Play Mode; the bootstrap creates a temporary interface automatically. Run EditMode tests in Test Runner.
-
-This repository is not yet a complete Unity project: Packages, ProjectSettings and generated .meta files are not pinned. No APK or iOS build is provided. No Unity execution or compilation has been verified yet.
+Use the existing Unity 6 project and replace Assets/Scripts/Presentation/Prototype.cs with the updated repository file. For a fresh project, create a Unity 6 2D project and copy Assets into it. Open an empty scene and enter Play Mode. Install Unity Test Framework for EditMode tests.
 
 ## Controls
-Tap a tray or board piece, then tap a board destination. Equal shapes with contiguous size ranges merge in either direction. A complete 3→0 chain clears. The prototype uses numeric size labels rather than final geometry, and tap rather than drag. Nine root slots, three tray pieces, uniform seeded generator. Restart starts a new session.
+Drag a tray or board piece onto a board slot. Green slots accept the held piece. Matching shapes with adjacent size ranges merge in either direction. A complete four-layer construction clears and scores points. Invalid drops cancel. Restart starts a new session. Best score persists locally via PlayerPrefs.
 
-## Next
-Pin editor project files, run tests, replace temporary UI with geometric rendering and drag controls, implement save/replay and balance simulations. Add explicit game-over and scoring scenario tests.
+## Limitations
+Procedural IMGUI presentation, mouse-style drag events (mobile touch behavior needs device verification), simple completion flash, uniform generator, no interactive tutorial or current session save yet. Unity compilation and tests for this revision have not been executed. No APK or complete pinned Unity project is provided.
