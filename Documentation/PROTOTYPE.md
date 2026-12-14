@@ -1,4 +1,4 @@
-# Prototype 0.0.5
+# Prototype 0.0.6
 
 Open the existing Unity project (editor version in ProjectSettings/ProjectVersion.txt), pull main, and enter Play Mode. Drag equal shapes with adjacent size ranges together. Complete all four layers to clear a construction. Green slots accept the held piece. The board-aware generator from 0.0.3 is unchanged.
 
@@ -8,3 +8,6 @@ Verification: source commits accepted; Unity compilation, tests, audio output, a
 
 ## Visual overhaul 0.0.5
 Procedurally generated beveled shape textures at 256x256, directional highlights, contact shadows, tinted glow, dark radial backdrop and inset board tiles. Existing IMGUI presentation, game rules, generator and saved session format remain unchanged. Background is static; a retained-mode Unity UI migration and production typography remain future work. Verify appearance, drag feedback, compilation and frame time on the target device.
+
+## Balance update 0.0.6
+12 candidate trays, reduced compatible-piece bias, selection from increasingly challenging ranks among proven playable candidates at score thresholds 500, 1500 and 3500. No personal-best input. Existing snapshots remain readable; future refills use the new algorithm. Bounded search may miss valid routes. Difficulty and performance require playtesting; tests not executed here. Main menu remains planned.
