@@ -61,4 +61,26 @@ public class CoreTests
         Assert.AreSame(original,board[0]);
         for(int i=1;i<9;i++)Assert.IsNull(board[i]);
     }
+
+    [Test] public void SnapshotRoundTripPreservesFutureTrays()
+    {
+        var original=new Game(1234);
+        Assert.IsTrue(original.Move(true,0,0));
+        Assert.IsTrue(Game.TryLoad(original.Save(),out var restored));
+        Assert.AreEqual(original.Save(),restored.Save());
+        Assert.IsTrue(original.Move(true,1,1));
+        Assert.IsTrue(restored.Move(true,1,1));
+        Assert.IsTrue(original.Move(true,2,2));
+        Assert.IsTrue(restored.Move(true,2,2));
+        Assert.AreEqual(original.Save(),restored.Save());
+    }
+    [TestCase("")]
+    [TestCase("invalid")]
+    [TestCase("2;1;0;0;-;-")]
+    [TestCase("1;0;0;0;-;-")]
+    public void InvalidSnapshotIsRejected(string snapshot)
+    {
+        Assert.IsFalse(Game.TryLoad(snapshot,out var restored));
+        Assert.IsNull(restored);
+    }
 }
