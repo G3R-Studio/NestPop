@@ -22,10 +22,16 @@ namespace Within.Presentation
         private AudioClip pickClip, mergeClip, clearClip;
         private bool sound = true, vibration = true;
         private bool learned;
+        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End }
+        private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
+        private bool russian, hasSession;
+        
+        private GUIStyle menuTitle, menuButton, primaryButton;
+        private string T(string en,string ru)=>russian?ru:en;
         private readonly Texture2D[,] sprites = new Texture2D[3,4];
         private Texture2D panel, backdrop, tile, glow;
         private GUIStyle smallCaps, comboStyle;
-        private GUIStyle heading, scoreStyle, caption, button;
+        private GUIStyle heading, scoreStyle, caption;
         private static readonly Color[] Colors = {
             new Color32(91,221,174,255), new Color32(255,191,85,255),
             new Color32(187,139,255,255), new Color32(102,154,255,255)
@@ -48,14 +54,16 @@ namespace Within.Presentation
             sound=PlayerPrefs.GetInt("within.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("within.vibration",1)!=0;
             learned=PlayerPrefs.GetInt("within.learned",0)!=0;
+            russian=PlayerPrefs.GetInt("within.ru",0)!=0;
             audioSource=gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake=false;
             pickClip=Tone("Pick",520,680,0.07f);
             mergeClip=Tone("Nest",440,880,0.13f);
             clearClip=Tone("Clear",660,1320,0.32f);
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
-            { over=game.IsOver; best=System.Math.Max(best,game.Score); }
-            else Restart();
+            { over=game.IsOver; best=System.Math.Max(best,game.Score); hasSession=!over; }
+            else { game=null; hasSession=false; }
+            Navigate(Page.Home);
         }
         private void Persist()
         {
@@ -86,7 +94,7 @@ namespace Within.Presentation
             game = new Game(unchecked((uint)System.Environment.TickCount));
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;
-            Persist();
+            hasSession=true; Persist(); Navigate(Page.Play);
         }
         private static Texture2D MakePanel()
         {
@@ -149,7 +157,7 @@ namespace Within.Presentation
         private static float Distance(Shape s,float x,float y)
         {
             if(s==Shape.Circle) return Mathf.Sqrt(x*x+y*y);
-            if(s==Shape.Square) { float a=Mathf.Abs(x),b=Mathf.Abs(y); return Mathf.Max(a,b)+.16f*Mathf.Min(a,b); }
+            if(s==Shape.Square) { float a=Mathf.Abs(x),b=Mathf.Abs(y); return Mathf.Max(a,b)+.12f*Mathf.Max(0,Mathf.Min(a,b)-.85f*Mathf.Max(a,b)); }
             // Equilateral triangle with common centroid for every layer.
             return Mathf.Max(-2*y,Mathf.Max(y+1.73205f*x,y-1.73205f*x));
         }
@@ -182,7 +190,7 @@ namespace Within.Presentation
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         private static Rect BoardRect(int i)=>new Rect(24+i%3*106,164+i/3*106,100,100);
-        private static Rect TrayRect(int i)=>new Rect(24+i*106,514,100,86);
+        private static Rect TrayRect(int i)=>new Rect(24+i*106,508,100,94);
         private static int Hit(Vector2 p,bool tray)
         {
             for(int i=0;i<(tray?3:9);i++)
@@ -207,7 +215,7 @@ namespace Within.Presentation
             if(refill)for(int j=0;j<3;j++)if(j!=source&&game.Tray(j)!=null)refill=false;
             if(game.Move(fromTray,source,i))
             {
-                over=game.IsOver;
+                over=game.IsOver;hasSession=!over;
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
                 moving=held;destinationBefore=before;completed=result.Complete?result:null;
                 gain=game.Score-old;
@@ -296,6 +304,72 @@ namespace Within.Presentation
             var s=new GUIStyle(GUI.skin.label){fontSize=size,alignment=TextAnchor.MiddleCenter,fontStyle=bold?FontStyle.Bold:FontStyle.Normal};
             s.normal.textColor=color;return s;
         }
+        private void Navigate(Page next)
+        {
+            source=hover=-1; page=next;
+        }
+        private bool Action(Rect r,string label,bool primary=false)
+        {
+            Fill(r,primary?new Color32(99,151,248,255):new Color32(29,43,65,255),panel);
+            return GUI.Button(r,label,primary?primaryButton:menuButton);
+        }
+        private void NewRequest()
+        {
+            if(hasSession){confirmReturn=page;Navigate(Page.ConfirmNew);}else Restart();
+        }
+        private void Settings()
+        {returnPage=page;Navigate(Page.Settings);}
+        private void DrawMenu()
+        {
+            GUI.Label(new Rect(0,35,360,45),"W I T H I N",heading);
+            if(page==Page.Home)
+            {
+                float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
+                DrawPiece(new Piece(Shape.Square,3,1),Around(new Vector2(180,172),156*pulse));
+                GUI.Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
+                GUI.Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                GUI.Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
+                if(Action(new Rect(45,430,270,54),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
+                {if(hasSession)Navigate(Page.Play);else Restart();}
+                if(hasSession&&Action(new Rect(45,494,270,48),T("New game","Новая игра")))NewRequest();
+                if(Action(new Rect(45,552,270,48),T("Settings","Настройки")))Settings();
+            }
+            else if(page==Page.Settings)
+            {
+                GUI.Label(new Rect(0,145,360,55),T("Settings","Настройки"),menuTitle);
+                if(Action(new Rect(45,245,270,54),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                {sound=!sound;PlayerPrefs.SetInt("within.sound",sound?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(45,309,270,54),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                {vibration=!vibration;PlayerPrefs.SetInt("within.vibration",vibration?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(45,373,270,54),T("Language: English","Язык: Русский")))
+                {russian=!russian;PlayerPrefs.SetInt("within.ru",russian?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(45,505,270,54),T("Back","Назад"),true))Navigate(returnPage);
+            }
+            else if(page==Page.Pause)
+            {
+                GUI.Label(new Rect(0,150,360,60),T("Paused","Пауза"),menuTitle);
+                if(Action(new Rect(45,260,270,54),T("Resume","Продолжить"),true))Navigate(Page.Play);
+                if(Action(new Rect(45,324,270,54),T("Restart","Начать заново")))NewRequest();
+                if(Action(new Rect(45,388,270,54),T("Settings","Настройки")))Settings();
+                if(Action(new Rect(45,452,270,54),T("Main menu","Главное меню"))){Persist();Navigate(Page.Home);}
+            }
+            else if(page==Page.ConfirmNew)
+            {
+                GUI.Label(new Rect(0,180,360,55),T("Start over?","Начать заново?"),menuTitle);
+                GUI.Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
+                if(Action(new Rect(45,325,270,54),T("New game","Новая игра"),true))Restart();
+                if(Action(new Rect(45,389,270,54),T("Cancel","Отмена")))Navigate(confirmReturn);
+            }
+            else if(page==Page.End)
+            {
+                GUI.Label(new Rect(0,145,360,55),T("Game over","Игра окончена"),menuTitle);
+                GUI.Label(new Rect(0,225,360,30),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps);
+                GUI.Label(new Rect(0,255,360,65),game.Score.ToString("N0"),scoreStyle);
+                GUI.Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+best.ToString("N0"),caption);
+                if(Action(new Rect(45,420,270,54),T("Play again","Играть снова"),true))Restart();
+                if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))Navigate(Page.Home);
+            }
+        }
         private void OnGUI()
         {
             if(heading==null)
@@ -305,7 +379,11 @@ namespace Within.Presentation
                 smallCaps=TextStyle(11,new Color32(112,139,175,255),true);
                 comboStyle=TextStyle(14,new Color32(255,209,127,255),true);
                 caption=TextStyle(13,new Color32(164,181,209,255));
-                button=new GUIStyle(GUI.skin.button){fontSize=15};
+                menuTitle=TextStyle(30,Color.white,true);
+                menuButton=new GUIStyle(GUIStyle.none){fontSize=17,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+                menuButton.normal.textColor=menuButton.hover.textColor=menuButton.active.textColor=menuButton.focused.textColor=Color.white;
+                primaryButton=new GUIStyle(menuButton);
+                primaryButton.normal.textColor=primaryButton.hover.textColor=primaryButton.active.textColor=primaryButton.focused.textColor=new Color32(12,24,46,255);
             }
             Rect safe=Screen.safeArea;
             float scale=Mathf.Min(safe.width/360f,safe.height/660f);
@@ -313,12 +391,18 @@ namespace Within.Presentation
             var previous=GUI.matrix;
             Fill(new Rect(0,0,Screen.width,Screen.height),Color.white,backdrop);
             GUI.matrix=Matrix4x4.TRS(new Vector3(safe.x+(safe.width-360*scale)/2,Screen.height-safe.yMax+(safe.height-660*scale)/2,0),Quaternion.identity,new Vector3(scale,scale,1));
+            if(page==Page.Play && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
+            if(page!=Page.Play)
+            {
+                DrawMenu();GUI.matrix=previous;return;
+            }
             Handle(Event.current);
+            if(Action(new Rect(296,12,44,32),"II")){Navigate(Page.Pause);GUI.matrix=previous;return;}
             GUI.Label(new Rect(0,12,360,32),"W I T H I N",heading);
             Fill(new Rect(112,46,136,24),new Color32(25,36,55,255),panel);
-            GUI.Label(new Rect(112,46,136,24),"BEST  "+best.ToString("N0"),smallCaps);
+            GUI.Label(new Rect(112,46,136,24),T("BEST  ","РЕКОРД  ")+best.ToString("N0"),smallCaps);
             GUI.Label(new Rect(0,69,360,58),game.Score.ToString("N0"),scoreStyle);
-            GUI.Label(new Rect(0,130,360,24),game.Combo>0?"COMBO x"+game.Combo:"NEST  /  COMPLETE  /  CLEAR",game.Combo>0?comboStyle:smallCaps);
+            GUI.Label(new Rect(0,130,360,24),game.Combo>0?T("COMBO x","КОМБО x")+game.Combo:T("NEST  /  COMPLETE  /  CLEAR","ВЛОЖИ  /  СОБЕРИ  /  ОЧИСТИ"),game.Combo>0?comboStyle:smallCaps);
             Fill(new Rect(14,154,332,332),new Color32(10,17,29,220),panel);
             for(int i=0;i<9;i++)
             {
@@ -337,19 +421,15 @@ namespace Within.Presentation
                 }
             }
             if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
-            GUI.Label(new Rect(0,485,360,24),over?"NO MOVES LEFT":"N E X T   P I E C E S",over?comboStyle:smallCaps);
+            GUI.Label(new Rect(0,485,360,24),over?T("NO MOVES LEFT","НЕТ ХОДОВ"):T("N E X T   P I E C E S","СЛЕДУЮЩИЕ ФИГУРЫ"),over?comboStyle:smallCaps);
             for(int i=0;i<3;i++)
             {
                 Rect r=TrayRect(i);Fill(r,new Color32(190,206,230,220),tile);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
-                DrawPiece(game.Tray(i),Around(r.center,86*(0.6f+0.4f*appear)),(fromTray&&source==i?0.25f:1f)*appear);
+                DrawPiece(game.Tray(i),Around(r.center,94*(0.6f+0.4f*appear)),(fromTray&&source==i?0.25f:1f)*appear);
             }
-            GUI.Label(new Rect(0,601,360,24),learned?"Drag matching shapes together":"Match shape + adjacent size. Fill all 4 layers.",caption);
-            if(GUI.Button(new Rect(24,630,100,25),sound?"Sound ON":"Sound OFF",button))
-            {sound=!sound;PlayerPrefs.SetInt("within.sound",sound?1:0);PlayerPrefs.Save();}
-            if(GUI.Button(new Rect(130,630,100,25),"Restart",button))Restart();
-            if(GUI.Button(new Rect(236,630,100,25),vibration?"Vibe ON":"Vibe OFF",button))
-            {vibration=!vibration;PlayerPrefs.SetInt("within.vibration",vibration?1:0);PlayerPrefs.Save();}
+            GUI.Label(new Rect(0,604,360,24),learned?T("Drag matching shapes together","Соединяй одинаковые формы"):T("Fill all four layers","Собери все четыре слоя"),caption);
+            if(Action(new Rect(115,630,130,26),T("Pause","Пауза")))Navigate(Page.Pause);
             if(Held()!=null)DrawPiece(Held(),new Rect(pointer.x-50,pointer.y-50,100,100),0.9f);
             GUI.matrix=previous;
         }
@@ -363,6 +443,6 @@ namespace Within.Presentation
             foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
         }
         private void OnApplicationFocus(bool focus){if(!focus){source=hover=-1;Persist();}}
-        private void OnApplicationPause(bool paused){if(paused){source=hover=-1;Persist();}}
+        private void OnApplicationPause(bool paused){if(paused){source=hover=-1;Persist();if(page==Page.Play&&!over)Navigate(Page.Pause);}}
     }
 }
