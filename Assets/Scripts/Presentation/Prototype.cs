@@ -10,6 +10,10 @@ namespace Within.Presentation
         private PlayerStatistics stats;
         private Vector2 historyScroll;
         private float checkpoint;
+        private float transitionStart=-10f;
+        private int activeFinger=-1;
+        private Vector2 touchOffset;
+        
         private Piece logo;
         private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
@@ -85,6 +89,7 @@ namespace Within.Presentation
         }
         private void Update()
         {
+            HandleMobileTouch();
             if(page==Page.Play && !InLesson && !over && stats!=null)
             {
                 stats.Tick(Time.unscaledDeltaTime);
@@ -337,9 +342,54 @@ namespace Within.Presentation
                 if(!InLesson){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);best=System.Math.Max(best,game.Score);Persist();}
             }
         }
+        private void HandleMobileTouch()
+        {
+#if (UNITY_ANDROID || UNITY_IOS) && ENABLE_INPUT_SYSTEM
+            var screen=UnityEngine.InputSystem.Touchscreen.current;
+            if(screen==null)return;
+            var touch=screen.primaryTouch;
+            bool pressed=touch.press.isPressed;
+            if(!pressed)
+            {
+                if(activeFinger>=0)
+                {
+                    if(page==Page.Play && source>=0)Drop(Hit(pointer,false));
+                    source=hover=activeFinger=-1;
+                }
+                return;
+            }
+            if(page!=Page.Play || over || (InLesson&&moveTarget>=0))return;
+            Rect safe=Screen.safeArea;
+            float scale=Mathf.Min(safe.width/360f,safe.height/660f);
+            if(scale<=0)return;
+            Vector2 raw=touch.position.ReadValue();
+            Vector2 pos=new Vector2((raw.x-safe.x-(safe.width-360*scale)/2)/scale,
+                (Screen.height-raw.y-(Screen.height-safe.yMax)-(safe.height-660*scale)/2)/scale);
+            if(touch.press.wasPressedThisFrame)
+            {
+                int t=Hit(pos,true),b=Hit(pos,false);
+                if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null)
+                {source=t;fromTray=true;}
+                else if(b>=0&&LessonSource(false,b)&&game.Board(b)!=null)
+                {source=b;fromTray=false;}
+                else return;
+                activeFinger=touch.touchId.ReadValue();
+                touchOffset=new Vector2(0,-38);
+                Play(pickClip);
+            }
+            if(activeFinger>=0 && source>=0)
+            {
+                pointer=pos+touchOffset;
+                hover=Hit(pointer,false);
+            }
+#endif
+        }
         private void Handle(Event e)
         {
             if(over||(InLesson&&moveTarget>=0))return;
+#if (UNITY_ANDROID || UNITY_IOS) && ENABLE_INPUT_SYSTEM
+            if(UnityEngine.InputSystem.Touchscreen.current!=null)return;
+#endif
             if(source<0 && Time.unscaledTime-moveTime<0.20f)return;
             pointer=e.mousePosition;
             if(e.type==EventType.MouseDown && e.button==0)
@@ -410,7 +460,7 @@ namespace Within.Presentation
         }
         private void Navigate(Page next)
         {
-            source=hover=-1; page=next;
+            source=hover=-1; activeFinger=-1; page=next; transitionStart=Time.unscaledTime;
         }
         // Draw rounded buttons in one pass, without texture slicing.
         private void Rounded(Rect r,Color color)
@@ -510,6 +560,11 @@ namespace Within.Presentation
                 if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))Navigate(Page.Home);
             }
         }
+        private void DrawTransition()
+        {
+            float a=1-Mathf.Clamp01((Time.unscaledTime-transitionStart)/.20f);
+            if(a>0)Fill(new Rect(0,0,360,660),new Color(.035f,.052f,.085f,a*.85f),Texture2D.whiteTexture);
+        }
         private void OnGUI()
         {
             if(heading==null)
@@ -536,7 +591,7 @@ namespace Within.Presentation
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
             {
-                DrawMenu();GUI.matrix=previous;return;
+                DrawMenu();DrawTransition();GUI.matrix=previous;return;
             }
             Handle(Event.current);
             if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);GUI.matrix=previous;return;}
@@ -573,6 +628,7 @@ namespace Within.Presentation
             GUI.Label(new Rect(0,604,360,24),InLesson?LessonHint():learned?T("Drag matching shapes together","Соединяй одинаковые формы"):T("Fill all four layers","Собери все четыре слоя"),caption);
             LessonGuide();
             if(Held()!=null)DrawPiece(Held(),new Rect(pointer.x-50,pointer.y-50,100,100),0.9f);
+            DrawTransition();
             GUI.matrix=previous;
         }
         private void OnDestroy()
@@ -584,7 +640,7 @@ namespace Within.Presentation
             foreach(var t in sprites)if(t!=null)Destroy(t);
             foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
         }
-        private void OnApplicationFocus(bool focus){if(!focus){source=hover=-1;Persist();}}
+        private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;Persist();}}
         private void OnApplicationPause(bool paused){if(paused){source=hover=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
