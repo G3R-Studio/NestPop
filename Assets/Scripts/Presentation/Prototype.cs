@@ -23,7 +23,8 @@ namespace Within.Presentation
         private bool sound = true, vibration = true;
         private bool learned;
         private readonly Texture2D[,] sprites = new Texture2D[3,4];
-        private Texture2D panel;
+        private Texture2D panel, backdrop, tile, glow;
+        private GUIStyle smallCaps, comboStyle;
         private GUIStyle heading, scoreStyle, caption, button;
         private static readonly Color[] Colors = {
             new Color32(91,221,174,255), new Color32(255,191,85,255),
@@ -41,6 +42,7 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             long.TryParse(PlayerPrefs.GetString("within.best","0"),out best);
             panel = MakePanel();
+            backdrop=MakeBackdrop(); tile=MakeTile(); glow=MakeGlow();
             for(int s=0;s<3;s++) for(int n=0;n<4;n++)
                 sprites[s,n]=MakeShape((Shape)s,n);
             sound=PlayerPrefs.GetInt("within.sound",1)!=0;
@@ -99,16 +101,61 @@ namespace Within.Presentation
             }
             t.SetPixels(pixels); t.Apply(); return t;
         }
+        private static Texture2D MakeBackdrop()
+        {
+            const int w=256,h=480;
+            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
+            var pixels=new Color[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                float u=x/(float)(w-1),v=y/(float)(h-1);
+                float halo=Mathf.Exp(-((u-.5f)*(u-.5f)*5+(v-.75f)*(v-.75f)*9));
+                float grain=((x*73+y*151)%17)/17f*.004f;
+                pixels[y*w+x]=new Color(.035f+halo*.035f+grain,.052f+halo*.045f+grain,.085f+halo*.085f+grain,1);
+            }
+            t.SetPixels(pixels);t.Apply(false,true);return t;
+        }
+        private static Texture2D MakeGlow()
+        {
+            const int n=96;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            var p=new Color[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1;
+                float a=Mathf.Pow(Mathf.Max(0,1-u*u-v*v),3);
+                p[y*n+x]=new Color(1,1,1,a);
+            }
+            t.SetPixels(p);t.Apply(false,true);return t;
+        }
+        private static Texture2D MakeTile()
+        {
+            const int n=128;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            var p=new Color[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float dx=Mathf.Max(Mathf.Abs(x+.5f-n/2f)-46,0);
+                float dy=Mathf.Max(Mathf.Abs(y+.5f-n/2f)-46,0);
+                float d=18-Mathf.Sqrt(dx*dx+dy*dy);
+                float a=Mathf.Clamp01(d);
+                float edge=Mathf.Exp(-Mathf.Max(0,d)*.45f);
+                float top=y/(float)n;
+                float v=.08f+.035f*top+edge*(.025f+.055f*top);
+                p[y*n+x]=new Color(v*.78f,v*.98f,v*1.35f,a);
+            }
+            t.SetPixels(p);t.Apply(false,true);return t;
+        }
         private static float Distance(Shape s,float x,float y)
         {
             if(s==Shape.Circle) return Mathf.Sqrt(x*x+y*y);
-            if(s==Shape.Square) return Mathf.Max(Mathf.Abs(x),Mathf.Abs(y));
+            if(s==Shape.Square) { float a=Mathf.Abs(x),b=Mathf.Abs(y); return Mathf.Max(a,b)+.16f*Mathf.Min(a,b); }
             // Equilateral triangle with common centroid for every layer.
             return Mathf.Max(-2*y,Mathf.Max(y+1.73205f*x,y-1.73205f*x));
         }
         private static Texture2D MakeShape(Shape s,int size)
         {
-            const int n=192;
+            const int n=256;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
             var pixels=new Color[n*n];
             float outer=0.25f+size*0.24f, inner=outer-0.18f;
@@ -119,11 +166,20 @@ namespace Within.Presentation
                 float a=Mathf.Clamp01((outer-d)*85);
                 if(size>0) a*=Mathf.Clamp01((d-inner)*85);
                 Color c=Colors[size];
-                float light=0.86f+0.19f*(py+1)*0.5f;
-                c.r*=light; c.g*=light; c.b*=light; c.a=a;
+                float edge=Mathf.Min(outer-d,size>0?d-inner:outer-d);
+                float bevel=Mathf.Clamp01(edge/.045f);
+                float nx=Distance(s,px+.003f,py)-Distance(s,px-.003f,py);
+                float ny=Distance(s,px,py+.003f)-Distance(s,px,py-.003f);
+                Vector2 normal=new Vector2(nx,ny).normalized;
+                if(size>0 && d<(outer+inner)*.5f)normal=-normal;
+                float directional=Vector2.Dot(normal,new Vector2(-.6f,.8f));
+                float light=.76f+.17f*(py+1)*.5f+(1-bevel)*directional*.32f;
+                c=new Color(c.r*light,c.g*light,c.b*light,a);
+                float spec=Mathf.Pow(Mathf.Max(0,1-Mathf.Abs(py-.35f)*1.8f-Mathf.Abs(px+.25f)*.65f),5)*.24f;
+                c=Color.Lerp(c,new Color(1,1,1,a),spec+Mathf.Max(0,directional)*(1-bevel)*.13f);
                 pixels[y*n+x]=c;
             }
-            t.SetPixels(pixels);t.Apply();return t;
+            t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         private static Rect BoardRect(int i)=>new Rect(24+i%3*106,164+i/3*106,100,100);
         private static Rect TrayRect(int i)=>new Rect(24+i*106,514,100,86);
@@ -192,6 +248,13 @@ namespace Within.Presentation
             if(p==null)return;
             float side=Mathf.Min(r.width,r.height)*0.92f;
             var rect=new Rect(r.center.x-side/2,r.center.y-side/2,side,side);
+            Color tint=Colors[p.Outer];tint.a=.12f*alpha;
+            Fill(Around(rect.center,side*1.12f),tint,glow);
+            for(int n=p.Outer;n>=p.Inner;n--)
+            {
+                var shadow=rect;shadow.y+=2.5f;
+                Fill(shadow,new Color(0,0,0,.4f*alpha),sprites[(int)p.Shape,n]);
+            }
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
         }
@@ -237,8 +300,10 @@ namespace Within.Presentation
         {
             if(heading==null)
             {
-                heading=TextStyle(20,Color.white,true);
-                scoreStyle=TextStyle(42,Color.white,true);
+                heading=TextStyle(22,new Color32(239,245,255,255),true);
+                scoreStyle=TextStyle(48,Color.white,true);
+                smallCaps=TextStyle(11,new Color32(112,139,175,255),true);
+                comboStyle=TextStyle(14,new Color32(255,209,127,255),true);
                 caption=TextStyle(13,new Color32(164,181,209,255));
                 button=new GUIStyle(GUI.skin.button){fontSize=15};
             }
@@ -246,19 +311,21 @@ namespace Within.Presentation
             float scale=Mathf.Min(safe.width/360f,safe.height/660f);
             if(scale<=0)return;
             var previous=GUI.matrix;
-            Fill(new Rect(0,0,Screen.width,Screen.height),new Color32(15,22,36,255),Texture2D.whiteTexture);
+            Fill(new Rect(0,0,Screen.width,Screen.height),Color.white,backdrop);
             GUI.matrix=Matrix4x4.TRS(new Vector3(safe.x+(safe.width-360*scale)/2,Screen.height-safe.yMax+(safe.height-660*scale)/2,0),Quaternion.identity,new Vector3(scale,scale,1));
             Handle(Event.current);
             GUI.Label(new Rect(0,12,360,32),"W I T H I N",heading);
-            GUI.Label(new Rect(0,45,360,25),"BEST  "+best,caption);
-            GUI.Label(new Rect(0,69,360,58),game.Score.ToString(),scoreStyle);
-            GUI.Label(new Rect(0,130,360,24),game.Combo>0?"COMBO x"+game.Combo:"NEST • COMPLETE • CLEAR",caption);
+            Fill(new Rect(112,46,136,24),new Color32(25,36,55,255),panel);
+            GUI.Label(new Rect(112,46,136,24),"BEST  "+best.ToString("N0"),smallCaps);
+            GUI.Label(new Rect(0,69,360,58),game.Score.ToString("N0"),scoreStyle);
+            GUI.Label(new Rect(0,130,360,24),game.Combo>0?"COMBO x"+game.Combo:"NEST  /  COMPLETE  /  CLEAR",game.Combo>0?comboStyle:smallCaps);
+            Fill(new Rect(14,154,332,332),new Color32(10,17,29,220),panel);
             for(int i=0;i<9;i++)
             {
                 Rect r=BoardRect(i);
-                Fill(r,new Color32(32,44,65,255),panel);
-                if(Legal(i))Fill(r,new Color32(45,99,91,255),panel);
-                if(hover==i && Legal(i))Fill(r,new Color32(63,142,120,255),panel);
+                Fill(r,Color.white,tile);
+                if(Legal(i))Fill(r,new Color32(61,173,149,48),panel);
+                if(hover==i && Legal(i))Fill(r,new Color32(61,173,149,110),panel);
                 var p=game.Board(i);
                 if(p==null)Fill(new Rect(r.center.x-2,r.center.y-2,4,4),new Color32(87,105,135,255),panel);
                 else if(i!=moveTarget||Time.unscaledTime-moveTime>=0.20f) DrawPiece(p,r,!fromTray&&source==i?0.25f:1f);
@@ -270,10 +337,10 @@ namespace Within.Presentation
                 }
             }
             if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
-            GUI.Label(new Rect(0,485,360,24),over?"NO MOVES LEFT":"NEXT PIECES",caption);
+            GUI.Label(new Rect(0,485,360,24),over?"NO MOVES LEFT":"N E X T   P I E C E S",over?comboStyle:smallCaps);
             for(int i=0;i<3;i++)
             {
-                Rect r=TrayRect(i);Fill(r,new Color32(25,35,53,255),panel);
+                Rect r=TrayRect(i);Fill(r,new Color32(190,206,230,220),tile);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
                 DrawPiece(game.Tray(i),Around(r.center,86*(0.6f+0.4f*appear)),(fromTray&&source==i?0.25f:1f)*appear);
             }
@@ -289,6 +356,9 @@ namespace Within.Presentation
         private void OnDestroy()
         {
             if(panel!=null)Destroy(panel);
+            if(backdrop!=null)Destroy(backdrop);
+            if(tile!=null)Destroy(tile);
+            if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
             foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
         }
