@@ -8,7 +8,8 @@ namespace Within.Core
     {
         public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0)
         {
-            var options = new List<(Piece[] tray, int value)>();
+            var options = new List<(Piece[] tray, int value)>(12);
+            var evaluations = new Dictionary<int,int>();
             int level = Difficulty(score);
             int occupied = 0;
             foreach (var p in board) if (p != null) occupied++;
@@ -28,7 +29,9 @@ namespace Within.Core
                     int n = (int)(next()%12);
                     candidate[i] = new Piece((Shape)(n/4),n%4,n%4);
                 }
-                int value = Evaluate(board,candidate);
+                int key=TrayKey(candidate);
+                if(!evaluations.TryGetValue(key,out int value))
+                {value=Evaluate(board,candidate);evaluations.Add(key,value);}
                 options.Add((candidate,value));
             }
             return Choose(options, next, level);
@@ -50,25 +53,47 @@ namespace Within.Core
             return playable[min+(int)(next()%(uint)(max-min))].tray;
         }
 
+        // Preserve tray order in the cache because the bounded DFS is order-sensitive.
+        private static int TrayKey(Piece[] tray)
+        {
+            int key=0;foreach(var p in tray)key=key*12+(int)p.Shape*4+p.Outer;
+            return key;
+        }
+
         // Slots are interchangeable under current rules.
         public static int Evaluate(Piece[] board, Piece[] tray)
         {
             var roots = new List<Piece>();
             foreach(var p in board) if(p!=null)roots.Add(p);
-            var memo = new Dictionary<string,int>();
+            var memo = new Dictionary<ulong,int>();
             int budget = 1200;
             return Search(roots,tray,0,board.Length,memo,ref budget);
         }
+        // 30 possible contiguous shapes/sizes, each count fits four bits.
+        // Encode nine sorted roots as five-bit codes; reserve low three bits for tray mask.
+        private static ulong StateKey(List<Piece> roots,int mask)
+        {
+            Span<int> codes=stackalloc int[9];
+            int count=0;
+            foreach(var p in roots)
+            {
+                int code=1+(int)p.Shape*10+p.Outer*(p.Outer+1)/2+p.Inner;
+                int j=count++;
+                while(j>0 && codes[j-1]>code){codes[j]=codes[j-1];j--;}
+                codes[j]=code;
+            }
+            ulong key=(ulong)mask;
+            for(int i=0;i<count;i++)key|=(ulong)codes[i]<<(3+5*i);
+            return key;
+        }
         private static int Search(List<Piece> roots,Piece[] tray,int mask,int capacity,
-            Dictionary<string,int> memo,ref int budget)
+            Dictionary<ulong,int> memo,ref int budget)
         {
             int used=0; for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
             int best=used*100 + (capacity-roots.Count)*4;
             if(mask==(1<<tray.Length)-1) best+=30;
             if(budget--<=0)return best;
-            var keys=new List<string>();foreach(var p in roots)keys.Add(p.ToString());
-            keys.Sort(StringComparer.Ordinal);
-            string key=mask+":"+string.Join("|",keys);
+            ulong key=StateKey(roots,mask);
             if(memo.TryGetValue(key,out int cached))return cached;
             for(int i=0;i<roots.Count;i++)
                 for(int j=i+1;j<roots.Count;j++)
