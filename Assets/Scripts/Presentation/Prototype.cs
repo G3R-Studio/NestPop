@@ -173,6 +173,8 @@ namespace Within.Presentation
         {
             const int n=64;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;
+            t.filterMode=FilterMode.Bilinear;
             var pixels=new Color[n*n];
             for(int y=0;y<n;y++) for(int x=0;x<n;x++)
             {
@@ -186,6 +188,8 @@ namespace Within.Presentation
         {
             const int w=256,h=480;
             var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;
+            t.filterMode=FilterMode.Bilinear;
             var pixels=new Color[w*h];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
@@ -200,6 +204,8 @@ namespace Within.Presentation
         {
             const int n=96;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;
+            t.filterMode=FilterMode.Bilinear;
             var p=new Color[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
@@ -213,6 +219,8 @@ namespace Within.Presentation
         {
             const int n=128;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;
+            t.filterMode=FilterMode.Bilinear;
             var p=new Color[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
@@ -238,6 +246,8 @@ namespace Within.Presentation
         {
             const int n=256;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;
+            t.filterMode=FilterMode.Bilinear;
             var pixels=new Color[n*n];
             float outer=0.25f+size*0.24f, inner=outer-0.18f;
             for(int y=0;y<n;y++) for(int x=0;x<n;x++)
@@ -380,21 +390,15 @@ namespace Within.Presentation
         {
             source=hover=-1; page=next;
         }
-        // Nine-slice the rounded texture to preserve corner radius on wide buttons.
+        // Draw rounded buttons in one pass, without texture slicing.
         private void Rounded(Rect r,Color color)
         {
-            if(Event.current.type!=EventType.Repaint)return;
-            float k=Mathf.Min(12,Mathf.Min(r.width,r.height)*.5f);
-            float[] xx={r.x,r.x+k,r.xMax-k,r.xMax};
-            float[] yy={r.y,r.y+k,r.yMax-k,r.yMax};
-            float[] uv={0,0.25f,0.75f,1};
-            var old=GUI.color;GUI.color=color;
-            for(int y=0;y<3;y++)for(int x=0;x<3;x++)
-            {
-                var dst=new Rect(xx[x],yy[y],xx[x+1]-xx[x],yy[y+1]-yy[y]);
-                var src=new Rect(uv[x],1-uv[y+1],uv[x+1]-uv[x],uv[y+1]-uv[y]);
-                if(dst.width>0&&dst.height>0)GUI.DrawTextureWithTexCoords(dst,panel,src,true);
-            }
+            if(Event.current.type!=EventType.Repaint || r.width<=0 || r.height<=0)return;
+            // A single draw with a native rounded rectangle eliminates slice seams.
+            float radius=Mathf.Min(8f,Mathf.Min(r.width,r.height)*0.5f);
+            var old=GUI.color;
+            GUI.color=Color.white;
+            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0f,color,0f,radius);
             GUI.color=old;
         }
         private bool Action(Rect r,string label,bool primary=false)
