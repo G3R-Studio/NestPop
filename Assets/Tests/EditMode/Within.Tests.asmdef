@@ -1,0 +1,1 @@
+{"name":"Within.Tests","references":["Within.Core"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}
