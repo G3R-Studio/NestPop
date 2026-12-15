@@ -1487,13 +1487,13 @@ namespace Within.Presentation
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,296,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
                 {reducedEffects=!reducedEffects;SaveComfort();}
-                if(Action(new Rect(45,380,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
+                if(Action(new Rect(45,348,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
                 {highContrast=!highContrast;SaveComfort();}
                 var previewPalette=ComfortPalette(GameplayPalettes[0]);
-                Rounded(new Rect(45,429,88,36),previewPalette.board,1f,Relief.Recessed);
-                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,434,24,26),previewPalette.cell,1f,Relief.Recessed);
-                Label(new Rect(138,429,177,36),T("Cell visibility","Видимость клеток"),caption);
-                if(returnPage==Page.Pause&&Action(new Rect(45,475,270,36),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+                Rounded(new Rect(45,397,88,36),previewPalette.board,1f,Relief.Recessed);
+                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,402,24,26),previewPalette.cell,1f,Relief.Recessed);
+                Label(new Rect(138,397,177,36),T("Cell visibility","Видимость клеток"),caption);
+                if(returnPage==Page.Pause&&Action(new Rect(45,443,270,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
                 if(BackButton())Navigate(returnPage);
             }
             else if(page==Page.Pause)
