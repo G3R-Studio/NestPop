@@ -30,6 +30,10 @@ namespace Within.Editor
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
             PlayerSettings.stripEngineCode = true;
             PlayerSettings.Android.minifyRelease = true;
+#if UNITY_ANDROID
+            UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.SymbolTable;
+            UnityEditor.Android.UserBuildSettings.DebugSymbols.format = Unity.Android.Types.DebugSymbolFormat.Zip;
+#endif
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
@@ -55,8 +59,13 @@ namespace Within.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(Output));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = scenes, locationPathName = Output, target = BuildTarget.Android,
-                options = BuildOptions.CompressWithLz4HC | BuildOptions.CleanBuildCache | BuildOptions.DetailedBuildReport
+                options = BuildOptions.CompressWithLz4HC | BuildOptions.DetailedBuildReport
             });
+            if (report.summary.result == BuildResult.Cancelled)
+            {
+                Debug.LogWarning("INNEST APK build cancelled. See Editor.log for the reason; no successful new build is reported.");
+                return;
+            }
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException("INNEST APK build failed: " + report.summary.result);
             WriteSizeReport(Output);
