@@ -12,9 +12,9 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.9.6";
+        public const string Version = "0.9.7";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.9.6-beta.apk";
+        public const string Output = "Builds/Android/INNEST-0.9.7-beta.apk";
 
         [MenuItem("INNEST/Android/Apply Beta Settings")]
         public static void Configure()
@@ -23,7 +23,7 @@ namespace Within.Editor
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 15;
+            PlayerSettings.Android.bundleVersionCode = 16;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
@@ -102,7 +102,7 @@ namespace Within.Editor
             var scenes=EditorBuildSettings.scenes.Where(s=>s.enabled&&File.Exists(s.path)).Select(s=>s.path).ToArray();
             if(scenes.Length==0)throw new BuildFailedException("No enabled game scene.");
             Configure();
-            const string output="Builds/Android/INNEST-0.9.6-release-candidate.aab";
+            const string output="Builds/Android/INNEST-0.9.7-release-candidate.aab";
             PrepareOutput(output);
             try
             {
