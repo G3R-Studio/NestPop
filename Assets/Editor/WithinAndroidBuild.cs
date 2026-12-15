@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -24,6 +26,10 @@ namespace Within.Editor
             PlayerSettings.Android.bundleVersionCode = 8;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+            PlayerSettings.stripEngineCode = true;
+            PlayerSettings.Android.minifyRelease = true;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
@@ -49,11 +55,38 @@ namespace Within.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(Output));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = scenes, locationPathName = Output, target = BuildTarget.Android,
-                options = BuildOptions.None
+                options = BuildOptions.CompressWithLz4HC | BuildOptions.CleanBuildCache | BuildOptions.DetailedBuildReport
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException("INNEST APK build failed: " + report.summary.result);
+            WriteSizeReport(Output);
             Debug.Log("INNEST APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
+        }
+        [MenuItem("INNEST/Android/Analyze APK Size")]
+        public static void Analyze()
+        {
+            string path=EditorUtility.OpenFilePanel("Select APK","Builds/Android","apk");
+            if(!string.IsNullOrEmpty(path))WriteSizeReport(path);
+        }
+        private static void WriteSizeReport(string path)
+        {
+            var report=new StringBuilder();
+            report.AppendLine("APK: "+Path.GetFileName(path));
+            report.AppendLine("File size (bytes): "+new FileInfo(path).Length);
+            using(var file=File.OpenRead(path))
+            using(var zip=new ZipArchive(file,ZipArchiveMode.Read))
+            {
+                var files=zip.Entries.Where(e=>!string.IsNullOrEmpty(e.Name)).ToArray();
+                report.AppendLine("\nGroups (compressed bytes):");
+                foreach(var group in files.GroupBy(e=>e.FullName.Split('/')[0]).OrderByDescending(g=>g.Sum(e=>e.CompressedLength)))
+                    report.AppendLine(group.Sum(e=>e.CompressedLength)+"\t"+group.Key);
+                report.AppendLine("\nLargest entries (compressed / uncompressed bytes):");
+                foreach(var entry in files.OrderByDescending(e=>e.CompressedLength).Take(100))
+                    report.AppendLine(entry.CompressedLength+"\t"+entry.Length+"\t"+entry.FullName);
+            }
+            string destination=Path.ChangeExtension(path,"size-report.txt");
+            File.WriteAllText(destination,report.ToString());
+            Debug.Log("INNEST APK size report: "+Path.GetFullPath(destination));
         }
     }
 }
