@@ -6,10 +6,28 @@ namespace Within.Core
     // Bounded lookahead with a fixed, transparent progression based on current score.
     public static class SmartGenerator
     {
-        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false, int trapChance = 0, int refillCount = 0)
+        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false, int trapChance = 0, int refillCount = 0, bool sustainable = false)
         {
             var tray=GenerateCandidate(board,next,score,risky,trapChance,refillCount);
+            if(sustainable)return EnsureFullSolution(board,tray,next,AvailableShapes(score));
             return EnsureOpeningMove(board,tray,next,AvailableShapes(score));
+        }
+
+        // A sustainable session always offers at least one full-tray solution.
+        // On a spacious board, three free slots are already a constructive proof.
+        private static Piece[] EnsureFullSolution(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
+        {
+            int empty=0;foreach(var p in board)if(p==null)empty++;
+            if(empty>=Game.TraySize)return tray;
+            int budget=800;
+            if(ProveMaxPlaced(board,tray,ref budget)==Game.TraySize)return tray;
+            // Construct a witness instead of relying on a bounded search.
+            // All live roots have an adjacent missing layer. The greedy
+            // construction may use legal board merges before consuming pieces.
+            var recovery=BuildRecovery(board,next,shapes);
+            if(recovery!=null)return recovery;
+            // Defensive path for boards with shapes outside the score unlocks.
+            return BuildRecovery(board,next,6)??EnsureOpeningMove(board,tray,next,shapes);
         }
 
         // Preserve the original draw if any move is available, including a

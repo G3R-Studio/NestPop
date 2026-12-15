@@ -554,4 +554,33 @@ public class CoreTests
             }
         }
     }
+
+    [Test] public void SustainableProfilesOutnumberRiskyProfilesFourToOne()
+    {
+        int sustainable=0,risky=0;
+        for(uint seed=1;seed<=100;seed++)
+        {
+            var g=new Game(seed);
+            if(g.SustainableSession){sustainable++;Assert.AreEqual(0,g.TrapChance);}
+            else {risky++;Assert.IsTrue(g.RiskySession);}
+        }
+        Assert.AreEqual(80,sustainable);
+        Assert.AreEqual(20,risky);
+    }
+    [Test] public void SustainableRefillHasFullSolutionOnPackedBoard()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,false,0,20,true);
+        int budget=12000;
+        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+    }
+    [Test] public void SustainableRefillHasFullSolutionEvenOnSingleLayerBoard()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Circle,3,3);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,false,0,20,true);
+        int budget=12000;
+        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+    }
 }

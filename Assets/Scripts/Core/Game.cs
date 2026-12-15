@@ -55,6 +55,7 @@ namespace Within.Core
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount,trapChance;
         public int TrapChance=>trapChance;
+        public bool SustainableSession=>!RiskySession&&trapChance==0;
         public int RefillCount=>refillCount;
         public bool RiskySession { get; private set; }
         public static bool IsRiskySeed(uint seed)=>seed!=0&&seed%5u==0;
@@ -62,12 +63,12 @@ namespace Within.Core
         public int Combo { get; private set; }
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
-        public Game(uint seed,bool allowRisk=true) { rng = seed == 0 ? 1u : seed; RiskySession=allowRisk&&IsRiskySeed(rng); trapChance=allowRisk?SessionTrapChance(rng):0; Refill(); }
+        public Game(uint seed,bool allowRisk=true) { rng = seed == 0 ? 1u : seed; RiskySession=allowRisk&&IsRiskySeed(rng); trapChance=RiskySession?SessionTrapChance(rng):0; Refill(); }
         public static int SessionTrapChance(uint seed)
         {
             uint h=seed;h^=h>>16;h=unchecked(h*0x7feb352du);h^=h>>15;h=unchecked(h*0x846ca68bu);h^=h>>16;
             uint roll=h%100;
-            return roll<55?0:roll<85?4:8;
+            return !IsRiskySeed(seed)?0:roll<70?4:8;
         }
         public static Game CreateDaily(uint seed)
         {
@@ -164,7 +165,7 @@ namespace Within.Core
                 for(int i=0;i<TraySize;i++)tray[i]=dailyCursor<dailySupply.Length?dailySupply[dailyCursor++]:null;
                 return;
             }
-            var next = SmartGenerator.Generate(board, Next, Score,RiskySession,trapChance,refillCount);
+            var next = SmartGenerator.Generate(board, Next, Score,RiskySession,trapChance,refillCount,SustainableSession);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }
