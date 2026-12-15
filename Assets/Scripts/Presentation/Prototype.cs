@@ -1083,7 +1083,6 @@ namespace Within.Presentation
                 if(elapsed<.32f&&moving!=null)
                 {
                     float q=Mathf.Clamp01(elapsed/.32f);
-                    DrawFxRing(r.center,BoardCell*(.36f+.30f*Ease(q)),Colors[moving.Outer],.75f*(1-q),12);
                     DrawFxFragments(r.center,Colors[moving.Outer],q,8,24,3,false);
                 }
                 if(gain>0&&elapsed<.55f)
