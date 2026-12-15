@@ -177,12 +177,28 @@ namespace Within.Presentation
         {
             themeSeed=NewSessionSeed();
             Screen.orientation = ScreenOrientation.Portrait;
-            Application.targetFrameRate = 60;
+            ConfigureFramePacing();
+            Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();glow=MakeGlow();gear=MakeGear();
             menuGradient=MakeMenuGradient();studioTile=MakeBadge();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
+        }
+        private static void ConfigureFramePacing()
+        {
+            // Mobile frame pacing follows the active display, including 90/120 Hz.
+            // Avoid the desktop vSync setting overriding the requested frame rate.
+            QualitySettings.vSyncCount=0;
+            double refresh=Screen.currentResolution.refreshRateRatio.value;
+            Application.targetFrameRate=refresh>=59?Mathf.Clamp(Mathf.RoundToInt((float)refresh),60,144):60;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
+        }
+        private void RefreshDragBeforeRender()
+        {
+            // Only update the independent drag transform, not the board or the game state.
+            if(root!=null&&dragRoot!=null&&page==Page.Play&&source>=0&&dragVisual!=null)
+                UpdateDragOverlay();
         }
         private System.Collections.IEnumerator InitializeGame()
         {
@@ -229,7 +245,7 @@ namespace Within.Presentation
         }
         private void Update()
         {
-            if(saveDue>=0&&Time.unscaledTime>=saveDue)FlushSave();
+            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
             if(page==Page.Studio||page==Page.Splash)return;
             if(BackPressed()){HandleBack();return;}
             HandleCanvasInput();
@@ -237,7 +253,7 @@ namespace Within.Presentation
             {
                 stats.Tick(Time.unscaledDeltaTime);
                 checkpoint+=Time.unscaledDeltaTime;
-                if(checkpoint>=15f){checkpoint=0;Persist();}
+                if(checkpoint>=15f&&source<0){checkpoint=0;Persist(false);}
             }
         }
         private void FlushSave(){PlayerPrefs.Save();saveDue=-1;}
@@ -870,9 +886,11 @@ namespace Within.Presentation
             Vector2 visual=pointer;
             if(ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch)&&held)
                 visual=Logical(screen)+touchOffset;
-            dragRoot.anchoredPosition=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
+            Vector2 position=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
+            if(dragRoot.anchoredPosition!=position)dragRoot.anchoredPosition=position;
             float lift=1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
-            dragRoot.localScale=Vector3.one*(canvasScale*lift);
+            Vector3 visualScale=Vector3.one*(canvasScale*lift);
+            if(dragRoot.localScale!=visualScale)dragRoot.localScale=visualScale;
             if(dragVisual==p)return;
             dragVisual=p;
             float side=77*.98f,outer=.25f+p.Outer*.24f;
@@ -943,7 +961,7 @@ namespace Within.Presentation
             var fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
             if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
             if(!g.resizeTextForBestFit)g.resizeTextForBestFit=true;
-            if(g.font.material.mainTexture!=null)g.font.material.mainTexture.filterMode=FilterMode.Bilinear;
+
             int minSize=Mathf.CeilToInt(8*density);
             if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
             var color=style.color;color.a*=alpha;if(g.color!=color)g.color=color;
@@ -1404,6 +1422,7 @@ namespace Within.Presentation
         }
         private void OnDestroy()
         {
+            Application.onBeforeRender -= RefreshDragBeforeRender;
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
@@ -1417,7 +1436,7 @@ namespace Within.Presentation
             foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
-        private void OnApplicationFocus(bool focus){redraw=true;if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
+        private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
         private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
