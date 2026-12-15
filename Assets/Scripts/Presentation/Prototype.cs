@@ -473,7 +473,7 @@ namespace Within.Presentation
         private bool TickTheme(float now)
         {
             int target=page==Page.Play&&over?themeTarget:DesiredGameplayTheme();
-            if(target!=themeTarget&&page==Page.Play&&(settingsOpen||source>=0||now-moveTime<.85f))target=themeTarget;
+            if(target!=themeTarget&&page==Page.Play&&settingsOpen)target=themeTarget;
             if(target!=themeTarget)
             {
                 themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
