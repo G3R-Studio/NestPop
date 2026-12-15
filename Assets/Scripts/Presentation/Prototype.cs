@@ -134,7 +134,7 @@ namespace Within.Presentation
         private Texture2D panel, glow, gear, menuGradient, studioTile;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
-        private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
+        private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
         private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Edge=new Color32(162,112,92,255), Accent=new Color32(113,235,174,255);
         private static readonly Color ButtonColor=new Color32(112,75,64,255);
         private struct GameplayPalette
@@ -816,7 +816,7 @@ namespace Within.Presentation
                 layer.SetActive(false);
             }
             dragObject.SetActive(false);
-            heading=TextStyle(22,Ink,true);wordmark=TextStyle(40,Ink,true);metric=TextStyle(26,Accent,true);
+            heading=TextStyle(22,Ink,true);metric=TextStyle(26,Accent,true);
             scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
             comboStyle=TextStyle(14,new Color32(255,215,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
             if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
@@ -1271,7 +1271,7 @@ namespace Within.Presentation
                 Label(new Rect(0,625,360,25),"by G3R Studio",TextStyle(14,Ink,true));
                 return;
             }
-            Label(new Rect(0,25,360,50),"innest",wordmark);
+            if(page!=Page.End)DrawWordmark(new Vector2(180,49),.57f,1);
             if(page==Page.Modes)
             {
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
