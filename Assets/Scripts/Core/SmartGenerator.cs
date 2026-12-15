@@ -15,18 +15,18 @@ namespace Within.Core
             foreach (var p in board) if (p != null) occupied++;
             for (int attempt = 0; attempt < 12; attempt++)
             {
-                var candidate = new Piece[3];
-                for (int i = 0; i < 3; i++)
+                var candidate = new Piece[Game.TraySize];
+                for (int i = 0; i < candidate.Length; i++)
                 {
                     var existing = board[(int)(next() % (uint)board.Length)];
-                    if (existing != null && next() % 100 < (occupied >= 7 ? 35u : (uint)(25 - level * 5)))
+                    if (existing != null && next() % 100 < (occupied >= 14 ? 12u : (uint)(12 - level * 3)))
                     {
                         int size = existing.Inner > 0 && (existing.Outer == 3 || next()%2 == 0)
                             ? existing.Inner - 1 : existing.Outer + 1;
                         if(size >= 0 && size <= 3)
                         { candidate[i] = new Piece(existing.Shape,size,size); continue; }
                     }
-                    int n = (int)(next()%12);
+                    int n = (int)(next()%32);
                     candidate[i] = new Piece((Shape)(n/4),n%4,n%4);
                 }
                 int key=TrayKey(candidate);
@@ -42,7 +42,7 @@ namespace Within.Core
         private static Piece[] Choose(List<(Piece[] tray,int value)> options, Func<uint> next, int level)
         {
             options.Sort((a,b)=>a.value.CompareTo(b.value));
-            var playable=options.FindAll(o=>o.value>=330);
+            var playable=options.FindAll(o=>o.value>=430);
             // Prefer a proven full-tray route when one is found. Choose from harder
             // candidates rather than maximizing free space on every refill.
             if(playable.Count==0)return options[options.Count-1].tray;
@@ -56,7 +56,7 @@ namespace Within.Core
         // Preserve tray order in the cache because the bounded DFS is order-sensitive.
         private static int TrayKey(Piece[] tray)
         {
-            int key=0;foreach(var p in tray)key=key*12+(int)p.Shape*4+p.Outer;
+            int key=0;foreach(var p in tray)key=key*32+(int)p.Shape*4+p.Outer;
             return key;
         }
 
@@ -65,15 +65,14 @@ namespace Within.Core
         {
             var roots = new List<Piece>();
             foreach(var p in board) if(p!=null)roots.Add(p);
-            var memo = new Dictionary<ulong,int>();
-            int budget = 1200;
+            var memo = new Dictionary<(ulong,ulong),int>();
+            int budget = 800;
             return Search(roots,tray,0,board.Length,memo,ref budget);
         }
-        // 30 possible contiguous shapes/sizes, each count fits four bits.
-        // Encode nine sorted roots as five-bit codes; reserve low three bits for tray mask.
-        private static ulong StateKey(List<Piece> roots,int mask)
+        // 80 piece codes, 16 slots: two 64-bit words, no collisions.
+        private static (ulong,ulong) StateKey(List<Piece> roots,int mask)
         {
-            Span<int> codes=stackalloc int[9];
+            Span<int> codes=stackalloc int[16];
             int count=0;
             foreach(var p in roots)
             {
@@ -82,9 +81,11 @@ namespace Within.Core
                 while(j>0 && codes[j-1]>code){codes[j]=codes[j-1];j--;}
                 codes[j]=code;
             }
-            ulong key=(ulong)mask;
-            for(int i=0;i<count;i++)key|=(ulong)codes[i]<<(3+5*i);
-            return key;
+            ulong lo=(ulong)mask,hi=0;
+            for(int i=0;i<count;i++)
+                if(i<8)lo|=(ulong)codes[i]<<(4+7*i);
+                else hi|=(ulong)codes[i]<<(7*(i-8));
+            return (lo,hi);
         }
         private static int Search(List<Piece> roots,Piece[] tray,int mask,int capacity,
             Dictionary<ulong,int> memo,ref int budget)
@@ -92,9 +93,10 @@ namespace Within.Core
             int used=0; for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
             int best=used*100 + (capacity-roots.Count)*4;
             if(mask==(1<<tray.Length)-1) best+=30;
-            if(budget--<=0)return best;
-            ulong key=StateKey(roots,mask);
+            if(budget<=0)return best;
+            var key=StateKey(roots,mask);
             if(memo.TryGetValue(key,out int cached))return cached;
+            budget--;
             for(int i=0;i<roots.Count;i++)
                 for(int j=i+1;j<roots.Count;j++)
                 {
