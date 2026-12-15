@@ -231,13 +231,6 @@ public class CoreTests
         Assert.That(index,Is.InRange(0,GameplayThemeCycle.Count-1));
     }
 
-    [Test] public void HalfOfRollsAllowPrecision()
-    {
-        int count=0;
-        for(uint roll=0;roll<100;roll++)if(Game.IsRiskyRoll(roll))count++;
-        Assert.AreEqual(50,count);
-        Assert.IsFalse(new Game(5,false).RiskyTray);
-    }
     [TestCase(true)]
     [TestCase(false)]
     public void RiskPermissionAndCurrentDrawSurviveSave(bool allowRisk)
@@ -250,19 +243,6 @@ public class CoreTests
         Assert.AreEqual(g.Save(),restored.Save());
     }
 
-    [TestCase(0,14,30)]
-    [TestCase(500,12,25)]
-    [TestCase(1500,10,20)]
-    [TestCase(3500,8,15)]
-    public void NormalPressureDrawProbabilities(long score,int recovery,int guided)
-    {
-        var chances=SmartGenerator.DrawChances(score,8,16,false);
-        Assert.AreEqual(recovery,chances.recovery);
-        Assert.AreEqual(guided,chances.guided);
-        var risk=SmartGenerator.DrawChances(score,8,16,true);
-        Assert.Less(risk.recovery,chances.recovery);
-        Assert.Less(risk.guided,chances.guided);
-    }
 
 
 
@@ -274,21 +254,6 @@ public class CoreTests
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(30,g.Score);
         Assert.IsTrue(g.Move(true,2,1));Assert.AreEqual(130,g.Score);
         Assert.IsNull(g.Board(1));
-    }
-    [Test] public void RecoveryDrawCanCompleteThreeStacks()
-    {
-        var board=new Piece[Game.BoardSize];
-        for(int i=0;i<8;i++)board[i]=new Piece(Shape.Cross,3,1);
-        var tray=SmartGenerator.Generate(board,()=>0u,3500,false);
-        foreach(var p in tray)Assert.IsTrue(Piece.CanJoin(board[0],p));
-        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),330);
-    }
-    [Test] public void AssistedOpeningOffersThreeCompatibleLayers()
-    {
-        var tray=SmartGenerator.Generate(new Piece[Game.BoardSize],()=>0u,0,true);
-        var layers=new System.Collections.Generic.HashSet<int>();
-        foreach(var p in tray){Assert.AreEqual(tray[0].Shape,p.Shape);layers.Add(p.Outer);}
-        Assert.AreEqual(3,layers.Count);
     }
 
 
@@ -365,7 +330,8 @@ public class CoreTests
         int budget=12000;
         Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
         budget=12000;
-        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
+        var analysis=SmartGenerator.AnalyzeTray(board,tray,ref budget);
+        Assert.IsTrue(analysis.Complete);Assert.AreEqual(0,analysis.WinningFirstMoves);
     }
     [Test] public void ProofAccountsForBoardMergesBeforeTrayPlacement()
     {
@@ -382,17 +348,6 @@ public class CoreTests
         var board=new Piece[Game.BoardSize];
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
         Assert.AreEqual(-1,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
-    }
-    [Test] public void RiskDrawNeverReturnsKnownImpossibleTray()
-    {
-        var board=new Piece[Game.BoardSize];
-        for(int i=0;i<14;i++)board[i]=new Piece(Shape.Cross,3,3);
-        foreach(int refill in new[]{9,10,20})
-        {
-            var tray=SmartGenerator.Generate(board,()=>0u,3500,true,100,refill);
-            int budget=12000;
-            Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
-        }
     }
 
     [Test] public void DailyPuzzleHasDeterministicConstructiveSolution()
@@ -504,19 +459,6 @@ public class CoreTests
         int budget=12000;
         Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
-    [Test] public void PrecisionProofRejectsRecoverableWrongPlacement()
-    {
-        var board=new Piece[Game.BoardSize];
-        // Two empty slots. Circle 0 can join the existing circle 1;
-        // the other two pieces cannot merge with anything.
-        for(int i=0;i<13;i++)board[i]=new Piece(Shape.Cross,3,3);
-        board[13]=new Piece(Shape.Circle,1,1);
-        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Square,0,0),new Piece(Shape.Triangle,0,0)};
-        // A circle placed in an empty slot can still merge later, so this
-        // is not a genuine trap. The proof must account for that escape.
-        int budget=12000;
-        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
-    }
     [Test] public void LastTrayPlacementCannotImmediatelyEndClassicOrSprint()
     {
         foreach(bool risky in new[]{true,false})
@@ -542,21 +484,11 @@ public class CoreTests
         }
     }
 
-    [Test] public void NonFullBoardNeverAttemptsPrecision()
-    {
-        var game=new Game(42);
-        Assert.IsFalse(game.RiskyTray);
-        for(int i=0;i<Game.TraySize;i++)Assert.IsTrue(game.Move(true,i,i));
-        Assert.IsFalse(game.RiskyTray);
-        var board=new Piece[Game.BoardSize];
-        for(int i=0;i<board.Length-1;i++)board[i]=new Piece(Shape.Cross,3,1);
-        Assert.IsNull(SmartGenerator.FindPrecisionTray(board,()=>0u,6));
-    }
     [Test] public void SustainableRefillHasFullSolutionOnPackedBoard()
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
-        var tray=SmartGenerator.Generate(board,()=>60u,3500,false,0,20,true);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
         int budget=12000;
         Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
@@ -564,12 +496,24 @@ public class CoreTests
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Circle,3,3);
-        var tray=SmartGenerator.Generate(board,()=>60u,3500,false,0,20,true);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
         int budget=12000;
         Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
 
-    [Test] public void PrecisionRejectsPartialBoardEvenWithUniqueCanonicalOutcome()
+
+    [TestCase(0,80,20,0,0)]
+    [TestCase(5,40,50,10,0)]
+    [TestCase(9,20,40,30,10)]
+    [TestCase(13,10,30,40,20)]
+    [TestCase(16,5,15,30,50)]
+    public void AdaptiveWeights(int occupied,int free,int normal,int hard,int critical)
+    {
+        int[] counts=new int[4];
+        for(uint roll=0;roll<100;roll++)counts[(int)SmartGenerator.ChooseDifficulty(occupied,roll)]++;
+        CollectionAssert.AreEqual(new[]{free,normal,hard,critical},counts);
+    }
+    [Test] public void CanonicalAnalysisFindsRealDeadEndAndWinningMoves()
     {
         var board=new Piece[Game.BoardSize];
         for(int j=0;j<13;j++)board[j]=new Piece(Shape.Cross,3,3);
@@ -577,17 +521,21 @@ public class CoreTests
         board[14]=new Piece(Shape.Circle,2,0);
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,2,2),new Piece(Shape.Circle,3,3)};
         int budget=12000;
-        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
-        Assert.IsNull(SmartGenerator.FindPrecisionTray(board,()=>0u,6));
+        var a=SmartGenerator.AnalyzeTray(board,tray,ref budget);
+        Assert.IsTrue(a.Complete);Assert.Greater(a.WinningFirstMoves,0);
+        Assert.Greater(a.DeadAfterTwo,0);Assert.Greater(a.WinningStates,0);
+        Assert.Greater(a.FirstMoves,a.WinningFirstMoves);
     }
-    [Test] public void FullBoardPrecisionRejectsMultipleSuccessfulDestinations()
+    [Test] public void AllRequestedDifficultiesHaveAPlayableFallback()
     {
         var board=new Piece[Game.BoardSize];
         for(int j=0;j<board.Length;j++)board[j]=new Piece(Shape.Cross,3,1);
-        var tray=new[]{new Piece(Shape.Cross,0,0),new Piece(Shape.Cross,0,0),new Piece(Shape.Cross,0,0)};
-        int budget=12000;
-        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
-        budget=0;
-        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
+        for(int level=0;level<4;level++)
+        {
+            uint seed=42;
+            var tray=SmartGenerator.GenerateForDifficulty(board,()=>seed=unchecked(seed*1664525u+1013904223u),6,(SmartGenerator.TrayDifficulty)level);
+            int budget=12000;
+            Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+        }
     }
 }

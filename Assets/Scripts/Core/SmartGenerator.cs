@@ -6,46 +6,159 @@ namespace Within.Core
     // Bounded lookahead with a fixed, transparent progression based on current score.
     public static class SmartGenerator
     {
-        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false, int trapChance = 0, int refillCount = 0, bool sustainable = false)
+        public enum TrayDifficulty { Free, Normal, Hard, Critical }
+        public static TrayDifficulty ChooseDifficulty(int occupied,uint roll)
         {
-            // The risk roll now selects a skill challenge, never a forced loss.
+            int n=(int)(roll%100);
+            if(occupied<=4)return n<80?TrayDifficulty.Free:TrayDifficulty.Normal;
+            if(occupied<=8)return n<40?TrayDifficulty.Free:n<90?TrayDifficulty.Normal:TrayDifficulty.Hard;
+            if(occupied<=12)return n<20?TrayDifficulty.Free:n<60?TrayDifficulty.Normal:n<90?TrayDifficulty.Hard:TrayDifficulty.Critical;
+            if(occupied<16)return n<10?TrayDifficulty.Free:n<40?TrayDifficulty.Normal:n<80?TrayDifficulty.Hard:TrayDifficulty.Critical;
+            return n<5?TrayDifficulty.Free:n<20?TrayDifficulty.Normal:n<50?TrayDifficulty.Hard:TrayDifficulty.Critical;
+        }
+
+        public static Piece[] Generate(Piece[] board, Func<uint> next, long score=0, bool adaptive=true)
+        {
+            int occupied=0;foreach(var p in board)if(p!=null)occupied++;
             int shapes=AvailableShapes(score);
-            if(trapChance>0&&Array.TrueForAll(board,p=>p!=null)&&next()%100<(uint)trapChance)
-            {
-                var challenge=FindPrecisionTray(board,next,shapes);
-                if(challenge!=null)return challenge;
-            }
-            return EnsureFullSolution(board,GenerateCandidate(board,next,score,risky),next,shapes);
+            var target=adaptive?ChooseDifficulty(occupied,next()):TrayDifficulty.Normal;
+            return GenerateForDifficulty(board,next,shapes,target);
         }
 
-        private static Piece[] EnsureFullSolution(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
+        public static Piece[] GenerateForDifficulty(Piece[] board,Func<uint> next,int shapes,TrayDifficulty target)
         {
-            int empty=0;foreach(var p in board)if(p==null)empty++;
-            if(empty>=Game.TraySize)return tray;
-            int budget=800;
-            if(ProveMaxPlaced(board,tray,ref budget)==Game.TraySize)return tray;
-            // Construct a witness when bounded search cannot establish a solution.
-            return BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6);
-        }
-
-        private static Piece[] GenerateCandidate(Piece[] board,Func<uint> next,long score,bool risky)
-        {
-            int shapes=AvailableShapes(score),occupied=0;
-            foreach(var p in board)if(p!=null)occupied++;
-            var chances=DrawChances(score,occupied,board.Length,risky);
-            uint roll=next()%100;
-            if(roll<(uint)chances.recovery)
-            {
-                var helpful=BuildRecovery(board,next,shapes);
-                if(helpful!=null)return helpful;
+            // A constructive solution is always available on a valid board.
+            // Keep a known playable fallback even when all searches time out.
+            var fallback=BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6);
+            if(fallback==null)throw new InvalidOperationException("Invalid board: no recovery sequence");
+            if(board.Length-CountOccupied(board)>=3&&target==TrayDifficulty.Free)
                 return RandomTray(next,shapes);
+            int budget=6000;
+            Piece[] best=null;
+            int bestDistance=int.MaxValue,bestSpace=-1;
+            var seen=new HashSet<int>();
+            for(int attempt=0;attempt<12&&budget>0;attempt++)
+            {
+                var candidate=attempt==0?fallback:RandomTray(next,shapes);
+                int[] ids=new int[candidate.Length];
+                for(int i=0;i<ids.Length;i++)ids[i]=(int)candidate[i].Shape*4+candidate[i].Inner;
+                Array.Sort(ids);
+                int key=ids[0]*576+ids[1]*24+ids[2];
+                if(!seen.Add(key))continue;
+                var analysis=AnalyzeTray(board,candidate,ref budget);
+                if(!analysis.Complete||analysis.WinningFirstMoves==0)continue;
+                var level=Classify(analysis);
+                // Only fall back towards easier draws, never unexpectedly harder.
+                if(level>target)continue;
+                int distance=(int)target-(int)level;
+                if(distance<bestDistance||(distance==bestDistance&&analysis.BestFreeCells>bestSpace))
+                {
+                    best=candidate;bestDistance=distance;bestSpace=analysis.BestFreeCells;
+                }
+                if(distance==0)return candidate;
             }
-            var first=RandomTray(next,shapes);
-            if(roll>=(uint)(chances.recovery+chances.guided))return first;
-            // Occasional mild assistance: compare at most two random trays.
-            var second=RandomTray(next,shapes);
-            int a=Evaluate(board,first),b=Evaluate(board,second);
-            return b>a?second:first;
+            return best??fallback;
+        }
+
+        private static int CountOccupied(Piece[] board)
+        {
+            int count=0;foreach(var p in board)if(p!=null)count++;return count;
+        }
+
+        public struct TrayAnalysis
+        {
+            public bool Complete;
+            public int FirstMoves,WinningFirstMoves,WinningStates,DeadStates,DeadAfterTwo,BestFreeCells;
+        }
+        public static TrayDifficulty Classify(TrayAnalysis a)
+        {
+            if(a.WinningFirstMoves==0)throw new ArgumentException("No proven winning move");
+            if(a.DeadStates==0)return TrayDifficulty.Free;
+            if(a.WinningFirstMoves==1&&a.DeadAfterTwo>0)return TrayDifficulty.Critical;
+            if(a.WinningFirstMoves*2<=a.FirstMoves||a.WinningStates==1)return TrayDifficulty.Hard;
+            return TrayDifficulty.Normal;
+        }
+
+        // Logical moves are identified by their resulting canonical board and
+        // remaining tray mask, not by interchangeable physical cell coordinates.
+        // Every edge consumes a tray part or reduces the number of roots.
+        public static TrayAnalysis AnalyzeTray(Piece[] board,Piece[] tray,ref int budget)
+        {
+            var roots=new List<Piece>(board.Length);
+            foreach(var p in board)if(p!=null)roots.Add(p);
+            var memo=new Dictionary<(ulong,ulong,ulong),bool>();
+            var winning=new HashSet<(ulong,ulong,ulong)>();
+            var result=new TrayAnalysis{Complete=true};
+            Analyze(roots,tray,0,board.Length,memo,winning,ref result,ref budget,true);
+            result.WinningStates=winning.Count;
+            return result;
+        }
+
+        private static bool Analyze(List<Piece> roots,Piece[] tray,int mask,int capacity,
+            Dictionary<(ulong,ulong,ulong),bool> memo,HashSet<(ulong,ulong,ulong)> winning,
+            ref TrayAnalysis result,ref int budget,bool first=false)
+        {
+            var key=StateKey(roots,mask);
+            if(memo.TryGetValue(key,out bool cached))return cached;
+            if(budget<=0){result.Complete=false;return false;}
+            budget--;
+            if(mask==(1<<tray.Length)-1)
+            {
+                winning.Add(key);result.BestFreeCells=Math.Max(result.BestFreeCells,capacity-roots.Count);
+                memo[key]=true;return true;
+            }
+            bool any=false,win=false;
+            var children=new HashSet<(ulong,ulong,ulong)>();
+            for(int i=0;i<roots.Count;i++)
+            for(int j=i+1;j<roots.Count;j++)
+            {
+                var a=roots[i];var b=roots[j];var merged=Piece.Join(a,b);
+                if(merged==null)continue;
+                roots.RemoveAt(j);roots.RemoveAt(i);if(!merged.Complete)roots.Add(merged);
+                var child=StateKey(roots,mask);
+                if(children.Add(child))
+                {
+                    any=true;
+                    bool ok=Analyze(roots,tray,mask,capacity,memo,winning,ref result,ref budget);
+                    win|=ok;
+                }
+                if(!merged.Complete)roots.RemoveAt(roots.Count-1);roots.Insert(i,a);roots.Insert(j,b);
+                if(!result.Complete)return false;
+            }
+            for(int i=0;i<tray.Length;i++)
+            {
+                if((mask&(1<<i))!=0)continue;
+                int nextMask=mask|(1<<i);
+                if(roots.Count<capacity)
+                {
+                    roots.Add(tray[i]);var child=StateKey(roots,nextMask);
+                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,ref result,ref budget);}
+                    roots.RemoveAt(roots.Count-1);if(!result.Complete)return false;
+                }
+                for(int j=0;j<roots.Count;j++)
+                {
+                    var previous=roots[j];var merged=Piece.Join(previous,tray[i]);
+                    if(merged==null)continue;
+                    roots.RemoveAt(j);if(!merged.Complete)roots.Add(merged);
+                    var child=StateKey(roots,nextMask);
+                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,ref result,ref budget);}
+                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);roots.Insert(j,previous);
+                    if(!result.Complete)return false;
+                }
+            }
+            if(!any)
+            {
+                result.DeadStates++;
+                int used=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
+                if(used==2)result.DeadAfterTwo++;
+            }
+            memo[key]=win;
+            if(first)
+            {
+                result.FirstMoves=children.Count;
+                foreach(var child in children)if(memo.TryGetValue(child,out bool ok)&&ok)result.WinningFirstMoves++;
+            }
+            return win;
         }
 
         // Exact reachability on canonical board states: moving a root to another
@@ -111,101 +224,6 @@ namespace Within.Core
                 }
             }
             memo[key]=best;return best;
-        }
-
-        // Search all reachable states for a solvable tray with exactly one
-        // successful assignment of tray pieces to actual cells, and a
-        // genuine dead end after two placements. No result on budget exhaustion.
-        public static Piece[] FindPrecisionTray(Piece[] board,Func<uint> next,int shapes)
-        {
-            int empty=0;foreach(var p in board)if(p==null)empty++;
-            if(empty!=0)return null;
-            int budget=12000;
-            for(int attempt=0;attempt<24&&budget>0;attempt++)
-            {
-                var candidate=RandomTray(next,shapes);
-                if(IsPrecisionTray(board,candidate,ref budget))return candidate;
-            }
-            return null;
-        }
-
-        public static bool IsPrecisionTray(Piece[] board,Piece[] tray,ref int budget)
-        {
-            if(tray.Length!=Game.TraySize||board.Length!=Game.BoardSize)return false;
-            foreach(var p in tray)if(p==null)return false;
-            foreach(var p in board)if(p==null)return false;
-            var visited=new HashSet<string>();
-            int[] targets={-1,-1,-1},winning={-1,-1,-1};
-            bool won=false,deadAfterTwo=false;
-            bool complete=ExplorePrecision((Piece[])board.Clone(),tray,0,targets,winning,
-                visited,ref won,ref deadAfterTwo,ref budget);
-            return complete&&won&&deadAfterTwo;
-        }
-
-        // Include actual cell coordinates, all board moves, and each tray
-        // piece's destination. Different orders with identical targets are OK.
-        // Revisiting a state with identical history is redundant.
-        private static bool ExplorePrecision(Piece[] board,Piece[] tray,int mask,int[] targets,
-            int[] winning,HashSet<string> visited,ref bool won,ref bool deadAfterTwo,ref int budget)
-        {
-            if(mask==7)
-            {
-                if(!won){Array.Copy(targets,winning,3);won=true;return true;}
-                for(int i=0;i<3;i++)if(targets[i]!=winning[i])return false;
-                return true;
-            }
-            if(budget<=0)return false;
-            var chars=new char[Game.BoardSize+4];
-            for(int i=0;i<board.Length;i++)
-            {
-                var p=board[i];
-                chars[i]=(char)(p==null?0:1+(int)p.Shape*10+p.Outer*(p.Outer+1)/2+p.Inner);
-            }
-            chars[Game.BoardSize]=(char)mask;
-            for(int i=0;i<3;i++)chars[Game.BoardSize+1+i]=(char)(targets[i]+1);
-            if(!visited.Add(new string(chars)))return true;
-            budget--;
-            bool legal=false;
-            for(int i=0;i<board.Length;i++)
-            {
-                var source=board[i];if(source==null)continue;
-                for(int j=0;j<board.Length;j++)
-                {
-                    if(i==j)continue;
-                    var previous=board[j];
-                    var merged=previous==null?source:Piece.Join(source,previous);
-                    if(merged==null)continue;
-                    legal=true;board[i]=null;board[j]=merged.Complete?null:merged;
-                    bool ok=ExplorePrecision(board,tray,mask,targets,winning,visited,ref won,ref deadAfterTwo,ref budget);
-                    board[i]=source;board[j]=previous;
-                    if(!ok)return false;
-                }
-            }
-            for(int i=0;i<3;i++)
-            {
-                if((mask&(1<<i))!=0)continue;
-                for(int j=0;j<board.Length;j++)
-                {
-                    var previous=board[j];
-                    var merged=previous==null?tray[i]:Piece.Join(tray[i],previous);
-                    if(merged==null)continue;
-                    legal=true;board[j]=merged.Complete?null:merged;targets[i]=j;
-                    bool ok=ExplorePrecision(board,tray,mask|(1<<i),targets,winning,visited,ref won,ref deadAfterTwo,ref budget);
-                    targets[i]=-1;board[j]=previous;
-                    if(!ok)return false;
-                }
-            }
-            if(!legal&&(mask==3||mask==5||mask==6))deadAfterTwo=true;
-            return true;
-        }
-
-        public static (int recovery,int guided) DrawChances(long score,int occupied,int capacity,bool risky)
-        {
-            int level=Difficulty(score);
-            if(score<200&&occupied<capacity/2)return (risky?30:40,25);
-            int recovery=occupied>=capacity/2?Math.Max(3,(risky?7:14)-level*2):0;
-            int guided=Math.Max(5,(risky?20:30)-level*5);
-            return (recovery,guided);
         }
 
         private static Piece[] RandomTray(Func<uint> next,int shapes)

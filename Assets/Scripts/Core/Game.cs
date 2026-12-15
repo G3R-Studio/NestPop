@@ -59,8 +59,6 @@ namespace Within.Core
         public bool RiskyTray=>trapChance!=0;
         public int RefillCount=>refillCount;
         public bool AllowRisk { get; private set; }
-        public const int RiskyTrayPercent=50;
-        public static bool IsRiskyRoll(uint roll)=>roll%100u<RiskyTrayPercent;
         public long Score { get; private set; }
         public int Combo { get; private set; }
         public Piece Board(int i) => board[i];
@@ -162,9 +160,8 @@ namespace Within.Core
                 return;
             }
             // Roll independently at every refill, never at session creation.
-            bool risky=AllowRisk&&Occupied==BoardSize&&IsRiskyRoll(Next());
-            trapChance=risky?100:0;
-            var next = SmartGenerator.Generate(board, Next, Score,risky,trapChance,refillCount,!risky);
+            trapChance=0;
+            var next = SmartGenerator.Generate(board,Next,Score,AllowRisk);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }
