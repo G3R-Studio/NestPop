@@ -473,7 +473,7 @@ namespace Within.Presentation
         }
         private GameplayPalette ComfortPalette(GameplayPalette p)
         {
-            if(highContrast){p.board=Color.Lerp(p.board,Color.black,.35f);p.cell=Color.Lerp(p.cell,Color.black,.22f);p.accent=Color.Lerp(p.accent,Color.white,.45f);}
+            if(highContrast){p.board=Color.Lerp(p.board,Color.black,.62f);p.cell=Color.Lerp(p.cell,Color.white,.18f);p.accent=Color.Lerp(p.accent,Color.white,.65f);}
             return p;
         }
         private void ResetCurrentTheme()
@@ -753,11 +753,12 @@ namespace Within.Presentation
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
                 Play(completed!=null?clearClip:before!=null?mergeClips[(int)result.Shape]:placeClip);
+                if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
                     flash=i;flashTime=moveTime;
                     #if UNITY_ANDROID || UNITY_IOS
-                    if(vibration)ShortHaptic();
+                    if(vibration)ShortHaptic(true);
                     #endif
                 }
                 if(!InLesson)
@@ -780,19 +781,35 @@ namespace Within.Presentation
                 }
             }
         }
-        private static void ShortHaptic()
+        private static bool hapticWarningLogged;
+        private static void ShortHaptic(bool strong=false)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))
-                using(var vibrator=activity.Call<AndroidJavaObject>("getSystemService","vibrator"))
-                using(var effects=new AndroidJavaClass("android.os.VibrationEffect"))
-                using(var effect=effects.CallStatic<AndroidJavaObject>("createOneShot",18L,45))
-                    if(vibrator!=null && vibrator.Call<bool>("hasVibrator"))vibrator.Call("vibrate",effect);
+                {
+                    if(activity==null)return;
+                    activity.Call("runOnUiThread",new AndroidJavaRunnable(()=>{
+                        try
+                        {
+                            using(var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                            using(var current=player.GetStatic<AndroidJavaObject>("currentActivity"))
+                            using(var window=current.Call<AndroidJavaObject>("getWindow"))
+                            using(var view=window.Call<AndroidJavaObject>("getDecorView"))
+                            {
+                                // Android's native haptics need no VIBRATE permission and respect system settings.
+                                view.Call<bool>("performHapticFeedback",strong?0:1);
+                            }
+                        }
+                        catch(System.Exception ex){if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("INNEST haptics: "+ex.Message);}}
+                    }));
+                }
             }
-            catch(System.Exception){}
+            catch(System.Exception ex){if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("INNEST haptics: "+ex.Message);}}
+#elif UNITY_IOS && !UNITY_EDITOR
+            if(strong)Handheld.Vibrate();
 #endif
         }
         private void BuildCanvas()
@@ -1440,7 +1457,7 @@ namespace Within.Presentation
                 if(Action(new Rect(113,150,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(191,150,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
-                {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
+                {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
                 Label(new Rect(94,210,94,23),T("Sound","Звук"),caption);
                 Label(new Rect(172,210,94,23),T("Vibration","Вибрация"),caption);
                 if(Action(new Rect(45,244,270,42),T("Language: English","Язык: Русский")))
@@ -1449,9 +1466,13 @@ namespace Within.Presentation
                 {reducedEffects=!reducedEffects;SaveComfort();}
                 if(Action(new Rect(45,348,270,42),T("Shake: ","Тряска: ")+(screenShake?T("On","Вкл."):T("Off","Выкл."))))
                 {screenShake=!screenShake;SaveComfort();}
-                if(Action(new Rect(45,400,270,42),T("Contrast: ","Контраст: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
+                if(Action(new Rect(45,400,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
                 {highContrast=!highContrast;SaveComfort();}
-                if(returnPage==Page.Pause&&Action(new Rect(45,452,270,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+                var previewPalette=ComfortPalette(GameplayPalettes[0]);
+                Rounded(new Rect(45,449,88,36),previewPalette.board,1f,Relief.Recessed);
+                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,454,24,26),previewPalette.cell,1f,Relief.Recessed);
+                Label(new Rect(138,449,177,36),T("Cell visibility","Видимость клеток"),caption);
+                if(returnPage==Page.Pause&&Action(new Rect(45,491,270,36),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
                 if(Action(new Rect(45,540,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
