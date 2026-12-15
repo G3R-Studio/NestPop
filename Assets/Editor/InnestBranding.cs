@@ -41,6 +41,15 @@ namespace Within.Editor
             background.SetPixels(pixels);background.Apply();
             File.WriteAllBytes(backgroundPath,background.EncodeToPNG());Object.DestroyImmediate(background);
             AssetDatabase.ImportAsset(backgroundPath,ImportAssetOptions.ForceSynchronousImport);
+            var bgImporter=AssetImporter.GetAtPath(backgroundPath) as TextureImporter;
+            if(bgImporter!=null)
+            {
+                bgImporter.textureType=TextureImporterType.Default;
+                bgImporter.mipmapEnabled=false;
+                bgImporter.textureCompression=TextureImporterCompression.Uncompressed;
+                bgImporter.ClearPlatformTextureSettings("Android");
+                bgImporter.SaveAndReimport();
+            }
             var bg=AssetDatabase.LoadAssetAtPath<Texture2D>(backgroundPath);
             var adaptive=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive);
             foreach(var slot in adaptive)slot.SetTextures(bg,icon);
