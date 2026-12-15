@@ -987,6 +987,27 @@ namespace Within.Presentation
             if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
             var color=style.color;color.a*=alpha;if(g.color!=color)g.color=color;
         }
+        private readonly TextGenerator iconLabelMeasure=new TextGenerator();
+        // Center the icon and the actual text together, not in separate columns.
+        private void IconLabel(Rect r,string value,TypeStyle style,Texture2D icon,float size,float gap=6)
+        {
+            if(icon==null){Label(r,value,style);return;}
+            float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,240f/Mathf.Max(1,style.size));
+            var settings=new TextGenerationSettings
+            {
+                font=uiFont,fontSize=Mathf.CeilToInt(style.size*density),
+                fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal,
+                scaleFactor=1,lineSpacing=1,richText=false,
+                horizontalOverflow=HorizontalWrapMode.Overflow,
+                verticalOverflow=VerticalWrapMode.Overflow,
+                generationExtents=new Vector2(r.width*density,r.height*density),
+                textAnchor=TextAnchor.MiddleCenter,pivot=new Vector2(.5f,.5f),color=Color.white
+            };
+            float width=Mathf.Clamp(Mathf.Ceil(iconLabelMeasure.GetPreferredWidth(value,settings)/density)+4,1,Mathf.Max(1,r.width-size-gap));
+            float x=r.center.x-(size+gap+width)*.5f;
+            AccentIcon(new Rect(x,r.center.y-size*.5f,size,size),icon);
+            Label(new Rect(x+size+gap,r.y,width,r.height),value,style);
+        }
         private void DrawPiece(Piece p,Rect r,float alpha=1)
         {
             if(p==null)return;
@@ -1276,8 +1297,7 @@ namespace Within.Presentation
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
                 
-                AccentIcon(new Rect(159,237,42,42),trophyIcon);
-                Label(new Rect(0,282,360,20),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                IconLabel(new Rect(24,272,312,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
@@ -1294,15 +1314,13 @@ namespace Within.Presentation
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,156,312,166),Surface);
                 
-                AccentIcon(new Rect(47,165,30,30),puzzleIcon);
-                Label(new Rect(80,165,220,30),T("Puzzles","Головоломки"),heading);
+                IconLabel(new Rect(32,165,296,30),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
                 Label(new Rect(32,199,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
                 Label(new Rect(32,229,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
                 if(Action(new Rect(42,265,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
                 Card(new Rect(24,344,312,150),Surface);
                 
-                AccentIcon(new Rect(47,354,30,30),boltIcon);
-                Label(new Rect(80,354,220,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
+                IconLabel(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
                 Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
                 if(Action(new Rect(42,437,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
@@ -1321,8 +1339,7 @@ namespace Within.Presentation
                 long[] progress={Clears,Clears,Clears,Clears,best,best,best,best,combo,combo,combo,stats.completed,dailyWins,dailyWins,sprintWins,sprintWins};
                 long[] targets={1,10,50,200,500,1200,3000,10000,2,3,5,25,1,7,1,10};
                 int unlocked=0;for(int i=0;i<targets.Length;i++)if(progress[i]>=targets[i])unlocked++;
-                AccentIcon(new Rect(22,76,30,30),medalIcon);
-                Label(new Rect(54,68,290,46),T("Achievements","Достижения"),menuTitle);
+                IconLabel(new Rect(16,68,328,46),T("Achievements","Достижения"),menuTitle,medalIcon,29);
                 Label(new Rect(0,113,360,24),T("Unlocked","Открыто")+" "+unlocked+" / "+targets.Length,TextStyle(15,Accent,true));
                 const int perPage=4;
                 int pages=(targets.Length+perPage-1)/perPage;
@@ -1331,7 +1348,7 @@ namespace Within.Presentation
                     int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
                     int y=151+slot*92;bool achieved=progress[i]>=targets[i];
                     Card(new Rect(24,y,312,84),Surface);
-                    Label(new Rect(30,y+7,44,55),achieved?"✓":"—",TextStyle(25,achieved?Accent:Muted,true));
+                    if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
                     Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
                     Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
                     Rounded(new Rect(82,y+61,236,9),new Color(.19f,.11f,.12f,.65f),2f);
@@ -1379,16 +1396,14 @@ namespace Within.Presentation
             }
             else if(page==Page.Statistics)
             {
-                AccentIcon(new Rect(28,89,30,30),statisticsIcon);
-                Label(new Rect(60,82,280,45),T("Statistics","Статистика"),menuTitle);
+                IconLabel(new Rect(16,82,328,45),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
                 int matches=stats.completed+stats.abandoned;
                 string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,135,312,112),Surface);
                 
-                AccentIcon(new Rect(46,143,30,30),trophyIcon);
-                Label(new Rect(80,143,230,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                Label(new Rect(24,169,312,65),Number(best),scoreStyle);
+                Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                IconLabel(new Rect(36,169,288,65),Number(best),scoreStyle,trophyIcon,39,9);
                 for(int i=0;i<labels.Length;i++)
                 {
                     int x=24+i%2*160,y=260+i/2*105;
