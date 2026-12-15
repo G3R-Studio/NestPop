@@ -1254,7 +1254,19 @@ namespace Within.Presentation
                     LogoGlyph(layer,name[i].ToString(),side,tilt,letterScale);
                 }
                 LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
-                if(i==2&&crownIcon!=null)Fill(Around(new Vector2(face.center.x+5*letterScale,face.center.y-49*letterScale),31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
+                if(i==2&&crownIcon!=null)
+                {
+                    float angle=tilt*Mathf.Deg2Rad;
+                    float x=5*letterScale,y=-49*letterScale;
+                    var crown=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
+                    for(int depth=4;depth>=1;depth--)
+                    {
+                        Fill(Around(crown+new Vector2(depth*.23f,depth)*letterScale,31*letterScale),new Color(.58f,.39f,.08f,letterAlpha),crownIcon);
+                        images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt);
+                    }
+                    Fill(Around(crown,31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
+                    images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt);
+                }
                 // The star balances the crown at the lower right of T.
                 // Keep its position and extrusion attached to the animated glyph.
                 if(i==5&&sparkleIcon!=null)
