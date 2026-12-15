@@ -25,7 +25,14 @@ namespace Within.Presentation
         private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));return (s/60).ToString("00")+":"+(s%60).ToString("00");} }
         private bool sprintSession;
         private int dailyWins,sprintWins;
-        private bool automaticThemes=true;
+        private bool automaticThemes=true, reducedEffects, screenShake=true, highContrast;
+        private long resetThemeStage=-1;
+        private MatchRecord challengeSummary=new MatchRecord();
+        private readonly Queue<int> achievementQueue=new Queue<int>();
+        private int achievementMask, activeAchievement=-1;
+        private float achievementAt=-10;
+        private bool sharing;
+        private float shareNoticeAt=-10;
         private int themeTarget;
         private uint themeSeed=1;
         private float themeChangedAt=-10;
@@ -254,7 +261,12 @@ namespace Within.Presentation
             PlayerPrefs.DeleteKey("innest.sprint.best");
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
-            automaticThemes=PlayerPrefs.GetInt("innest.autoThemes",1)!=0;
+            automaticThemes=true;
+            reducedEffects=PlayerPrefs.GetInt("innest.fx.reduced",0)!=0;
+            screenShake=PlayerPrefs.GetInt("innest.fx.shake",1)!=0;
+            highContrast=PlayerPrefs.GetInt("innest.highContrast",0)!=0;
+            resetThemeStage=PlayerPrefs.GetInt("innest.theme.resetStage",-1);
+            achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
@@ -278,6 +290,7 @@ namespace Within.Presentation
                 }
                 if(sprintSaveClock>=5f&&source<0){sprintSaveClock=0;Persist(false);}
             }
+            if(page==Page.Play&&!InLesson&&!over&&!appPaused&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
             HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
@@ -347,7 +360,7 @@ namespace Within.Presentation
         {
             if(mode!=Mode.Classic){StartChallenge(mode,true);return;}
             if(stats.active && game!=null)stats.Finish(game.Score,true);
-            stats.Start();checkpoint=0;
+            stats.Start();checkpoint=0;resetThemeStage=-1;PlayerPrefs.SetInt("innest.theme.resetStage",-1);
             game = new Game(NewSessionSeed());
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;recordCelebrated=false;
@@ -377,17 +390,18 @@ namespace Within.Presentation
                 PlayerPrefs.SetFloat("innest.sprint.seconds",sprintSeconds);
                 PlayerPrefs.SetString("innest.sprint.save",game.Save());
             }
+            PlayerPrefs.SetString(mode==Mode.Daily?"innest.puzzle.summary":"innest.sprint.summary",JsonUtility.ToJson(challengeSummary));
             if(immediate)FlushSave();else QueueSave();
         }
         private void StartChallenge(Mode next,bool restart=false)
         {
             if(mode==Mode.Classic){Persist();classicGame=game;classicOver=over;classicSession=hasSession;}
-            mode=next;
+            mode=next;resetThemeStage=-1;bool freshRun=false;
             if(next==Mode.Daily)
             {
                 puzzleLevel=dailyWins+1;
                 if(restart||!puzzleSession||!Game.TryLoad(PlayerPrefs.GetString("innest.puzzle.save",""),out game)||!game.IsDailyPuzzle||game.IsOver)
-                    game=Game.CreateDaily(PuzzleSeed(puzzleLevel));
+                    {game=Game.CreateDaily(PuzzleSeed(puzzleLevel));freshRun=true;}
                 over=game.IsOver;
             }
             else
@@ -399,9 +413,12 @@ namespace Within.Presentation
                 if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
                     float.IsNaN(sprintSeconds)||sprintSeconds<=0||sprintSeconds>SprintDuration||
                     !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver||game.Score>=SprintGoal)
-                {game=new Game(NewSessionSeed(),false);sprintMoves=0;sprintSeconds=SprintDuration;}
+                {game=new Game(NewSessionSeed(),false);sprintMoves=0;sprintSeconds=SprintDuration;freshRun=true;}
                 over=false;
             }
+            challengeSummary=new MatchRecord();
+            if(!freshRun)
+                try{challengeSummary=JsonUtility.FromJson<MatchRecord>(PlayerPrefs.GetString(next==Mode.Daily?"innest.puzzle.summary":"innest.sprint.summary",""))??new MatchRecord();}catch(System.ArgumentException){}
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
             SaveChallenge();Navigate(over?Page.End:Page.Play);
@@ -412,7 +429,7 @@ namespace Within.Presentation
             if(mode!=Mode.Classic)
             {
                 game=classicGame;over=classicOver;hasSession=classicSession;classicGame=null;mode=Mode.Classic;
-                moveTarget=flash=-1;moveTime=-10;
+                moveTarget=flash=-1;moveTime=-10;resetThemeStage=PlayerPrefs.GetInt("innest.theme.resetStage",-1);
             }
             Navigate(Page.Home);
         }
@@ -420,12 +437,12 @@ namespace Within.Presentation
         private int DesiredGameplayTheme()
         {
             return page==Page.Play&&!InLesson&&game!=null
-                ?GameplayThemeCycle.Index(game.Score,automaticThemes,themeSeed):0;
+                ? (game.Score/GameplayThemeCycle.PointsPerTheme==resetThemeStage?0:GameplayThemeCycle.Index(game.Score,automaticThemes,themeSeed)):0;
         }
         private void SnapTheme()
         {
             themeTarget=DesiredGameplayTheme();
-            themeCurrent=themeFrom=GameplayPalettes[themeTarget];
+            themeCurrent=themeFrom=ComfortPalette(GameplayPalettes[themeTarget]);
             themeChangedAt=-10;
             RefreshBackground();
             redraw=true;
@@ -439,13 +456,13 @@ namespace Within.Presentation
             }
             if(now-themeChangedAt>=ThemeTransitionDuration)
             {
-                themeCurrent=GameplayPalettes[themeTarget];
+                themeCurrent=ComfortPalette(GameplayPalettes[themeTarget]);
                 RefreshBackground();
                 return false;
             }
             float t=Mathf.Clamp01(((now-themeChangedAt)/ThemeTransitionDuration-.20f)/.58f);
             t=t*t*(3-2*t);
-            themeCurrent=GameplayPalette.Blend(themeFrom,GameplayPalettes[themeTarget],t);
+            themeCurrent=GameplayPalette.Blend(themeFrom,ComfortPalette(GameplayPalettes[themeTarget]),t);
             RefreshBackground();
             return true;
         }
@@ -458,14 +475,26 @@ namespace Within.Presentation
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
         }
-        private void SetAutomaticThemes(bool enabled)
+        private GameplayPalette ComfortPalette(GameplayPalette p)
         {
-            automaticThemes=enabled;
-            PlayerPrefs.SetInt("innest.autoThemes",enabled?1:0);
-            PlayerPrefs.Save();
-            SnapTheme();
+            if(highContrast){p.board=Color.Lerp(p.board,Color.black,.35f);p.cell=Color.Lerp(p.cell,Color.black,.22f);p.accent=Color.Lerp(p.accent,Color.white,.45f);}
+            return p;
         }
-        // Fixed scenarios use the same validated snapshot and move rules as normal play.
+        private void ResetCurrentTheme()
+        {
+            if(game==null)return;
+            resetThemeStage=game.Score/GameplayThemeCycle.PointsPerTheme;
+            if(mode==Mode.Classic)PlayerPrefs.SetInt("innest.theme.resetStage",(int)System.Math.Min(int.MaxValue,resetThemeStage));
+            PlayerPrefs.Save();SnapTheme();
+        }
+        private void SaveComfort()
+        {
+            PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
+            PlayerPrefs.SetInt("innest.fx.shake",screenShake?1:0);
+            PlayerPrefs.SetInt("innest.highContrast",highContrast?1:0);
+            PlayerPrefs.Save();SnapTheme();
+        }
+
         private static readonly string[] LessonBoards={
             "-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-",
             "-,-,-,-,-,0:1:1,-,-,-,-,-,-,-,-,-,-",
@@ -749,6 +778,8 @@ namespace Within.Presentation
                         over=over||sprintWon||sprintMoves>=SprintLimit;hasSession=!over;
                         if(sprintWon&&sprintWins<int.MaxValue)sprintWins++;
                     }
+                    if(mode!=Mode.Classic){challengeSummary.moves++;challengeSummary.score=game.Score;challengeSummary.combo=Mathf.Max(challengeSummary.combo,game.Combo);if(completed!=null)challengeSummary.clears++;}
+                    CheckAchievements();
                     Persist(over);
                 }
             }
@@ -1041,10 +1072,10 @@ namespace Within.Presentation
         {
             float age=now-scoreTime;
             float t=Mathf.Clamp01(age/.65f);
-            float strength=scoreClear?.28f:.16f;
+            float strength=reducedEffects?0:scoreClear?.28f:.16f;
             float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
             Color tint=Color.Lerp(Ink,themeCurrent.accent,Mathf.Sin(Mathf.PI*t));
-            if(age<.65f&&scoreAward>0)
+            if(!reducedEffects&&age<.65f&&scoreAward>0)
             {
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
@@ -1076,7 +1107,7 @@ namespace Within.Presentation
                     float t=elapsed/.20f;
                     DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+(gain>0?.23f:.09f)*Mathf.Sin(t*Mathf.PI)*(1-t))));
                 }
-                if(elapsed<.32f&&moving!=null)
+                if(!reducedEffects&&elapsed<.32f&&moving!=null)
                 {
                     float q=Mathf.Clamp01(elapsed/.32f);
                     DrawFxFragments(r.center,Colors[moving.Outer],q,8,24,3,false);
@@ -1085,7 +1116,7 @@ namespace Within.Presentation
                 {
                     float progress=Mathf.Clamp01(elapsed/.55f);
                     Color ring=themeCurrent.accent;ring.a=.20f*(1-progress);
-                    Fill(Around(r.center,BoardCell*(.8f+.65f*Ease(progress))),ring,glow);
+                    if(!reducedEffects)Fill(Around(r.center,BoardCell*(.8f+.65f*Ease(progress))),ring,glow);
                     Label(new Rect(r.x-12,r.y+10-30*Ease(progress),r.width+24,36),"+"+gain,TextStyle(20,themeCurrent.accent,true),1-progress);
                 }
                 return;
@@ -1100,7 +1131,7 @@ namespace Within.Presentation
             float p=Ease(burst);
             float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
             Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
-            Fill(Around(r.center,(65+65*p)*power),halo,glow);
+            if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawFxFragments(r.center,Colors[completed.Outer],burst,Mathf.Min(36,18+clearCombo*3),65*power,6,true);
             Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
@@ -1108,6 +1139,7 @@ namespace Within.Presentation
         // All effects use the existing pooled UI graphics; no per-frame particle objects.
         private void DrawFxRing(Vector2 center,float radius,Color color,float alpha,int count)
         {
+            if(reducedEffects)return;
             color.a=Mathf.Clamp01(alpha);
             for(int j=0;j<count;j++)
             {
@@ -1118,6 +1150,7 @@ namespace Within.Presentation
         }
         private void DrawFxFragments(Vector2 center,Color color,float t,int count,float reach,float size,bool rainbow)
         {
+            if(reducedEffects)return;
             float p=Ease(t);
             for(int j=0;j<count;j++)
             {
@@ -1132,7 +1165,7 @@ namespace Within.Presentation
         }
         private void DrawDragTrail(float now)
         {
-            var held=Held();if(held==null)return;
+            var held=Held();if(held==null||reducedEffects)return;
             for(int k=trailCount-1;k>=1;k--)
             {
                 float age=now-trailTimes[k];if(age>=.14f)continue;
@@ -1385,17 +1418,8 @@ namespace Within.Presentation
             }
             else if(page==Page.Achievements)
             {
-                string[] names={T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
-                    T("Deep thinker","Стратег"),T("Master","Мастер"),T("Champion","Чемпион"),T("Legend","Легенда"),
-                    T("Double clear","Двойной успех"),T("Triple clear","Тройной успех"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
-                    T("Puzzle solver","Решатель"),T("Puzzle expert","Знаток головоломок"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")};
-                string[] goals={T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
-                    T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),
-                    T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Finish games","Завершить партии"),
-                    T("Puzzles solved","Решено головоломок"),T("Puzzles solved","Решено головоломок"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")};
-                long combo=System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0);
-                long[] progress={Clears,Clears,Clears,Clears,best,best,best,best,combo,combo,combo,stats.completed,dailyWins,dailyWins,sprintWins,sprintWins};
-                long[] targets={1,10,50,200,500,1200,3000,10000,2,3,5,25,1,7,1,10};
+                string[] names=AchievementNames(),goals=AchievementGoals();
+                long[] progress=AchievementProgress(),targets=AchievementTargets;
                 int unlocked=0;for(int i=0;i<targets.Length;i++)if(progress[i]>=targets[i])unlocked++;
                 IconLabel(new Rect(16,68,328,46),T("Achievements","Достижения"),menuTitle,medalIcon,29);
                 Label(new Rect(0,113,360,24),T("Unlocked","Открыто")+" "+unlocked+" / "+targets.Length,TextStyle(15,Accent,true));
@@ -1420,22 +1444,23 @@ namespace Within.Presentation
             }
             else if(page==Page.Settings)
             {
-                Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
-                if(Action(new Rect(113,200,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
+                Label(new Rect(0,91,360,48),T("Settings","Настройки"),menuTitle);
+                if(Action(new Rect(113,150,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(191,200,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
+                if(Action(new Rect(191,150,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
-                Label(new Rect(94,264,94,23),T("Sound","Звук"),caption);
-                Label(new Rect(172,264,94,23),T("Vibration","Вибрация"),caption);
-                if(Action(new Rect(45,316,270,48),T("Language: English","Язык: Русский")))
+                Label(new Rect(94,210,94,23),T("Sound","Звук"),caption);
+                Label(new Rect(172,210,94,23),T("Vibration","Вибрация"),caption);
+                if(Action(new Rect(45,244,270,42),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(returnPage==Page.Pause)
-                {
-                    if(Action(new Rect(45,375,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем"),silent:true))
-                        SetAutomaticThemes(!automaticThemes);
-
-                }
-                if(Action(new Rect(45,returnPage==Page.Pause?455:386,270,52),T("Back","Назад"),true))Navigate(returnPage);
+                if(Action(new Rect(45,296,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
+                {reducedEffects=!reducedEffects;SaveComfort();}
+                if(Action(new Rect(45,348,270,42),T("Shake: ","Тряска: ")+(screenShake?T("On","Вкл."):T("Off","Выкл."))))
+                {screenShake=!screenShake;SaveComfort();}
+                if(Action(new Rect(45,400,270,42),T("Contrast: ","Контраст: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
+                {highContrast=!highContrast;SaveComfort();}
+                if(returnPage==Page.Pause&&Action(new Rect(45,452,270,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+                if(Action(new Rect(45,540,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
@@ -1477,33 +1502,155 @@ namespace Within.Presentation
                 DrawEndScreen();
             }
         }
+        private string[] AchievementNames(){return new string[]{T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
+                    T("Deep thinker","Стратег"),T("Master","Мастер"),T("Champion","Чемпион"),T("Legend","Легенда"),
+                    T("Double clear","Двойной успех"),T("Triple clear","Тройной успех"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
+                    T("Puzzle solver","Решатель"),T("Puzzle expert","Знаток головоломок"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")};}
+        private string[] AchievementGoals(){return new string[]{T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
+                    T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),
+                    T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Finish games","Завершить партии"),
+                    T("Puzzles solved","Решено головоломок"),T("Puzzles solved","Решено головоломок"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")};}
+        private long[] AchievementProgress(){long combo=System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0);
+                return new long[]{Clears,Clears,Clears,Clears,best,best,best,best,combo,combo,combo,stats.completed,dailyWins,dailyWins,sprintWins,sprintWins};}
+        private static readonly long[] AchievementTargets={1,10,50,200,500,1200,3000,10000,2,3,5,25,1,7,1,10};
+        private int UnlockedMask()
+        {
+            if(stats==null)return 0;
+            var progress=AchievementProgress();int mask=0;
+            for(int i=0;i<AchievementTargets.Length;i++)if(progress[i]>=AchievementTargets[i])mask|=1<<i;
+            return mask;
+        }
+        private void CheckAchievements()
+        {
+            int mask=UnlockedMask(),fresh=mask&~achievementMask;
+            achievementMask|=mask;
+            for(int i=0;i<AchievementTargets.Length;i++)if((fresh&(1<<i))!=0)achievementQueue.Enqueue(i);
+            if(fresh!=0)PlayerPrefs.SetInt("innest.achievement.mask",achievementMask);
+        }
+        private void DrawAchievementToast(float now)
+        {
+            if(activeAchievement>=0&&now-achievementAt>=2.8f)activeAchievement=-1;
+            if(activeAchievement<0&&achievementQueue.Count>0){activeAchievement=achievementQueue.Dequeue();achievementAt=now;}
+            if(activeAchievement<0)return;
+            float age=now-achievementAt,opacity=Ease(age/.18f)*(1-Ease((age-2.5f)/.3f));
+            float y=page==Page.Play?72:12;
+            y-=reducedEffects?0:12*(1-opacity);
+            Color bg=new Color32(82,51,43,255);bg.a=opacity;
+            Rounded(new Rect(24,y,312,58),bg,1f,Relief.Raised);
+            if(medalIcon!=null)AccentIcon(new Rect(36,y+12,32,32),medalIcon,opacity);
+            Label(new Rect(76,y+4,244,20),T("ACHIEVEMENT UNLOCKED","ДОСТИЖЕНИЕ ОТКРЫТО"),TextStyle(11,new Color32(255,215,95,255),FontWeight.Bold),opacity);
+            Label(new Rect(76,y+24,244,28),AchievementNames()[activeAchievement],TextStyle(19,Ink,true),opacity);
+        }
+        private string DurationText(float seconds)
+        {
+            int value=Mathf.Max(0,Mathf.FloorToInt(seconds));
+            return (value/60).ToString("00")+":"+(value%60).ToString("00");
+        }
+        private void EndMetric(Rect r,string label,string value)
+        {
+            Label(new Rect(r.x,r.y,r.width,20),label,TextStyle(11,Muted,FontWeight.Medium));
+            Label(new Rect(r.x,r.y+21,r.width,32),value,TextStyle(22,Ink,FontWeight.Bold));
+        }
         private void DrawEndScreen()
         {
             bool classic=mode==Mode.Classic;
             bool success=mode==Mode.Sprint?sprintWon:mode==Mode.Daily&&game.DailySolved;
-            float t=Ease((Time.unscaledTime-pageEntered)/.42f);
-            float rise=18*(1-t);
-            DrawWordmark(new Vector2(180,105),.66f,1);
-            Label(new Rect(12,169+rise,336,52),classic?T("Game over","Игра окончена"):
-                success?(mode==Mode.Sprint?T("Victory!","Победа!"):T("Challenge complete!","Цель достигнута!")):T("Challenge ended","Испытание окончено"),
-                TextStyle(32,Ink,true),t);
-            Label(new Rect(18,225+rise,324,26),
-                mode==Mode.Daily&&game.DailySolved?T("Puzzle solved","Задача решена"):
-                mode==Mode.Daily&&game.DailyRemaining==0?T("Pieces exhausted","Фигуры закончились"):
-                mode==Mode.Sprint&&sprintWon?T("Sprint completed","Спринт пройден")+" · "+sprintLevel:
-                mode==Mode.Sprint&&sprintSeconds<=0?T("Time is up","Время вышло"):
-                mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("Move limit reached","Лимит ходов исчерпан"):
-                T("No moves left","Больше нет доступных ходов"),TextStyle(15,Muted),t);
-            Rounded(new Rect(32,270+rise,296,156),new Color(.19f,.11f,.12f,.42f*t),1f);
-            Label(new Rect(40,290+rise,280,85),Number(game.Score),TextStyle(53,Ink,FontWeight.Black),t);
-            if(mode==Mode.Sprint)
-                Label(new Rect(40,382+rise,280,30),T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal),TextStyle(20,Muted,true),t);
-            else
-                Label(new Rect(40,382+rise,280,30),(mode==Mode.Daily?T("COMPLETED  ","ПРОЙДЕНО  "):T("BEST  ","РЕКОРД  "))+Number(mode==Mode.Daily?dailyWins:best),TextStyle(20,new Color32(255,215,146,255),true),t);
-            if(Action(new Rect(42,458,276,60),mode==Mode.Daily&&game.DailySolved?T("Next puzzle","Следующая задача"):mode==Mode.Sprint&&sprintWon?T("Next sprint","Следующий спринт"):T("Play again","Играть снова"),true,null,24))
-            {Restart();return;}
-            if(Action(new Rect(42,532,276,50),T("Main menu","Главное меню"),false,null,19))
-            {ExitToHome();return;}
+            float t=reducedEffects?1:Ease((Time.unscaledTime-pageEntered)/.85f);
+            var summary=classic?(stats.lastFinished??new MatchRecord()):challengeSummary;
+            DrawWordmark(new Vector2(180,63),.52f,1);
+            Label(new Rect(12,104,336,43),classic?T("Game over","Игра окончена"):
+                success?T("Victory!","Победа!"):T("Challenge ended","Испытание окончено"),TextStyle(28,Ink,true));
+            Card(new Rect(24,156,312,280),Surface);
+            IconLabel(new Rect(42,172,276,24),classic&&game.Score>0&&game.Score>=best?T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"):T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps,trophyIcon,20);
+            Label(new Rect(40,197,280,72),Number(t>=1?game.Score:(long)(game.Score*(double)t)),TextStyle(54,Ink,FontWeight.Black));
+            Label(new Rect(40,270,280,26),classic?T("BEST  ","РЕКОРД  ")+Number(best):mode==Mode.Sprint?T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal):T("SOLVED  ","РЕШЕНО  ")+Number(dailyWins),TextStyle(15,new Color32(255,215,146,255),FontWeight.Medium));
+            Rounded(new Rect(44,304,272,1),new Color(1,1,1,.16f));
+            EndMetric(new Rect(42,316,92,55),T("Best combo","Комбо"),"×"+summary.combo);
+            EndMetric(new Rect(134,316,92,55),T("Cleared","Собрано"),Number(summary.clears));
+            EndMetric(new Rect(226,316,92,55),T("Time","Время"),DurationText(summary.seconds));
+            Label(new Rect(40,386,280,32),T("Moves: ","Ходов: ")+Number(summary.moves),caption);
+            if(Action(new Rect(42,451,276,52),mode==Mode.Daily&&game.DailySolved?T("Next puzzle","Следующая задача"):mode==Mode.Sprint&&sprintWon?T("Next sprint","Следующий спринт"):T("Play again","Играть снова"),true,null,22)){Restart();return;}
+            if(Action(new Rect(42,515,276,44),T("Share score","Поделиться результатом"))&&!sharing)StartCoroutine(ShareResult());
+            if(Action(new Rect(42,571,276,44),T("Main menu","Главное меню"))){ExitToHome();return;}
+            if(Time.unscaledTime-shareNoticeAt<2f)Label(new Rect(12,622,336,25),T("Result copied","Результат скопирован"),caption);
+        }
+        private System.Collections.IEnumerator ShareResult()
+        {
+            sharing=true;
+            string message="INNEST — "+T("My score: ","Мой результат: ")+Number(game.Score)+" · G3R Studio";
+            while(page==Page.End&&!reducedEffects&&Time.unscaledTime-pageEntered<.85f)yield return null;
+            if(page!=Page.End){sharing=false;yield break;}
+            yield return new WaitForEndOfFrame();
+            byte[] png=null;
+            Texture2D card=null;
+            try
+            {
+                var safe=Screen.safeArea;float scale=canvasScale;
+                int x=Mathf.RoundToInt(safe.x+(safe.width-360*scale)/2+18*scale);
+                int y=Mathf.RoundToInt(safe.yMax-VisualY(442)*scale);
+                int w=Mathf.Min(Screen.width-x,Mathf.RoundToInt(324*scale));
+                int h=Mathf.Min(Screen.height-y,Mathf.RoundToInt(426*scale));
+                if(x>=0&&y>=0&&w>0&&h>0){card=new Texture2D(w,h,TextureFormat.RGB24,false);card.ReadPixels(new Rect(x,y,w,h),0,0);card.Apply();png=card.EncodeToPNG();}
+            }
+            catch(System.Exception ex){Debug.LogWarning("INNEST card capture: "+ex.Message);}
+            finally{if(card!=null)Destroy(card);}
+            ShareNative(message,png);
+            sharing=false;redraw=true;
+        }
+        private void ShareNative(string message,byte[] png)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))
+                using(var intent=new AndroidJavaObject("android.content.Intent","android.intent.action.SEND"))
+                using(var version=new AndroidJavaClass("android.os.Build$VERSION"))
+                {
+                    intent.Call<AndroidJavaObject>("setType","text/plain").Dispose();
+                    intent.Call<AndroidJavaObject>("putExtra","android.intent.extra.TEXT",message).Dispose();
+                    if(png!=null&&version.GetStatic<int>("SDK_INT")>=29)
+                    {
+                        try
+                        {
+                            using(var media=new AndroidJavaClass("android.provider.MediaStore$Images$Media"))
+                            using(var collection=media.GetStatic<AndroidJavaObject>("EXTERNAL_CONTENT_URI"))
+                            using(var resolver=activity.Call<AndroidJavaObject>("getContentResolver"))
+                            using(var values=new AndroidJavaObject("android.content.ContentValues"))
+                            {
+                                values.Call("put","_display_name","INNEST_"+System.DateTime.UtcNow.Ticks+".png");
+                                values.Call("put","mime_type","image/png");
+                                values.Call("put","relative_path","Pictures/INNEST");
+                                using(var uri=resolver.Call<AndroidJavaObject>("insert",collection,values))
+                                {
+                                    if(uri!=null)
+                                    {
+                                        try
+                                        {
+                                            using(var output=resolver.Call<AndroidJavaObject>("openOutputStream",uri)){output.Call("write",png);output.Call("close");}
+                                            intent.Call<AndroidJavaObject>("putExtra","android.intent.extra.STREAM",uri).Dispose();
+                                            intent.Call<AndroidJavaObject>("addFlags",1).Dispose();
+                                            intent.Call<AndroidJavaObject>("setType","image/png").Dispose();
+                                        }
+                                        catch{resolver.Call<int>("delete",uri,null,null);throw;}
+                                    }
+                                }
+                            }
+                        }
+                        catch(System.Exception ex){Debug.LogWarning("INNEST image sharing: "+ex.Message);}
+                    }
+                    using(var cls=new AndroidJavaClass("android.content.Intent"))
+                    using(var chooser=cls.CallStatic<AndroidJavaObject>("createChooser",intent,T("Share score","Поделиться результатом")))
+                        activity.Call("startActivity",chooser);
+                }
+                return;
+            }
+            catch(System.Exception ex){Debug.LogWarning("INNEST sharing: "+ex.Message);}
+#endif
+            if(png!=null)
+                try{System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.persistentDataPath,"INNEST-score.png"),png);}catch(System.Exception){}
+            GUIUtility.systemCopyBuffer=message;
+            shareNoticeAt=Time.unscaledTime;
         }
         private void LateUpdate()
         {
@@ -1522,7 +1669,7 @@ namespace Within.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<.45f)||
+            bool animating=activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
@@ -1537,7 +1684,7 @@ namespace Within.Presentation
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
             {
-                DrawMenu();FinishFrame();return;
+                DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);FinishFrame();return;
             }
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
             if(!InLesson&&mode==Mode.Classic)
@@ -1551,11 +1698,11 @@ namespace Within.Presentation
             DrawScoreFeedback(now);
             if(game.Combo>1)
             {
-                float wave=Mathf.Sin(Mathf.PI*Mathf.Clamp01((now-comboCelebrateAt)/.65f));
+                float wave=reducedEffects?0:Mathf.Sin(Mathf.PI*Mathf.Clamp01((now-comboCelebrateAt)/.65f));
                 Label(new Rect(0,142-3*wave,360,27),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+9*wave),new Color32(255,216,99,255),true));
             }
             float shakeAge=now-moveTime-MoveDuration;
-            float shake=completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
+            float shake=screenShake&&!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
             Rounded(new Rect(10+shake,164,340,340),themeCurrent.board,1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
@@ -1587,13 +1734,14 @@ namespace Within.Presentation
             DrawReturn();
             DrawDragTrail(now);
             DrawRecordFeedback(now);
-            if(themeAnimating&&!InLesson&&!over)
+            if(themeAnimating&&!reducedEffects&&!InLesson&&!over)
             {
                 float phase=Mathf.Clamp01((now-themeChangedAt)/ThemeTransitionDuration);
                 float opacity=Ease(phase/.16f)*(1-Ease((phase-.78f)/.22f));
                 Fill(new Rect(0,-extraHeight*.20f,360,660+extraHeight),new Color(.12f,.07f,.06f,.34f*opacity),Texture2D.whiteTexture);
                 DrawWordmark(new Vector2(180,334),1,1,phase);
             }
+            DrawAchievementToast(now);
             // Drag is rendered independently above the board.
             
             FinishFrame();

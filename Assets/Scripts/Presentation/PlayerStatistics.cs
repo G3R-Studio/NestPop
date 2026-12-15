@@ -22,6 +22,7 @@ namespace Within.Presentation
         public double totalScore, totalSeconds;
         
         public MatchRecord current=new MatchRecord();
+        public MatchRecord lastFinished;
         public bool active;
         public static PlayerStatistics Load()
         {
@@ -54,6 +55,7 @@ namespace Within.Presentation
             if(quit)abandoned++;else completed++;
             totalScore+=score;totalSeconds+=current.seconds;
             totalClears+=current.clears;maxCombo=Math.Max(maxCombo,current.combo);
+            lastFinished=current;
             current=new MatchRecord();
         }
         public void Save()
