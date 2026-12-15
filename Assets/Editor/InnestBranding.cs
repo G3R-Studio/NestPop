@@ -58,9 +58,6 @@ namespace Within.Editor
             PlayerSettings.SplashScreen.show=false;
             PlayerSettings.SplashScreen.showUnityLogo=false;
             PlayerSettings.SplashScreen.backgroundColor=new Color32(128,96,82,255);
-            // Remove only the obsolete generated menu copy from the previous revision.
-            const string runtimePath="Assets/Resources/INNEST-Menu-Icon.png";
-            if(File.Exists(runtimePath))AssetDatabase.DeleteAsset(runtimePath);
             AssetDatabase.SaveAssets();
             Debug.Log("INNEST custom icon applied. Verify Android adaptive and iOS platform-specific icons separately.");
         }

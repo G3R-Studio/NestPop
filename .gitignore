@@ -21,3 +21,7 @@
 /.utmp/
 /.gradle/
 /.cxx/
+
+*.slnx
+/Assets/Branding/INNEST-Android-Background.png
+/Assets/Branding/INNEST-Android-Background.png.meta

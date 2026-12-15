@@ -1,7 +1,0 @@
-﻿<Solution>
-  <Project Path="Within.Tests.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
-  <Project Path="Within.Core.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
-  <Project Path="Unity.2D.Welcome.csproj" />
-</Solution>
