@@ -110,13 +110,13 @@ namespace Within.Core
         // Slots are interchangeable under current rules.
         public static int Evaluate(Piece[] board, Piece[] tray)
         {
-            var roots = new List<Piece>();
+            var roots = new List<Piece>(board.Length);
             foreach(var p in board) if(p!=null)roots.Add(p);
-            var memo = new Dictionary<(ulong,ulong,ulong),int>();
+            var memo = new Dictionary<(ulong,ulong,ulong),int>(800);
             int budget = 800;
             return Search(roots,tray,0,board.Length,memo,ref budget);
         }
-        // 60 piece codes, 25 slots: three 64-bit words, no collisions.
+        // 60 piece codes, up to 16 slots: packed canonical state, no collisions.
         private static (ulong,ulong,ulong) StateKey(List<Piece> roots,int mask)
         {
             Span<int> codes=stackalloc int[Game.BoardSize];
@@ -145,8 +145,8 @@ namespace Within.Core
             var key=StateKey(roots,mask);
             if(memo.TryGetValue(key,out int cached))return cached;
             budget--;
-            for(int i=0;i<roots.Count;i++)
-                for(int j=i+1;j<roots.Count;j++)
+            for(int i=0;i<roots.Count&&budget>0;i++)
+                for(int j=i+1;j<roots.Count&&budget>0;j++)
                 {
                     var merged=Piece.Join(roots[i],roots[j]);if(merged==null)continue;
                     var first=roots[i];var second=roots[j];roots.RemoveAt(j);roots.RemoveAt(i);
@@ -155,7 +155,7 @@ namespace Within.Core
                     if(!merged.Complete)roots.RemoveAt(roots.Count-1);
                     roots.Insert(i,first);roots.Insert(j,second);
                 }
-            for(int i=0;i<tray.Length;i++)
+            for(int i=0;i<tray.Length&&budget>0;i++)
             {
                 if((mask&(1<<i))!=0||tray[i]==null)continue;
                 int nextMask=mask|(1<<i);
@@ -165,7 +165,7 @@ namespace Within.Core
                     best=Math.Max(best,Search(roots,tray,nextMask,capacity,memo,ref budget));
                     roots.RemoveAt(roots.Count-1);
                 }
-                for(int j=0;j<roots.Count;j++)
+                for(int j=0;j<roots.Count&&budget>0;j++)
                 {
                     var merged=Piece.Join(roots[j],tray[i]);if(merged==null)continue;
                     var previous=roots[j];roots.RemoveAt(j);
