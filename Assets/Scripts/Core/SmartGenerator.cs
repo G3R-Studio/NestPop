@@ -11,6 +11,7 @@ namespace Within.Core
             var options = new List<(Piece[] tray, int value)>(12);
             var evaluations = new Dictionary<int,int>();
             int level = Difficulty(score);
+            int shapes = AvailableShapes(score);
             int occupied = 0;
             foreach (var p in board) if (p != null) occupied++;
             for (int attempt = 0; attempt < 12; attempt++)
@@ -19,14 +20,14 @@ namespace Within.Core
                 for (int i = 0; i < candidate.Length; i++)
                 {
                     var existing = board[(int)(next() % (uint)board.Length)];
-                    if (existing != null && next() % 100 < (occupied >= 14 ? 12u : (uint)(12 - level * 3)))
+                    if (existing != null && next() % 100 < (occupied >= 12 ? 40u : (uint)(30 - level * 5)))
                     {
                         int size = existing.Inner > 0 && (existing.Outer == 3 || next()%2 == 0)
                             ? existing.Inner - 1 : existing.Outer + 1;
                         if(size >= 0 && size <= 3)
                         { candidate[i] = new Piece(existing.Shape,size,size); continue; }
                     }
-                    int n = (int)(next()%32);
+                    int n = (int)(next()%(uint)(shapes*4));
                     candidate[i] = new Piece((Shape)(n/4),n%4,n%4);
                 }
                 int key=TrayKey(candidate);
@@ -36,6 +37,8 @@ namespace Within.Core
             }
             return Choose(options, next, level);
         }
+
+        public static int AvailableShapes(long score) => score < 500 ? 3 : score < 1200 ? 4 : score < 2200 ? 5 : 6;
 
         public static int Difficulty(long score) => score < 500 ? 0 : score < 1500 ? 1 : score < 3500 ? 2 : 3;
 
@@ -69,7 +72,7 @@ namespace Within.Core
             int budget = 800;
             return Search(roots,tray,0,board.Length,memo,ref budget);
         }
-        // 80 piece codes, 16 slots: two 64-bit words, no collisions.
+        // 60 piece codes, 16 slots: two 64-bit words, no collisions.
         private static (ulong,ulong) StateKey(List<Piece> roots,int mask)
         {
             Span<int> codes=stackalloc int[16];
