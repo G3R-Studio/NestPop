@@ -10,9 +10,9 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.6.0-alpha.apk";
+        public const string Output = "Builds/Android/INNEST-0.7.0-alpha.apk";
 
         [MenuItem("INNEST/Android/Apply Alpha Settings")]
         public static void Configure()
@@ -21,7 +21,7 @@ namespace Within.Editor
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 6;
+            PlayerSettings.Android.bundleVersionCode = 7;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -30,6 +30,7 @@ namespace Within.Editor
             PlayerSettings.Android.useCustomKeystore = false;
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+            InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
             Debug.Log("INNEST Android Alpha settings applied. Debug signing only; not a store release.");
         }
