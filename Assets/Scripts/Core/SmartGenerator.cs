@@ -6,10 +6,18 @@ namespace Within.Core
     // Bounded lookahead with a fixed, transparent progression based on current score.
     public static class SmartGenerator
     {
-        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false)
+        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false, int trapChance = 0, int refillCount = 0)
         {
             int shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
+            // A deliberate dead end is opt-in per session and only considered late.
+            // Never classify a timeout as a proof of impossibility.
+            if(trapChance>0&&refillCount>=10&&score>=500&&occupied>=board.Length-4
+                &&next()%100<(uint)trapChance)
+            {
+                var trap=FindTwoMoveDeadEnd(board,next,shapes);
+                if(trap!=null)return trap;
+            }
             // One mutually exclusive draw policy. No guaranteed playable fallback.
             // A random tray is never corrected based on the board.
             var chances=DrawChances(score,occupied,board.Length,risky);
@@ -26,6 +34,84 @@ namespace Within.Core
             var second=RandomTray(next,shapes);
             int a=Evaluate(board,first),b=Evaluate(board,second);
             return b>a?second:first;
+        }
+
+        // Exact reachability on canonical board states: moving a root to another
+        // empty slot has no effect on future legal moves. Every other legal move
+        // either consumes one tray piece or decreases the number of roots.
+        // Return -1 if the safety budget prevents a complete proof.
+        public static int ProveMaxPlaced(Piece[] board,Piece[] tray,ref int budget)
+        {
+            var roots=new List<Piece>(board.Length);
+            foreach(var p in board)if(p!=null)roots.Add(p);
+            var memo=new Dictionary<(ulong,ulong,ulong),int>();
+            return Prove(roots,tray,0,board.Length,memo,ref budget);
+        }
+        private static int Prove(List<Piece> roots,Piece[] tray,int mask,int capacity,
+            Dictionary<(ulong,ulong,ulong),int> memo,ref int budget)
+        {
+            int used=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
+            if(used==tray.Length)return used;
+            var key=StateKey(roots,mask);
+            if(memo.TryGetValue(key,out int cached))return cached;
+            if(budget<=0)return -1;
+            budget--;
+            int best=used;
+            // All pairwise board merges, including clears.
+            for(int i=0;i<roots.Count;i++)
+            for(int j=i+1;j<roots.Count;j++)
+            {
+                var a=roots[i];var b=roots[j];var merged=Piece.Join(a,b);
+                if(merged==null)continue;
+                roots.RemoveAt(j);roots.RemoveAt(i);
+                if(!merged.Complete)roots.Add(merged);
+                int result=Prove(roots,tray,mask,capacity,memo,ref budget);
+                if(!merged.Complete)roots.RemoveAt(roots.Count-1);
+                roots.Insert(i,a);roots.Insert(j,b);
+                if(result<0)return -1;
+                best=Math.Max(best,result);
+                if(best==tray.Length)return best;
+            }
+            for(int i=0;i<tray.Length;i++)
+            {
+                if((mask&(1<<i))!=0||tray[i]==null)continue;
+                int nextMask=mask|(1<<i);
+                if(roots.Count<capacity)
+                {
+                    roots.Add(tray[i]);
+                    int result=Prove(roots,tray,nextMask,capacity,memo,ref budget);
+                    roots.RemoveAt(roots.Count-1);
+                    if(result<0)return -1;
+                    best=Math.Max(best,result);
+                    if(best==tray.Length)return best;
+                }
+                for(int j=0;j<roots.Count;j++)
+                {
+                    var previous=roots[j];var merged=Piece.Join(previous,tray[i]);
+                    if(merged==null)continue;
+                    roots.RemoveAt(j);if(!merged.Complete)roots.Add(merged);
+                    int result=Prove(roots,tray,nextMask,capacity,memo,ref budget);
+                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
+                    roots.Insert(j,previous);
+                    if(result<0)return -1;
+                    best=Math.Max(best,result);
+                    if(best==tray.Length)return best;
+                }
+            }
+            memo[key]=best;return best;
+        }
+
+        public static Piece[] FindTwoMoveDeadEnd(Piece[] board,Func<uint> next,int shapes)
+        {
+            // Search randomly selected candidates, proving the best possible result
+            // for each. Cap total work to avoid long main-thread stalls on mobile.
+            int budget=12000;
+            for(int attempt=0;attempt<24&&budget>0;attempt++)
+            {
+                var candidate=RandomTray(next,shapes);
+                if(ProveMaxPlaced(board,candidate,ref budget)==2)return candidate;
+            }
+            return null;
         }
 
         public static (int recovery,int guided) DrawChances(long score,int occupied,int capacity,bool risky)
