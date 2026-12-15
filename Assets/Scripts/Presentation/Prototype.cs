@@ -1572,8 +1572,6 @@ namespace Within.Presentation
                 {
                     var ghost=p!=null?Piece.Join(Held(),p):Held();
                     DrawPiece(ghost,r,p!=null?.65f:.32f);
-                    Color hint=Colors[ghost.Outer];hint.a=.42f+.18f*Mathf.Sin(now*8);
-                    DrawFxRing(r.center,BoardCell*.43f,hint,hint.a,12);
                 }
                 if(flash==i)
                 {
