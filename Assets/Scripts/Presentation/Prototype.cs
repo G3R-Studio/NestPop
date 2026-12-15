@@ -136,6 +136,7 @@ namespace Within.Presentation
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, glow, gear, menuGradient, studioTile;
+        private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
@@ -188,6 +189,9 @@ namespace Within.Presentation
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();glow=MakeGlow();gear=MakeGear();
+            soundOnIcon=MakeAccentIcon(0);soundOffIcon=MakeAccentIcon(1);
+            vibrationOnIcon=MakeAccentIcon(2);vibrationOffIcon=MakeAccentIcon(3);
+            trophyIcon=MakeAccentIcon(4);boltIcon=MakeAccentIcon(5);
             menuGradient=MakeMenuGradient();studioTile=MakeBadge();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
@@ -573,6 +577,71 @@ namespace Within.Presentation
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
             t.SetPixels32(pixels);t.Apply(true,true);return t;
+        }
+        // Small antialiased procedural icons; no external assets or fonts.
+        private static float IconSegment(Vector2 p,Vector2 a,Vector2 b)
+        {
+            Vector2 d=b-a;return (p-a-d*Mathf.Clamp01(Vector2.Dot(p-a,d)/d.sqrMagnitude)).magnitude;
+        }
+        private static float IconBox(Vector2 p,Vector2 center,Vector2 half)
+        {
+            Vector2 q=p-center; q=new Vector2(Mathf.Abs(q.x)-half.x,Mathf.Abs(q.y)-half.y);
+            return new Vector2(Mathf.Max(q.x,0),Mathf.Max(q.y,0)).magnitude+Mathf.Min(Mathf.Max(q.x,q.y),0);
+        }
+        private static Texture2D MakeAccentIcon(int kind)
+        {
+            const int n=96;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                var p=new Vector2((x+.5f)*2/n-1,(y+.5f)*2/n-1);
+                float d=10;
+                if(kind<=1)
+                {
+                    d=Mathf.Min(IconBox(p,new Vector2(-.49f,0),new Vector2(.19f,.24f)),
+                        Mathf.Max(Mathf.Abs(p.x+.14f)-.23f,Mathf.Abs(p.y)-(.24f+(p.x+.37f)*.65f)));
+                    if(kind==0)
+                    {
+                        if(p.x>.08f)
+                        {float rad=(p-new Vector2(-.13f,0)).magnitude;
+                            d=Mathf.Min(d,Mathf.Max(Mathf.Min(Mathf.Abs(rad-.55f),Mathf.Abs(rad-.81f))-.065f,Mathf.Abs(p.y)-.56f));}
+                    }
+                    else d=Mathf.Min(d,Mathf.Min(IconSegment(p,new Vector2(.25f,-.21f),new Vector2(.65f,.21f)),IconSegment(p,new Vector2(.25f,.21f),new Vector2(.65f,-.21f)))-.085f);
+                }
+                else if(kind<=3)
+                {
+                    d=Mathf.Abs(IconBox(p,Vector2.zero,new Vector2(.30f,.65f)))-.075f;
+                    d=Mathf.Min(d,IconBox(p,new Vector2(0,-.43f),new Vector2(.10f,.035f)));
+                    if(kind==2)
+                    {
+                        for(int sign=-1;sign<=1;sign+=2)
+                        {d=Mathf.Min(d,IconSegment(p,new Vector2(sign*.51f,-.35f),new Vector2(sign*.68f,0))-.07f);
+                         d=Mathf.Min(d,IconSegment(p,new Vector2(sign*.68f,0),new Vector2(sign*.51f,.35f))-.07f);}
+                    }
+                    else d=Mathf.Min(d,IconSegment(p,new Vector2(-.75f,-.75f),new Vector2(.75f,.75f))-.09f);
+                }
+                else if(kind==4)
+                {
+                    float cup=Mathf.Max(Mathf.Abs(p.x)-(.26f+.18f*Mathf.Clamp01((p.y+.15f)/.65f)),Mathf.Max(p.y-.57f,-p.y-.18f));
+                    d=Mathf.Min(cup,IconBox(p,new Vector2(0,-.35f),new Vector2(.10f,.20f)));
+                    d=Mathf.Min(d,IconBox(p,new Vector2(0,-.59f),new Vector2(.34f,.09f)));
+                    for(int sign=-1;sign<=1;sign+=2)
+                        d=Mathf.Min(d,Mathf.Abs((p-new Vector2(sign*.39f,.31f)).magnitude-.27f)-.07f);
+                }
+                else
+                {
+                    // Angular lightning silhouette.
+                    d=Mathf.Min(Mathf.Max(Mathf.Abs(p.x+.12f)-.23f,Mathf.Max(p.y-.72f,-p.y+.02f)),
+                        Mathf.Max(Mathf.Abs(p.x-.12f)-.23f,Mathf.Max(p.y-.02f,-p.y-.72f)));
+                    d=Mathf.Min(d,IconSegment(p,new Vector2(.22f,.65f),new Vector2(-.22f,-.65f))-.16f);
+                }
+                float alpha=Mathf.Clamp01(.5f-d*n*.5f);
+                float light=kind>=4?Mathf.Lerp(.70f,1f,Mathf.Clamp01((p.y+1)*.65f)):1f;
+                pixels[y*n+x]=new Color(light,light,light,alpha);
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeGear()
         {
@@ -1223,7 +1292,10 @@ namespace Within.Presentation
                 }
                 var face=new Rect(center.x+(i-2.5f)*step*scale-32*letterScale,
                     center.y+LogoLift[i]*scale-56*letterScale+lift,64*letterScale,112*letterScale);
-                Color color=LogoColors[i];color.a=letterAlpha;
+                // The second N sits inside the layered emblem, tying the
+                // nesting mechanic directly into the wordmark at every size.
+                if(i==2)StackMark(face.center+new Vector2(0,4*letterScale),68*letterScale,letterAlpha);
+                Color color=i==2?Ink:LogoColors[i];color.a=letterAlpha;
                 for(int depth=9;depth>=1;depth--)
                 {
                     var layer=face;layer.y+=depth*letterScale;layer.x+=depth*.23f*letterScale;
@@ -1272,6 +1344,7 @@ namespace Within.Presentation
                 if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear)){Settings();return;}
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
+                Fill(new Rect(164,246,32,32),new Color32(255,209,75,255),trophyIcon);
                 Label(new Rect(0,282,360,20),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
@@ -1288,12 +1361,14 @@ namespace Within.Presentation
             {
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,156,312,166),Surface);
-                Label(new Rect(32,165,296,30),T("Puzzles","Головоломки"),heading);
+                StackMark(new Vector2(61,177),26);
+                Label(new Rect(76,165,228,30),T("Puzzles","Головоломки"),heading);
                 Label(new Rect(32,199,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
                 Label(new Rect(32,229,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
                 if(Action(new Rect(42,265,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
                 Card(new Rect(24,344,312,150),Surface);
-                Label(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
+                Fill(new Rect(49,356,24,24),new Color32(255,211,74,255),boltIcon);
+                Label(new Rect(76,354,228,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
                 Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
                 if(Action(new Rect(42,437,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
@@ -1336,10 +1411,12 @@ namespace Within.Presentation
             else if(page==Page.Settings)
             {
                 Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
-                if(Action(new Rect(45,198,270,48),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                if(Action(new Rect(113,200,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,257,270,48),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                if(Action(new Rect(191,200,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
+                Label(new Rect(94,264,94,23),T("Sound","Звук"),caption);
+                Label(new Rect(172,264,94,23),T("Vibration","Вибрация"),caption);
                 if(Action(new Rect(45,316,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(returnPage==Page.Pause)
@@ -1372,7 +1449,8 @@ namespace Within.Presentation
                 string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,135,312,112),Surface);
-                Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                Fill(new Rect(47,145,27,27),new Color32(255,209,75,255),trophyIcon);
+                Label(new Rect(78,143,246,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(24,169,312,65),Number(best),scoreStyle);
                 for(int i=0;i<labels.Length;i++)
                 {
@@ -1514,6 +1592,7 @@ namespace Within.Presentation
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
             if(gear!=null)Destroy(gear);
+            foreach(var icon in new[]{soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon})if(icon!=null)Destroy(icon);
             if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
