@@ -10,10 +10,17 @@ namespace Within.Core
         {
             int level=Difficulty(score),shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
-            // Seeded, unassisted draws become more common as the run progresses.
-            // A bad draw is possible, but no forced loss or score cap is imposed.
+            // Breathing room early, periodic recovery windows later. Risky runs
+            // still have unassisted draws, but never during the opening or a recovery draw.
+            bool opening=score<200&&occupied<8;
+            bool recovery=occupied>=8&&next()%100<(risky?25u:55u);
             uint rawChance=(uint)(15+level*20+(occupied>=12?15:0));
-            int attempts=risky&&next()%100<rawChance?1:4;
+            int attempts=risky&&!opening&&!recovery&&next()%100<rawChance?1:6;
+            if((opening&&next()%100<60u)||recovery)
+            {
+                var helpful=BuildRecovery(board,next,shapes);
+                if(helpful!=null)return helpful;
+            }
             Piece[] chosen=null;
             int chosenValue=int.MaxValue;
             for(int attempt=0;attempt<attempts;attempt++)
@@ -31,57 +38,69 @@ namespace Within.Core
                 if(value>=430&&(chosenValue<430||value<chosenValue))
                 {chosen=candidate;chosenValue=value;}
             }
-            // Normal sessions keep a proven route whenever possible. A fallback
-            // builds a legal sequence on a copy, rather than forcing a random dead end.
             if(!risky&&chosenValue<430)
+                return BuildRecovery(board,next,shapes)??chosen;
+            return chosen;
+        }
+
+        // Build a concrete sequence on a scratch board. Favor finishing stacks,
+        // then growing stacks; when empty, offer all four layers of one shape.
+        private static Piece[] BuildRecovery(Piece[] board,Func<uint> next,int shapes)
+        {
+            var roots=new List<Piece>();
+            foreach(var p in board)if(p!=null)roots.Add(p);
+            var result=new Piece[Game.TraySize];
+            for(int i=0;i<result.Length;i++)
             {
-                var roots=new List<Piece>();
-                foreach(var p in board)if(p!=null)roots.Add(p);
-                var safe=new Piece[Game.TraySize];
-                for(int i=0;i<safe.Length;i++)
+                // Existing board merges can also create the path to a clear.
+                bool merged=true;
+                while(merged)
                 {
-                    bool placed=false;
-                    // Free space by merging existing roots if necessary.
-                    while(roots.Count>=board.Length)
+                    merged=false;
+                    for(int x=0;x<roots.Count&&!merged;x++)
+                    for(int y=x+1;y<roots.Count&&!merged;y++)
                     {
-                        bool merged=false;
-                        for(int x=0;x<roots.Count&&!merged;x++)
-                        for(int y=x+1;y<roots.Count&&!merged;y++)
-                        {
-                            var join=Piece.Join(roots[x],roots[y]);
-                            if(join==null)continue;
-                            roots.RemoveAt(y);roots.RemoveAt(x);
-                            if(!join.Complete)roots.Add(join);
-                            merged=true;
-                        }
-                        if(!merged)break;
-                    }
-                    int start=(int)(next()%(uint)Math.Max(1,roots.Count));
-                    for(int j=0;j<roots.Count&&!placed;j++)
-                    {
-                        int k=(start+j)%roots.Count;
-                        var root=roots[k];
-                        if((int)root.Shape>=shapes)continue;
-                        int size=root.Inner>0?root.Inner-1:root.Outer+1;
-                        if(size>3)continue;
-                        var part=Piece.Cached(root.Shape,size,size);
-                        var join=Piece.Join(root,part);
+                        var join=Piece.Join(roots[x],roots[y]);
                         if(join==null)continue;
-                        safe[i]=part;roots.RemoveAt(k);
+                        roots.RemoveAt(y);roots.RemoveAt(x);
                         if(!join.Complete)roots.Add(join);
-                        placed=true;
-                    }
-                    if(!placed)
-                    {
-                        if(roots.Count>=board.Length)return chosen; // already irrecoverable board
-                        int n=(int)(next()%(uint)(shapes*4));
-                        safe[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
-                        roots.Add(safe[i]);
+                        merged=true;
                     }
                 }
-                return safe;
+                int best=-1,bestLayers=-1;
+                int start=(int)(next()%(uint)Math.Max(1,roots.Count));
+                for(int j=0;j<roots.Count;j++)
+                {
+                    int k=(start+j)%roots.Count;
+                    var root=roots[k];
+                    int layers=root.Outer-root.Inner+1;
+                    if((int)root.Shape<shapes&&layers>bestLayers)
+                    {best=k;bestLayers=layers;}
+                }
+                if(best>=0)
+                {
+                    var root=roots[best];
+                    int size=root.Inner>0?root.Inner-1:root.Outer+1;
+                    var part=Piece.Cached(root.Shape,size,size);
+                    var join=Piece.Join(root,part);
+                    result[i]=part;roots.RemoveAt(best);
+                    if(!join.Complete)roots.Add(join);
+                }
+                else
+                {
+                    if(roots.Count>=board.Length)return null;
+                    int n=(int)(next()%(uint)(shapes*4));
+                    result[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
+                    roots.Add(result[i]);
+                }
             }
-            return chosen;
+            // Shuffle display order so the solution isn't given away.
+            for(int i=result.Length-1;i>0;i--)
+            {
+                int j=(int)(next()%(uint)(i+1));
+                var tmp=result[i];result[i]=result[j];result[j]=tmp;
+            }
+            return result;
         }
 
         public static int AvailableShapes(long score) => score < 500 ? 3 : score < 1200 ? 4 : score < 2200 ? 5 : 6;
