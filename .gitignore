@@ -16,3 +16,8 @@
 *.keystore
 *.jks
 .DS_Store
+
+# Native Android build intermediates generated locally
+/.utmp/
+/.gradle/
+/.cxx/
