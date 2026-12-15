@@ -156,7 +156,7 @@ public class CoreTests
     [Test] public void FullBoardWithoutMergeIsOver()
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
-        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0,2:0:0",out var g));
+        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0",out var g));
         Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(true,0,0));Assert.AreEqual(before,g.Save());
     }
     [Test] public void ScoreSaturatesInsteadOfOverflowing()
@@ -311,5 +311,73 @@ public class CoreTests
         Assert.IsTrue(Game.TryLoad("5;42;100;0;"+string.Join(",",b)+";0:0:0,1:1:1,2:2:2,-;0",out var g));
         Assert.AreEqual("1:1:1",g.Board(5).ToString());
         Assert.AreEqual("0:3:3",g.Board(0).ToString());
+    }
+
+    [Test] public void InvalidMovesNeverChangeSnapshot()
+    {
+        var g=new Game(123);
+        string before=g.Save();
+        Assert.IsFalse(g.Move(true,-1,0));
+        Assert.IsFalse(g.Move(true,Game.TraySize,0));
+        Assert.IsFalse(g.Move(true,0,Game.BoardSize));
+        Assert.IsFalse(g.Move(false,0,0));
+        Assert.AreEqual(before,g.Save());
+    }
+
+    [Test] public void ConsecutiveClearsIncreaseCombo()
+    {
+        var board=new string[16];for(int i=0;i<board.Length;i++)board[i]="-";
+        board[0]="0:3:1";board[1]="1:3:1";
+        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0",out var g));
+        Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(100,g.Score);
+        Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(300,g.Score);Assert.AreEqual(2,g.Combo);
+        Assert.IsTrue(g.Move(true,2,2));Assert.AreEqual(0,g.Combo);
+    }
+
+    [Test] public void OverfilledLegacyBoardIsRejectedWithoutTruncation()
+    {
+        var board=new string[25];for(int i=0;i<board.Length;i++)board[i]="0:3:3";
+        Assert.IsFalse(Game.TryLoad("5;42;100;0;"+string.Join(",",board)+";0:0:0,1:1:1,2:2:2,-;0",out var g));
+        Assert.IsNull(g);
+    }
+
+    [TestCase(1u)]
+    [TestCase(5u)]
+    [TestCase(42u)]
+    [TestCase(100u)]
+    [TestCase(4294967295u)]
+    public void LongRunPreservesDeterminismAndLayerAccounting(uint seed)
+    {
+        var game=new Game(seed);
+        int moves=0,clears=0;
+        for(int step=0;step<600&&!game.IsOver;step++)
+        {
+            bool fromTray=false;int source=-1,target=-1,best=-1;
+            for(int kind=0;kind<2;kind++)
+            for(int s=0;s<(kind==0?Game.TraySize:Game.BoardSize);s++)
+            {
+                bool tray=kind==0;var p=tray?game.Tray(s):game.Board(s);
+                if(p==null)continue;
+                for(int t=0;t<Game.BoardSize;t++)
+                {
+                    if(!tray&&(s==t||game.Board(t)==null))continue;
+                    var q=game.Board(t);var joined=q==null?p:Piece.Join(p,q);
+                    if(joined==null)continue;
+                    int rank=joined.Complete?100:q!=null?40+joined.Outer-joined.Inner:0;
+                    if(rank>best){best=rank;fromTray=tray;source=s;target=t;}
+                }
+            }
+            Assert.GreaterOrEqual(best,0);
+            string before=game.Save();
+            Assert.IsTrue(Game.TryLoad(before,out var copy));
+            Assert.IsTrue(game.Move(fromTray,source,target));
+            Assert.IsTrue(copy.Move(fromTray,source,target));
+            Assert.AreEqual(game.Save(),copy.Save(),"Seed "+seed+", move "+step);
+            if(best==100)clears++;
+            moves++;
+            for(int j=0;j<Game.BoardSize;j++)if(game.Board(j)!=null)Assert.IsFalse(game.Board(j).Complete);
+        }
+        TestContext.WriteLine("Seed="+seed+" moves="+moves+" clears="+clears+" score="+game.Score+" ended="+game.IsOver);
+        Assert.Greater(moves,0);
     }
 }
