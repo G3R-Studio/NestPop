@@ -1,4 +1,4 @@
-# Prototype 0.0.8
+# INNEST prototype 0.2.0
 
 Open the existing Unity project (editor version in ProjectSettings/ProjectVersion.txt), pull main, and enter Play Mode. Drag equal shapes with adjacent size ranges together. Complete all four layers to clear a construction. Green slots accept the held piece. The board-aware generator from 0.0.3 is unchanged.
 
@@ -17,3 +17,6 @@ Home, Continue, New Game with confirmation, Pause, Settings, Game Over; persiste
 
 ## Tutorial and polish 0.0.8
 Five fixed guided scenarios using the real Game snapshot and move rules. Tutorial state is isolated from regular session and best score. New players without an active save enter tutorial on Play; completion returns to the originating screen; Settings allows replay. X exits without marking completion. Nine-slice custom buttons preserve corners; redundant lower pause removed. English/Russian hints. IMGUI remains in use; Canvas migration, custom font and page transitions remain pending. Verify all five lessons, cancel/resume, saved game isolation and mobile touch in Unity; compilation not run here.
+
+## 0.2.0 Gameplay and art reboot
+4x4 board, four-piece tray, eight shapes, less matching bias, hover-only placement feedback, bright pastel UI and floating motifs. History removed from statistics. Android haptic requests 18 ms at amplitude 45 (device dependent; no long vibration fallback). Screen flash removed by disabling overlay transitions. Legacy v1 saves map the 3x3 board into the top-left 3x3 of the 4x4 board, preserving score and remaining tray; next refill has four pieces. Keep existing application ID for in-place alpha upgrades and local data; public branding is INNEST, not yet checked for store or trademark uniqueness. Build via INNEST/Android/Build Alpha APK. Unity compilation, device tests, new balance and haptic permissions require verification. Canvas migration and adaptive app icon are pending.
