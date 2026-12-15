@@ -386,8 +386,8 @@ namespace Within.Presentation
                 bool same=PlayerPrefs.GetString("innest.daily.date","")==dailyDate;
                 if(same)long.TryParse(PlayerPrefs.GetString("innest.daily.best","0"),out dailyBest);
                 dailyBest=System.Math.Max(0,dailyBest);
-                if(!same||restart||!Game.TryLoad(PlayerPrefs.GetString("innest.daily.save",""),out game))
-                    game=new Game(DailySeed(dailyDate),false);
+                if(!same||restart||!Game.TryLoad(PlayerPrefs.GetString("innest.daily.save",""),out game)||!game.IsDailyPuzzle)
+                    game=Game.CreateDaily(DailySeed(dailyDate));
                 over=game.IsOver;dailyBest=System.Math.Max(dailyBest,game.Score);
             }
             else
@@ -784,8 +784,8 @@ namespace Within.Presentation
                     else if(mode==Mode.Daily)
                     {
                         dailyBest=System.Math.Max(dailyBest,game.Score);
-                        if(over && game.Score>=500 && PlayerPrefs.GetString("innest.daily.win.date","")!=dailyDate)
-                        {dailyWins++;PlayerPrefs.SetString("innest.daily.win.date",dailyDate);}
+                        if(game.DailySolved && PlayerPrefs.GetString("innest.daily.puzzle.win.date","")!=dailyDate)
+                        {if(dailyWins<int.MaxValue)dailyWins++;PlayerPrefs.SetString("innest.daily.puzzle.win.date",dailyDate);}
                     }
                     else
                     {
@@ -1305,8 +1305,8 @@ namespace Within.Presentation
                 Card(new Rect(24,156,312,166),Surface);
                 Label(new Rect(32,165,296,30),T("Daily challenge","Испытание дня"),heading);
                 Label(new Rect(32,199,296,32),DailyLabel,smallCaps);
-                Label(new Rect(32,229,296,28),T("Same daily start · 500 pts","Общий старт дня · 500 очков"),caption);
-                if(Action(new Rect(42,265,276,43),T("Play daily","Играть"),true))StartChallenge(Mode.Daily);
+                Label(new Rect(32,229,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
+                if(Action(new Rect(42,265,276,43),PlayerPrefs.GetString("innest.daily.puzzle.win.date","")==Today?T("Solved · Replay","Решено · Повторить"):T("Play daily","Играть"),true))StartChallenge(Mode.Daily,PlayerPrefs.GetString("innest.daily.puzzle.win.date","")==Today);
                 Card(new Rect(24,344,312,178),Surface);
                 Label(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
                 Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
@@ -1408,7 +1408,7 @@ namespace Within.Presentation
         private void DrawEndScreen()
         {
             bool classic=mode==Mode.Classic;
-            bool success=mode==Mode.Sprint?sprintWon:!classic&&game.Score>=500;
+            bool success=mode==Mode.Sprint?sprintWon:mode==Mode.Daily&&game.DailySolved;
             float t=Ease((Time.unscaledTime-pageEntered)/.42f);
             float rise=18*(1-t);
             DrawWordmark(new Vector2(180,105),.66f,1);
@@ -1416,6 +1416,8 @@ namespace Within.Presentation
                 success?(mode==Mode.Sprint?T("Victory!","Победа!"):T("Challenge complete!","Цель достигнута!")):T("Challenge ended","Испытание окончено"),
                 TextStyle(32,Ink,true),t);
             Label(new Rect(18,225+rise,324,26),
+                mode==Mode.Daily&&game.DailySolved?T("Board cleared!","Поле очищено!"):
+                mode==Mode.Daily&&game.DailyRemaining==0?T("Pieces exhausted","Фигуры закончились"):
                 mode==Mode.Sprint&&sprintWon?T("Sprint completed","Спринт пройден")+" · "+sprintLevel:
                 mode==Mode.Sprint&&sprintSeconds<=0?T("Time is up","Время вышло"):
                 mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("Move limit reached","Лимит ходов исчерпан"):
@@ -1465,9 +1467,10 @@ namespace Within.Presentation
                 DrawMenu();FinishFrame();return;
             }
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
-            Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("TIME LEFT","ВРЕМЯ"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?SprintClock:Number(mode==Mode.Daily?dailyBest:best),TextStyle(23,mode==Mode.Sprint&&sprintSeconds<=15?new Color32(255,111,111,255):themeCurrent.accent,true));
+            Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("TIME LEFT","ВРЕМЯ"):mode==Mode.Daily?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
+            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?SprintClock:mode==Mode.Daily?game.DailyRemaining.ToString():Number(best),TextStyle(23,mode==Mode.Sprint&&sprintSeconds<=15?new Color32(255,111,111,255):themeCurrent.accent,true));
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
+            if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
             if(mode==Mode.Sprint)Label(new Rect(120,39,174,20),T("Goal ","Цель ")+Number(SprintGoal)+" · "+(SprintLimit-sprintMoves)+T(" left"," ост."),TextStyle(12,Muted));
             Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
             DrawScoreFeedback(now);
