@@ -134,7 +134,7 @@ namespace Within.Presentation
         private static readonly Color Ink=new Color32(250,254,255,255), Muted=new Color32(224,241,255,255), Surface=new Color32(47,103,159,224), Edge=new Color32(209,247,255,210), Accent=new Color32(113,255,211,255);
         private static readonly Color[] Colors = {
             new Color32(34,220,169,255), new Color32(255,185,20,255),
-            new Color32(255,78,129,255), new Color32(75,115,246,255)
+            new Color32(255,78,129,255), new Color32(82,137,255,255)
         };
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -517,7 +517,7 @@ namespace Within.Presentation
             var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
             t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
             var pixels=new Color32[w*h];
-            float radius=kind==2?22:kind==1?13:18;
+            float radius=kind==2?25:kind==1?19:31;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
                 float u=(x+.5f)/w,v=(y+.5f)/h;
@@ -532,8 +532,8 @@ namespace Within.Presentation
                 Color col=Color.Lerp(new Color(.22f,.39f,.79f),new Color(.44f,.83f,.95f),v);
                 col=Color.Lerp(col,new Color(.83f,.69f,1),Mathf.Pow(u,3)*.52f);
                 if(kind==2)col=Color.Lerp(col,new Color(.72f,.91f,1),.54f);
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.88f+bevel*.35f+reflection*.25f+bloom*.22f));
-                col.a=mask*Mathf.Clamp01((kind==2?.43f:.62f)+rim*.35f+bevel*.15f+reflection*.12f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.48f+bevel*.28f+reflection*.20f+bloom*.25f));
+                col.a=mask*Mathf.Clamp01((kind==2?.43f:.58f)+rim*.28f+bevel*.14f+reflection*.12f);
                 pixels[y*w+x]=col;
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
@@ -547,17 +547,17 @@ namespace Within.Presentation
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 float u=(x+.5f)/n,v=(y+.5f)/n;
-                float dx=Mathf.Max(Mathf.Abs(x+.5f-n*.5f)-69,0);
-                float dy=Mathf.Max(Mathf.Abs(y+.5f-n*.5f)-69,0);
-                float d=25-Mathf.Sqrt(dx*dx+dy*dy);
+                float dx=Mathf.Max(Mathf.Abs(x+.5f-n*.5f)-63,0);
+                float dy=Mathf.Max(Mathf.Abs(y+.5f-n*.5f)-63,0);
+                float d=31-Mathf.Sqrt(dx*dx+dy*dy);
                 float mask=Mathf.Clamp01(d+.5f);
                 float rim=Mathf.Exp(-Mathf.Pow((d-1.8f)/1.5f,2));
                 float bevel=Mathf.Exp(-Mathf.Max(0,d)/8);
                 float shine=Mathf.Exp(-((u-.18f)*(u-.18f)*6+(v-.85f)*(v-.85f)*16));
                 Color col=Color.Lerp(new Color(.63f,.73f,.98f),new Color(.73f,.96f,1),v);
                 col=Color.Lerp(col,new Color(.85f,.74f,1),Mathf.Pow(1-u,3)*.24f);
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.92f+bevel*.36f+shine*.28f));
-                col.a=mask*Mathf.Clamp01(.73f+rim*.27f+bevel*.16f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.50f+bevel*.44f+shine*.32f));
+                col.a=mask*Mathf.Clamp01(.74f+rim*.20f+bevel*.16f);
                 pixels[y*n+x]=col;
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
@@ -586,45 +586,78 @@ namespace Within.Presentation
             // Equilateral triangle with common centroid for every layer.
             return Mathf.Max(-2*y,Mathf.Max(y+1.73205f*x,y-1.73205f*x));
         }
-        private static Texture2D MakeShape(Shape s,int size)
+        private static Vector2[] ShapePolygon(Shape shape)
+        {
+            if(shape==Shape.Square)return new[]{new Vector2(-1,-1),new Vector2(1,-1),new Vector2(1,1),new Vector2(-1,1)};
+            if(shape==Shape.Diamond)return new[]{new Vector2(0,1),new Vector2(1,0),new Vector2(0,-1),new Vector2(-1,0)};
+            if(shape==Shape.Triangle)return new[]{new Vector2(0,1),new Vector2(.8660254f,-.5f),new Vector2(-.8660254f,-.5f)};
+            if(shape==Shape.Cross)return new[]{new Vector2(-.5f,1),new Vector2(.5f,1),new Vector2(.5f,.5f),new Vector2(1,.5f),new Vector2(1,-.5f),new Vector2(.5f,-.5f),new Vector2(.5f,-1),new Vector2(-.5f,-1),new Vector2(-.5f,-.5f),new Vector2(-1,-.5f),new Vector2(-1,.5f),new Vector2(-.5f,.5f)};
+            if(shape==Shape.Star)
+            {
+                var points=new Vector2[10];
+                for(int i=0;i<10;i++){float angle=i*Mathf.PI/5;float radius=i%2==0?1:.52f;points[i]=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle))*radius;}
+                return points;
+            }
+            return null;
+        }
+        // True Euclidean distance to polygon segments gives round joins and consistent stroke width.
+        private static float PolygonSdf(Vector2 p,Vector2[] points,Vector2[] edges,float[] invLength)
+        {
+            float best=100;bool inside=false;
+            for(int i=0,j=points.Length-1;i<points.Length;j=i++)
+            {
+                Vector2 a=points[j],b=points[i],e=edges[i],v=p-a;
+                float t=Mathf.Clamp01(Vector2.Dot(v,e)*invLength[i]);
+                Vector2 delta=v-e*t;best=Mathf.Min(best,delta.sqrMagnitude);
+                if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+            }
+            return Mathf.Sqrt(best)*(inside?-1:1);
+        }
+        private static Texture2D MakeShape(Shape shape,int size)
         {
             const int n=256;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;
-            t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color[n*n];
-            float outer=0.25f+size*0.24f, inner=outer-0.18f;
-            for(int y=0;y<n;y++) for(int x=0;x<n;x++)
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            float radius=.25f+size*.24f;
+            float half=shape==Shape.Circle||shape==Shape.Square?.090f:shape==Shape.Diamond?.067f:.051f;
+            float centerRadius=size==0?radius*.82f:radius-half;
+            var points=ShapePolygon(shape);
+            Vector2[] edges=null;float[] inverse=null;
+            if(points!=null)
             {
-                float px=(x+0.5f-n/2f)/(n/2f), py=(y+0.5f-n/2f)/(n/2f);
-                float d=Distance(s,px,py);
-                float a=Mathf.Clamp01((outer-d)*85);
-                if(size>0) a*=Mathf.Clamp01((d-inner)*85);
-                if(s==Shape.Cross)
-                {
-                    // Similar nested plus silhouettes, with wider arms and a true uniform contour.
-                    float xAbs=Mathf.Abs(px),yAbs=Mathf.Abs(py);
-                    float edgeOuter=Mathf.Min(outer-Mathf.Max(xAbs,yAbs),outer*.50f-Mathf.Min(xAbs,yAbs));
-                    float edgeInner=Mathf.Min(inner-Mathf.Max(xAbs,yAbs),inner*.50f-Mathf.Min(xAbs,yAbs));
-                    a=Mathf.Clamp01(edgeOuter*128);
-                    if(size>0)a*=Mathf.Clamp01(-edgeInner*128);
-                }
-                Color c=Colors[size];
-                float edge=Mathf.Min(outer-d,size>0?d-inner:outer-d);
-                float bevel=Mathf.Clamp01(edge/.045f);
-                float nx=Distance(s,px+.003f,py)-Distance(s,px-.003f,py);
-                float ny=Distance(s,px,py+.003f)-Distance(s,px,py-.003f);
-                Vector2 normal=new Vector2(nx,ny).normalized;
-                if(size>0 && d<(outer+inner)*.5f)normal=-normal;
-                float directional=Vector2.Dot(normal,new Vector2(-.6f,.8f));
-                float light=.78f+.28f*(py+1)*.5f+(1-bevel)*directional*.35f;
-                c=new Color(c.r*light,c.g*light,c.b*light,a);
-                float spec=Mathf.Pow(Mathf.Max(0,1-Mathf.Abs(py-.35f)*1.8f-Mathf.Abs(px+.25f)*.65f),5)*.10f;
-                float rim=Mathf.Exp(-Mathf.Pow((edge-.012f)/.009f,2));
-                c=Color.Lerp(c,new Color(1,1,1,a),Mathf.Clamp01(spec+rim*.62f+Mathf.Max(0,directional)*(1-bevel)*.45f));
-                pixels[y*n+x]=c;
+                edges=new Vector2[points.Length];inverse=new float[points.Length];
+                for(int i=0;i<points.Length;i++)points[i]*=centerRadius;
+                for(int i=0,j=points.Length-1;i<points.Length;j=i++)
+                {edges[i]=points[i]-points[j];inverse[i]=1f/edges[i].sqrMagnitude;}
             }
-            t.SetPixels(pixels);t.Apply(false,true);return t;
+            float rounding=size==0?.035f:half;
+            // First evaluate the rounded band once; use neighboring samples for bevel normals.
+            var field=new float[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                var p=new Vector2((x+.5f-n*.5f)/(n*.5f),(y+.5f-n*.5f)/(n*.5f));
+                float sd=points==null?p.magnitude-centerRadius:PolygonSdf(p,points,edges,inverse);
+                field[y*n+x]=size==0?-sd+rounding:half-Mathf.Abs(sd);
+            }
+            Color baseColor=Colors[size];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                int i=y*n+x;float d=field[i];float alpha=Mathf.Clamp01(.5f+d*n*.5f);
+                if(alpha<=0)continue;
+                float dx=field[y*n+Mathf.Min(n-1,x+1)]-field[y*n+Mathf.Max(0,x-1)];
+                float dy=field[Mathf.Min(n-1,y+1)*n+x]-field[Mathf.Max(0,y-1)*n+x];
+                var normal=new Vector2(-dx,-dy).normalized;
+                float light=Vector2.Dot(normal,new Vector2(-.55f,.83f));
+                float edge=Mathf.Exp(-Mathf.Max(0,d)/.025f);
+                float bevel=Mathf.Clamp01(d/Mathf.Max(.035f,half*.8f));
+                float gloss=Mathf.Exp(-Mathf.Pow((d-.014f)/.009f,2))*Mathf.Clamp01(.35f+.65f*light);
+                Color col=baseColor*(.79f+.23f*bevel+.13f*y/n);
+                col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.25f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.52f+edge*Mathf.Max(0,light)*.28f));
+                col.a=alpha;pixels[i]=col;
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Rect BoardRect(int i)=>new Rect(20+i%4*81,174+i/4*81,77,77);
         private Rect TrayRect(int i)
@@ -819,7 +852,7 @@ namespace Within.Presentation
             dragRoot.localScale=Vector3.one*(canvasScale*lift);
             if(dragVisual==p)return;
             dragVisual=p;
-            float side=77*.92f,outer=.25f+p.Outer*.24f;
+            float side=77*.98f,outer=.25f+p.Outer*.24f;
             float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
             Vector2 center=new Vector2(0,-offset*side/2);
             int k=0;
@@ -889,7 +922,7 @@ namespace Within.Presentation
         private void DrawPiece(Piece p,Rect r,float alpha=1)
         {
             if(p==null)return;
-            float side=Mathf.Min(r.width,r.height)*0.92f;
+            float side=Mathf.Min(r.width,r.height)*0.98f;
             // Center the visible outer silhouette, not the transparent texture.
             // Offset the entire stack together so all nested layers retain their common origin.
             float outer=.25f+p.Outer*.24f;
