@@ -83,6 +83,10 @@ namespace Within.Presentation
         private Page clickedPage;
         private int pageRevision,clickedRevision;
         private float pageEntered=-10;
+        private bool redraw=true, wasAnimating;
+        private Rect lastSafe;
+        private int lastWidth,lastHeight;
+        private float nextMenuFrame;
 
         private string T(string en,string ru)=>russian?ru:en;
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
@@ -517,7 +521,7 @@ namespace Within.Presentation
         {
             var p=Held();
             return p!=null && i>=0 && (!InLesson||i==LessonTarget(lesson)) && (fromTray||i!=source) &&
-                (game.Board(i)==null||Piece.Join(p,game.Board(i))!=null);
+                (game.Board(i)==null||Piece.CanJoin(p,game.Board(i)));
         }
         private void Drop(int i)
         {
@@ -654,6 +658,7 @@ namespace Within.Presentation
                 activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;Play(pickClip);
             }
             if(source<0)return;
+            redraw=true;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
             if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
             else if(!held){BeginReturn();source=hover=activeFinger=-1;}
@@ -686,9 +691,12 @@ namespace Within.Presentation
         {
             var g=Pool(texts,ref textCursor);Place(g.rectTransform,r);
             if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
-            g.fontSize=style.size;g.fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;
-            g.alignment=TextAnchor.MiddleCenter;g.resizeTextForBestFit=true;g.resizeTextMinSize=8;g.resizeTextMaxSize=style.size;
-            var color=style.color;color.a*=alpha;g.color=color;
+            if(g.fontSize!=style.size)g.fontSize=style.size;
+            var fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
+            if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
+            if(!g.resizeTextForBestFit)g.resizeTextForBestFit=true;
+            if(g.resizeTextMinSize!=8)g.resizeTextMinSize=8;if(g.resizeTextMaxSize!=style.size)g.resizeTextMaxSize=style.size;
+            var color=style.color;color.a*=alpha;if(g.color!=color)g.color=color;
         }
         private void DrawPiece(Piece p,Rect r,float alpha=1)
         {
@@ -787,13 +795,15 @@ namespace Within.Presentation
         private TypeStyle TextStyle(int size,Color color,bool bold=false)=>new TypeStyle{size=size,color=color,bold=bold};
         private void Navigate(Page next)
         {
+            redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
         }
         private void Rounded(Rect r,Color color)
         {
             if(r.width<=0||r.height<=0)return;
             var g=Pool(panels,ref panelCursor);Place(g.rectTransform,r);
-            g.sprite=roundedSprite;g.type=Image.Type.Sliced;g.pixelsPerUnitMultiplier=.7f;g.color=color;
+            if(g.sprite!=roundedSprite)g.sprite=roundedSprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
+            if(g.pixelsPerUnitMultiplier!=.7f)g.pixelsPerUnitMultiplier=.7f;if(g.color!=color)g.color=color;
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
@@ -991,8 +1001,21 @@ namespace Within.Presentation
             if(root==null)return;
             Rect safe=Screen.safeArea;float scale=Mathf.Min(safe.width/360f,safe.height/660f);
             if(scale<=0)return;
-            root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax+(safe.height-660*scale)/2));
-            root.localScale=new Vector3(scale,scale,1);
+            float now=Time.unscaledTime;
+            bool layoutChanged=safe!=lastSafe||Screen.width!=lastWidth||Screen.height!=lastHeight;
+            if(layoutChanged)
+            {
+                lastSafe=safe;lastWidth=Screen.width;lastHeight=Screen.height;
+                root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax+(safe.height-660*scale)/2));
+                root.localScale=new Vector3(scale,scale,1);
+            }
+            bool animating=now-pageEntered<.18f||page==Page.Splash||
+                (page==Page.Play&&(source>=0||ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
+            bool menuTick=page!=Page.Play&&now>=nextMenuFrame;
+            if(menuTick)nextMenuFrame=now+1f/20f;
+            bool clicked=clickedButton>=0;
+            if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
+            redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
             pageGroup.alpha=.84f+.16f*age;
@@ -1046,10 +1069,10 @@ namespace Within.Presentation
         }
         private void FinishFrame()
         {
-            for(int i=imageCursor;i<images.Count;i++)images[i].gameObject.SetActive(false);
-            for(int i=panelCursor;i<panels.Count;i++)panels[i].gameObject.SetActive(false);
-            for(int i=textCursor;i<texts.Count;i++)texts[i].gameObject.SetActive(false);
-            for(int i=buttonCursor;i<uiButtons.Count;i++)uiButtons[i].gameObject.SetActive(false);
+            for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
+            for(int i=panelCursor;i<panels.Count;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
+            for(int i=textCursor;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
+            for(int i=buttonCursor;i<uiButtons.Count;i++)if(uiButtons[i].gameObject.activeSelf)uiButtons[i].gameObject.SetActive(false);
             clickedButton=-1;
         }
         private void OnDestroy()
@@ -1066,7 +1089,7 @@ namespace Within.Presentation
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
             foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
         }
-        private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();}}
-        private void OnApplicationPause(bool paused){appPaused=paused;ApplyMusic();if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationFocus(bool focus){redraw=true;if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;ApplyMusic();if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
