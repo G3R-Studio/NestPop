@@ -55,9 +55,13 @@ namespace Within.Presentation
         private readonly List<RawImage> images=new List<RawImage>();
         private readonly List<Image> panels=new List<Image>();
         private readonly List<Text> texts=new List<Text>();
-        private int imageCursor,panelCursor,textCursor,buttonCursor;
+        private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
+        private readonly List<Button> uiButtons=new List<Button>();
+        private int clickedButton=-1;
+        private Page clickedPage;
+        private int pageRevision,clickedRevision;
         private float pageEntered=-10;
-        private int pressedButton=-1;
+
         private string T(string en,string ru)=>russian?ru:en;
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, backdrop, tile, glow;
@@ -421,11 +425,11 @@ namespace Within.Presentation
             heading=TextStyle(22,Ink,true);wordmark=TextStyle(38,Ink,true);metric=TextStyle(26,Accent,true);
             scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
             comboStyle=TextStyle(14,new Color32(243,182,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
-            if(EventSystem.current==null)
+            if(EventSystem.current==null && FindFirstObjectByType<EventSystem>()==null)
             {
                 var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
 #if ENABLE_INPUT_SYSTEM
-                es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+                var input=es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();input.AssignDefaultActions();
 #else
                 es.AddComponent<StandaloneInputModule>();
 #endif
@@ -486,12 +490,14 @@ namespace Within.Presentation
             else g=list[cursor];
             cursor++;
             if(!g.gameObject.activeSelf)g.gameObject.SetActive(true);
-            g.transform.SetAsLastSibling();return g;
+            if(g.transform.GetSiblingIndex()!=drawOrder)g.transform.SetSiblingIndex(drawOrder);
+            drawOrder++;return g;
         }
         private static void Place(RectTransform t,Rect r)
         {
             t.anchorMin=t.anchorMax=new Vector2(0,1);t.pivot=new Vector2(0,1);
-            t.anchoredPosition=new Vector2(r.x,-r.y);t.sizeDelta=new Vector2(r.width,r.height);
+            var pos=new Vector2(r.x,-r.y);var size=new Vector2(r.width,r.height);
+            if(t.anchoredPosition!=pos)t.anchoredPosition=pos;if(t.sizeDelta!=size)t.sizeDelta=size;
         }
         private void Fill(Rect r,Color color,Texture texture)
         {
@@ -559,13 +565,13 @@ namespace Within.Presentation
         private TypeStyle TextStyle(int size,Color color,bool bold=false)=>new TypeStyle{size=size,color=color,bold=bold};
         private void Navigate(Page next)
         {
-            source=hover=activeFinger=-1;page=next;pageEntered=Time.unscaledTime;pressedButton=-1;
+            source=hover=activeFinger=-1;page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
         }
         private void Rounded(Rect r,Color color)
         {
             if(r.width<=0||r.height<=0)return;
             var g=Pool(panels,ref panelCursor);Place(g.rectTransform,r);
-            g.sprite=roundedSprite;g.type=Image.Type.Sliced;g.pixelsPerUnitMultiplier=1;g.color=color;
+            g.sprite=roundedSprite;g.type=Image.Type.Sliced;g.pixelsPerUnitMultiplier=.7f;g.color=color;
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
@@ -574,10 +580,24 @@ namespace Within.Presentation
             Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?Accent:Surface);
             Label(r,label,TextStyle(17,primary?new Color32(35,67,65,255):Ink,true));
             int id=buttonCursor++;
-            if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))return false;
-            bool inside=r.Contains(Logical(screen));
-            if(down&&inside)pressedButton=id;
-            if(up&&pressedButton==id){pressedButton=-1;return inside;}
+            Button button;
+            if(id==uiButtons.Count)
+            {
+                var obj=new GameObject("Button hit target",typeof(RectTransform),typeof(Image),typeof(Button));
+                obj.transform.SetParent(root,false);
+                var hit=obj.GetComponent<Image>();hit.color=Color.clear;hit.raycastTarget=true;
+                button=obj.GetComponent<Button>();button.targetGraphic=hit;button.transition=Selectable.Transition.None;
+                button.navigation=new Navigation{mode=Navigation.Mode.None};
+                int captured=id;
+                button.onClick.AddListener(()=>{clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
+                uiButtons.Add(button);
+            }
+            else button=uiButtons[id];
+            if(!button.gameObject.activeSelf)button.gameObject.SetActive(true);
+            Place((RectTransform)button.transform,r);
+            if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
+            drawOrder++;
+            if(clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;return true;}
             return false;
         }
         private void NewRequest()
@@ -689,7 +709,7 @@ namespace Within.Presentation
             if(scale<=0)return;
             root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax+(safe.height-660*scale)/2));
             root.localScale=new Vector3(scale,scale,1);
-            imageCursor=panelCursor=textCursor=buttonCursor=0;
+            imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
             pageGroup.alpha=.84f+.16f*age;
             if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
@@ -743,6 +763,8 @@ namespace Within.Presentation
             for(int i=imageCursor;i<images.Count;i++)images[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<panels.Count;i++)panels[i].gameObject.SetActive(false);
             for(int i=textCursor;i<texts.Count;i++)texts[i].gameObject.SetActive(false);
+            for(int i=buttonCursor;i<uiButtons.Count;i++)uiButtons[i].gameObject.SetActive(false);
+            clickedButton=-1;
         }
         private void OnDestroy()
         {
@@ -755,7 +777,7 @@ namespace Within.Presentation
             foreach(var t in sprites)if(t!=null)Destroy(t);
             foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
         }
-        private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;Persist();}}
-        private void OnApplicationPause(bool paused){if(paused){source=hover=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;clickedButton=-1;Persist();}}
+        private void OnApplicationPause(bool paused){if(paused){source=hover=activeFinger=-1;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
