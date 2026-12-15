@@ -91,7 +91,7 @@ public class CoreTests
         Assert.AreEqual(3,Game.TraySize);
         Assert.AreEqual(100,game.Score);
         Assert.IsNotNull(game.Board(5));
-        Assert.IsTrue(game.Save().StartsWith("6;"));
+        Assert.IsTrue(game.Save().StartsWith("7;"));
     }
     [TestCase(0,3)]
     [TestCase(499,3)]
@@ -405,5 +405,55 @@ public class CoreTests
         }
         TestContext.WriteLine("Seed="+seed+" moves="+moves+" clears="+clears+" score="+game.Score+" ended="+game.IsOver);
         Assert.Greater(moves,0);
+    }
+
+    [Test] public void ProofFindsExactlyTwoPlacementsInEveryOrder()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<14;i++)board[i]=new Piece(Shape.Cross,3,3);
+        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,0,0)};
+        int budget=12000;
+        Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+        var trap=SmartGenerator.FindTwoMoveDeadEnd(board,()=>0u,6);
+        Assert.IsNotNull(trap);
+        budget=12000;Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,trap,ref budget));
+    }
+    [Test] public void ProofAccountsForBoardMergesBeforeTrayPlacement()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<16;i++)board[i]=new Piece(Shape.Cross,3,3);
+        board[0]=new Piece(Shape.Cross,2,0);
+        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
+        int budget=12000;
+        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+    }
+    [Test] public void ExhaustedProofBudgetIsNotDeadEnd()
+    {
+        int budget=0;
+        var board=new Piece[Game.BoardSize];
+        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
+        Assert.AreEqual(-1,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+    }
+    [Test] public void SessionTrapPolicyIsVariedAndPersisted()
+    {
+        var chances=new System.Collections.Generic.HashSet<int>();
+        for(uint seed=1;seed<=100;seed++)chances.Add(Game.SessionTrapChance(seed));
+        Assert.AreEqual(3,chances.Count);
+        var g=new Game(42);
+        Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
+        Assert.AreEqual(g.TrapChance,copy.TrapChance);
+        Assert.AreEqual(g.RefillCount,copy.RefillCount);
+        Assert.AreEqual(0,new Game(42,false).TrapChance);
+    }
+    [Test] public void DeliberateTrapIsOnlyConsideredAfterOpening()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<14;i++)board[i]=new Piece(Shape.Cross,3,3);
+        // Roll zero triggers a recovery draw before the trap gate opens.
+        var early=SmartGenerator.Generate(board,()=>0u,3500,false,8,9);
+        int budget=12000;
+        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,early,ref budget));
+        var late=SmartGenerator.Generate(board,()=>0u,3500,false,8,10);
+        budget=12000;Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,late,ref budget));
     }
 }
