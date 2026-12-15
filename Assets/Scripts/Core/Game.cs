@@ -67,11 +67,12 @@ namespace Within.Core
         {
             var g=new Game{rng=seed==0?1u:seed};
             // Construct a witness solution first. Every root receives exactly its
-            // missing layers; roots and supply are shuffled independently.
+            // missing layers; randomly interleave valid extensions of different roots.
             int count=6+(int)(g.Next()%4u);
             var slots=Enumerable.Range(0,BoardSize).ToArray();
             for(int i=slots.Length-1;i>0;i--){int j=(int)(g.Next()%(uint)(i+1));int v=slots[i];slots[i]=slots[j];slots[j]=v;}
             var supply=new List<Piece>();
+            var pending=new List<List<Piece>>();
             for(int i=0;i<count;i++)
             {
                 var shape=(Shape)(g.Next()%6u);
@@ -79,11 +80,21 @@ namespace Within.Core
                 if(i%3==0)inner=outer;
                 g.board[slots[i]]=Piece.Cached(shape,outer,inner);
                 g.fixedRoots|=1u<<slots[i];
-                for(int n=inner-1;n>=0;n--)supply.Add(Piece.Cached(shape,n,n));
-                for(int n=outer+1;n<=3;n++)supply.Add(Piece.Cached(shape,n,n));
+                var layers=new List<Piece>();
+                for(int n=inner-1;n>=0;n--)layers.Add(Piece.Cached(shape,n,n));
+                for(int n=outer+1;n<=3;n++)layers.Add(Piece.Cached(shape,n,n));
+                if(layers.Count>0)pending.Add(layers);
             }
-            // Keep each root's missing layers in valid order. Randomize root order
-            // through the shuffled initial placement, not arbitrary layer order.
+            // Randomly select the next root for each individual tray slot.
+            // Retain a constructive solution: extensions of any given root
+            // must remain in their legal order across tray boundaries.
+            while(pending.Count>0)
+            {
+                int index=(int)(g.Next()%(uint)pending.Count);
+                var layers=pending[index];
+                supply.Add(layers[0]);layers.RemoveAt(0);
+                if(layers.Count==0)pending.RemoveAt(index);
+            }
             g.dailySupply=supply.ToArray();g.Refill();return g;
         }
         // Versioned, deterministic snapshot; no Unity dependencies.
