@@ -750,18 +750,6 @@ namespace Within.Presentation
                 else field[y*n+x]=size==0?-sd+rounding:half-Mathf.Abs(sd);
             }
             Color baseColor=Colors[size];
-            float markX=0,markY=0,bestMark=float.MaxValue;
-            // Select a point on the actual layer, near its upper-left surface.
-            float wantedX=n*.5f-radius*n*.19f,wantedY=n*.5f+radius*n*.34f;
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float d=field[y*n+x];
-                if(d<.018f)continue;
-                float dx=x-wantedX,dy=y-wantedY;
-                float cost=dx*dx+dy*dy;
-                if(cost<bestMark){bestMark=cost;markX=x;markY=y;}
-            }
-            float markSize=Mathf.Clamp(radius*n*.047f,2.4f,9f);
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 int i=y*n+x;float d=field[i];float alpha=Mathf.Clamp01(.5f+d*n*.5f);
@@ -776,12 +764,6 @@ namespace Within.Presentation
                 Color col=baseColor*(.79f+.23f*bevel+.12f*y/n);
                 col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.48f);
                 col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.37f+edge*Mathf.Max(0,light)*.42f));
-                // Small diagonal white reflection, clipped to the solid material.
-                float mx=(x-markX)/markSize,my=(y-markY)/markSize;
-                float ma=(mx+my)*.7071068f,mb=(my-mx)*.7071068f;
-                float md=ma*ma+mb*mb/.24f;
-                float reflection=.78f*Mathf.Clamp01((1f-md)*3f)*Mathf.Clamp01(d/.022f);
-                col=Color.Lerp(col,Color.white,reflection);
                 col.a=alpha;pixels[i]=col;
             }
             t.SetPixels32(pixels);t.Apply(true,true);return t;
