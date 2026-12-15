@@ -504,9 +504,9 @@ namespace Within.Presentation
         }
         private static Texture2D MakeBadge()
         {
-            const int n=256;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            const int n=512;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,true);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Trilinear;
             var pixels=new Color32[n*n];
             // Height-field shading: curved bevel, broad satin face and a soft directional highlight.
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
@@ -515,7 +515,7 @@ namespace Within.Presentation
                 float sd=BadgeDistance(p);
                 float d=-sd;
                 float alpha=Mathf.Clamp01(.5f+d*n*.5f);
-                if(alpha<=0)continue;
+                if(alpha<=0){pixels[y*n+x]=new Color(1,1,1,0);continue;}
                 float nx=BadgeDistance(p+new Vector2(.008f,0))-sd;
                 float ny=BadgeDistance(p+new Vector2(0,.008f))-sd;
                 Vector2 normal=new Vector2(nx,ny).normalized;
@@ -527,7 +527,7 @@ namespace Within.Presentation
                 value=Mathf.Clamp01(value+gloss*.10f);
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(true,true);return t;
         }
         private static Texture2D MakeGear()
         {
@@ -549,22 +549,22 @@ namespace Within.Presentation
         }
         private static Texture2D MakePanel(int relief=0)
         {
-            const int n=64;
+            const int n=128;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
             t.wrapMode=TextureWrapMode.Clamp;
             t.filterMode=FilterMode.Bilinear;
             var pixels=new Color[n*n];
             for(int y=0;y<n;y++) for(int x=0;x<n;x++)
             {
-                float dx=Mathf.Max(Mathf.Abs(x+0.5f-32)-23,0);
-                float dy=Mathf.Max(Mathf.Abs(y+0.5f-32)-23,0);
+                float dx=Mathf.Max(Mathf.Abs((x+0.5f)*.5f-32)-23,0);
+                float dy=Mathf.Max(Mathf.Abs((y+0.5f)*.5f-32)-23,0);
                 float distance=9-Mathf.Sqrt(dx*dx+dy*dy);
-                float alpha=Mathf.Clamp01(distance);
+                float alpha=Mathf.Clamp01(distance*2f);
                 float value=1f;
                 if(relief!=0)
                 {
                     // Inset bevel is entirely inside the same rounded alpha mask.
-                    float px=x+.5f-32,py=y+.5f-32;
+                    float px=(x+.5f)*.5f-32,py=(y+.5f)*.5f-32;
                     float light;
                     if(dx>0||dy>0)
                         light=Vector2.Dot(new Vector2(dx*Mathf.Sign(px),dy*Mathf.Sign(py)).normalized,new Vector2(-.35f,.94f));
@@ -622,8 +622,8 @@ namespace Within.Presentation
         private static Texture2D MakeShape(Shape shape,int size)
         {
             const int n=256;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,true);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Trilinear;
             var pixels=new Color32[n*n];
             float radius=.25f+size*.24f;
             float half=shape==Shape.Circle||shape==Shape.Square?.090f:shape==Shape.Diamond?.067f:.051f;
@@ -650,7 +650,7 @@ namespace Within.Presentation
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 int i=y*n+x;float d=field[i];float alpha=Mathf.Clamp01(.5f+d*n*.5f);
-                if(alpha<=0)continue;
+                if(alpha<=0){Color bleed=baseColor;bleed.a=0;pixels[i]=bleed;continue;}
                 float dx=field[y*n+Mathf.Min(n-1,x+1)]-field[y*n+Mathf.Max(0,x-1)];
                 float dy=field[Mathf.Min(n-1,y+1)*n+x]-field[Mathf.Max(0,y-1)*n+x];
                 var normal=new Vector2(-dx,-dy).normalized;
@@ -663,7 +663,7 @@ namespace Within.Presentation
                 col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.37f+edge*Mathf.Max(0,light)*.42f));
                 col.a=alpha;pixels[i]=col;
             }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(true,true);return t;
         }
         private static Rect BoardRect(int i)=>new Rect(20+i%4*81,174+i/4*81,77,77);
         private Rect TrayRect(int i)
@@ -750,7 +750,7 @@ namespace Within.Presentation
         {
             var obj=new GameObject("INNEST Canvas",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             obj.transform.SetParent(transform,false);
-            canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;
+            canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;canvas.pixelPerfect=false;
             var scaler=obj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
             uiFont=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);
@@ -906,10 +906,16 @@ namespace Within.Presentation
         {
             var g=Pool(texts,ref textCursor);
             var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
-            var pos=new Vector2(r.x,-VisualY(r.y));if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
+            float pixelScale=Mathf.Max(.01f,canvasScale);
+            Vector2 origin=root.anchoredPosition;
+            var pos=new Vector2((Mathf.Round(origin.x+r.x*pixelScale)-origin.x)/pixelScale,
+                (Mathf.Round(origin.y-VisualY(r.y)*pixelScale)-origin.y)/pixelScale);
+            if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
             if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
-            float density=Mathf.Max(1,canvasScale);
+            // Supersample small UI glyphs and keep large glyphs within a practical atlas size.
+            float density=Mathf.Max(1,canvasScale)*1.5f;
+            density=Mathf.Min(density,240f/Mathf.Max(1,style.size));
             int physicalSize=Mathf.CeilToInt(style.size*density);
             var textScale=new Vector3(1/density,1/density,1);
             if(g.rectTransform.localScale!=textScale)g.rectTransform.localScale=textScale;
@@ -919,6 +925,7 @@ namespace Within.Presentation
             var fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
             if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
             if(!g.resizeTextForBestFit)g.resizeTextForBestFit=true;
+            if(g.font.material.mainTexture!=null)g.font.material.mainTexture.filterMode=FilterMode.Bilinear;
             int minSize=Mathf.CeilToInt(8*density);
             if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
             var color=style.color;color.a*=alpha;if(g.color!=color)g.color=color;
@@ -1024,7 +1031,7 @@ namespace Within.Presentation
         }
         private static Sprite PanelSprite(Texture2D texture)
         {
-            return Sprite.Create(texture,new Rect(0,0,64,64),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(15,15,15,15));
+            return Sprite.Create(texture,new Rect(0,0,128,128),new Vector2(.5f,.5f),200,0,SpriteMeshType.FullRect,new Vector4(30,30,30,30));
         }
         private void Rounded(Rect r,Color color,float cornerScale=1f,Relief relief=Relief.Flat)
         {
