@@ -1217,7 +1217,7 @@ namespace Within.Presentation
             if(page==Page.Splash)
             {
                 float t=Time.unscaledTime-pageEntered;
-                BrandTitle(113);
+                DrawWordmark(new Vector2(180,113),.90f,1);
                 float turns=t/.85f;
                 float phase=turns-Mathf.Floor(turns);
                 float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
