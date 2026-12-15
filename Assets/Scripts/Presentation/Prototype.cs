@@ -791,8 +791,8 @@ namespace Within.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
             Vector2 center=new Vector2(0,-offset*side/2);
             int k=0;
-            SetDragLayer(k++,glow,center,side*1.12f,new Color(Colors[p.Outer].r,Colors[p.Outer].g,Colors[p.Outer].b,.045f));
-            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down,side,new Color(0,0,0,.25f));
+            SetDragLayer(k++,glow,center,side*1.12f,new Color(Colors[p.Outer].r,Colors[p.Outer].g,Colors[p.Outer].b,.22f));
+            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down*2,side,new Color(.12f,.18f,.40f,.25f));
             for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center,side,Color.white);
             for(;k<dragImages.Length;k++)dragImages[k].gameObject.SetActive(false);
         }
@@ -966,6 +966,7 @@ namespace Within.Presentation
             var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(39,70,147,75));
             Rounded(r,Edge);
             Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?new Color32(42,199,196,255):Surface);
+            Rounded(new Rect(r.x+9,r.y+2,r.width-18,2),new Color(1,1,1,.25f));
             Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(14,65,95,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1000,6 +1001,13 @@ namespace Within.Presentation
             Rounded(shadow,new Color32(39,70,147,65));
             Rounded(r,Edge);
             Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),color);
+            Rounded(new Rect(r.x+12,r.y+2,r.width-24,2),new Color(1,1,1,.20f));
+        }
+        private void DrawGameplayDecorations()
+        {
+            DrawPiece(decorDiamond,Around(new Vector2(4,22),92),.15f);
+            DrawPiece(decorCircle,Around(new Vector2(9,638+extraHeight*.55f),112),.17f);
+            DrawPiece(decorHex,Around(new Vector2(356,620+extraHeight*.55f),84),.13f);
         }
         private void DrawDecorations()
         {
@@ -1093,7 +1101,7 @@ namespace Within.Presentation
                 Label(new Rect(0,90,360,50),T("Themes","Темы"),menuTitle);
                 string[] names={"Lagoon","Ember","Twilight"};
                 string[] goals={T("Default","Стандартная"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 1200","Набрать 1200 очков")};
-                Color[] swatches={new Color32(56,83,91,255),new Color32(83,63,59,255),new Color32(52,59,102,255)};
+                Color[] swatches={new Color32(37,185,215,255),new Color32(228,144,157,255),new Color32(114,112,224,255)};
                 for(int i=0;i<3;i++)
                 {
                     int y=155+i*132;Card(new Rect(24,y,312,118),Surface);
@@ -1201,6 +1209,7 @@ namespace Within.Presentation
             {
                 DrawMenu();FinishFrame();return;
             }
+            DrawGameplayDecorations();
             if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
             Label(new Rect(60,4,230,46),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",mode==Mode.Classic?TextStyle(34,Ink,true):heading);
             Card(new Rect(20,54,320,99),Surface);
