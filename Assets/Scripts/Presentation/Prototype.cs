@@ -136,7 +136,7 @@ namespace Within.Presentation
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, glow, gear, menuGradient, studioTile;
-        private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,sparkleIcon,medalIcon,statisticsIcon;
+        private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
@@ -192,8 +192,8 @@ namespace Within.Presentation
             soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
             vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
-            puzzleIcon=LoadIcon("hint");sparkleIcon=LoadIcon("star");
-            medalIcon=LoadIcon("achievements");statisticsIcon=LoadIcon("leaderboards");
+            puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");
+            medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=MakeMenuGradient();studioTile=MakeBadge();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
@@ -582,7 +582,7 @@ namespace Within.Presentation
         }
         private static Texture2D LoadIcon(string name)
         {
-            var texture=Resources.Load<Texture2D>("UI/Icons/ic_"+name+"_fill");
+            var texture=Resources.Load<Texture2D>("UI/Icons/ic_"+name);
             if(texture==null)Debug.LogError("INNEST missing UI icon: "+name);
             return texture;
         }
@@ -1254,7 +1254,7 @@ namespace Within.Presentation
                     LogoGlyph(layer,name[i].ToString(),side,tilt,letterScale);
                 }
                 LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
-                if(i==5)AccentIcon(Around(new Vector2(face.center.x+16*letterScale,face.center.y-42*letterScale),28*letterScale),sparkleIcon,letterAlpha);
+                if(i==2&&crownIcon!=null)Fill(Around(new Vector2(face.center.x+5*letterScale,face.center.y-49*letterScale),31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
             }
         }
         private void DrawMenu()
