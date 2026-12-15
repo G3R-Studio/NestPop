@@ -4,16 +4,16 @@ namespace Within.Core
     public static class GameplayThemeCycle
     {
         public const int Count=10;
-        private static readonly int[] Thresholds={6,14,24,36,50};
-        public static long Stage(long clears)
+        private static readonly int[] Thresholds={5,12,20,30,40};
+        public static long Stage(long sets)
         {
-            for(int i=0;i<Thresholds.Length;i++)if(clears<Thresholds[i])return i;
-            return 5+(clears-50)/16;
+            for(int i=0;i<Thresholds.Length;i++)if(sets<Thresholds[i])return i;
+            return 5+(sets-40)/10;
         }
-        public static int Index(long clears,bool automatic,uint seed=1)
+        public static int Index(long sets,bool automatic,uint seed=1)
         {
             if(!automatic)return 0;
-            long stage=Stage(clears);
+            long stage=Stage(sets);
             if(stage==0)return 0;
             // Each run visits all nine non-default palettes in a seeded permutation.
             uint h=seed==0?1u:seed;

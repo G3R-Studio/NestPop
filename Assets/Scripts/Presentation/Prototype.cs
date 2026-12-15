@@ -26,19 +26,19 @@ namespace Within.Presentation
         private bool sprintSession;
         private int dailyWins,sprintWins;
         private bool automaticThemes=true, reducedEffects, highContrast;
-        private int themeResetClears;
+        private int themeResetSets;
         private string ThemeKey=>mode==Mode.Classic?"innest.theme.classic":mode==Mode.Daily?"innest.theme.puzzle":"innest.theme.sprint";
-        private int MatchClears=>mode==Mode.Classic?(stats!=null&&stats.active?stats.current.clears:0):challengeSummary.clears;
+        private int MatchSets=>game==null?0:game.CompletedTraySets;
         private void LoadThemeProgress(bool fresh)
         {
-            themeResetClears=fresh?0:Mathf.Clamp(PlayerPrefs.GetInt(ThemeKey+".resetClears",0),0,MatchClears);
+            themeResetSets=fresh?0:Mathf.Clamp(PlayerPrefs.GetInt(ThemeKey+".resetSets",0),0,MatchSets);
             themeSeed=fresh?NewSessionSeed():unchecked((uint)PlayerPrefs.GetInt(ThemeKey+".seed",0));
             if(themeSeed==0)themeSeed=NewSessionSeed();
             SaveThemeProgress();
         }
         private void SaveThemeProgress()
         {
-            PlayerPrefs.SetInt(ThemeKey+".resetClears",themeResetClears);
+            PlayerPrefs.SetInt(ThemeKey+".resetSets",themeResetSets);
             PlayerPrefs.SetInt(ThemeKey+".seed",unchecked((int)themeSeed));
         }
         private MatchRecord challengeSummary=new MatchRecord();
@@ -458,7 +458,7 @@ namespace Within.Presentation
         private int DesiredGameplayTheme()
         {
             return page==Page.Play&&!InLesson&&!over&&game!=null
-                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchClears-themeResetClears),automaticThemes,themeSeed):0;
+                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchSets-themeResetSets),automaticThemes,themeSeed):0;
         }
         private void SnapTheme()
         {
@@ -505,7 +505,7 @@ namespace Within.Presentation
         private void ResetCurrentTheme()
         {
             if(game==null)return;
-            themeResetClears=MatchClears;
+            themeResetSets=MatchSets;
             SaveThemeProgress();
             PlayerPrefs.Save();SnapTheme();
         }

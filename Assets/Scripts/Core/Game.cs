@@ -55,6 +55,8 @@ namespace Within.Core
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount;
         public int RefillCount=>refillCount;
+        // Initial deal is not a completed set; daily supply has its own persisted cursor.
+        public int CompletedTraySets=>IsDailyPuzzle?System.Math.Max(0,(dailyCursor-1)/TraySize):System.Math.Max(0,refillCount-1);
         public bool AdaptiveDifficulty { get; private set; }
         public long Score { get; private set; }
         public int Combo { get; private set; }

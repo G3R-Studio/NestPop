@@ -180,25 +180,35 @@ public class CoreTests
 
     [Test] public void GameplayThemesShuffleWithoutAdjacentRepeats()
     {
-        long[] thresholds={6,14,24,36,50,66,82,98,114,130};
+        long[] thresholds={5,12,20,30,40,50,60,70,80,90};
         for(uint seed=1;seed<=20;seed++)
         {
             var seen=new System.Collections.Generic.HashSet<int>();
-            Assert.AreEqual(0,GameplayThemeCycle.Index(5,true,seed));
+            Assert.AreEqual(0,GameplayThemeCycle.Index(4,true,seed));
             for(int i=0;i<9;i++)
             {
-                long clears=thresholds[i];
-                int index=GameplayThemeCycle.Index(clears,true,seed);
+                long sets=thresholds[i];
+                int index=GameplayThemeCycle.Index(sets,true,seed);
                 Assert.That(index,Is.InRange(1,9));
                 Assert.IsTrue(seen.Add(index));
                 Assert.AreEqual(index,GameplayThemeCycle.Index(thresholds[i+1]-1,true,seed));
-                Assert.AreEqual(0,GameplayThemeCycle.Index(clears,false,seed));
-                Assert.AreEqual(i+1,GameplayThemeCycle.Stage(clears));
+                Assert.AreEqual(0,GameplayThemeCycle.Index(sets,false,seed));
+                Assert.AreEqual(i+1,GameplayThemeCycle.Stage(sets));
             }
-            Assert.AreEqual(GameplayThemeCycle.Index(6,true,seed),GameplayThemeCycle.Index(130,true,seed));
+            Assert.AreEqual(GameplayThemeCycle.Index(5,true,seed),GameplayThemeCycle.Index(90,true,seed));
         }
     }
-    [Test] public void GameplayThemeSelectionHandlesClearLimits()
+    [Test] public void InitialTrayDoesNotCountAsCompletedSet()
+    {
+        var g=new Game(5);
+        Assert.AreEqual(0,g.CompletedTraySets);
+        for(int i=0;i<Game.TraySize;i++)Assert.IsTrue(g.Move(true,i,i));
+        Assert.AreEqual(1,g.CompletedTraySets);
+        Assert.IsTrue(Game.TryLoad(g.Save(),out var restored));
+        Assert.AreEqual(1,restored.CompletedTraySets);
+        Assert.AreEqual(0,Game.CreateDaily(5).CompletedTraySets);
+    }
+    [Test] public void GameplayThemeSelectionHandlesSetLimits()
     {
         Assert.AreEqual(0,GameplayThemeCycle.Index(-1,true));
         Assert.AreEqual(0,GameplayThemeCycle.Index(long.MaxValue,false));
