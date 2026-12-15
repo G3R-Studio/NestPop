@@ -39,7 +39,11 @@ namespace Within.Presentation
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f;
         private AudioSource audioSource;
-        private AudioClip pickClip, mergeClip, clearClip;
+        private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip, musicClip;
+        private readonly AudioClip[] mergeClips=new AudioClip[6];
+        private AudioSource musicSource;
+        private bool music=true;
+        private bool appPaused;
         private bool sound = true, vibration = true;
         private bool learned;
         private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics }
@@ -100,15 +104,12 @@ namespace Within.Presentation
             for(int s=0;s<6;s++) for(int n=0;n<4;n++)
                 sprites[s,n]=MakeShape((Shape)s,n);
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
+            music=PlayerPrefs.GetInt("innest.music",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
             learned=PlayerPrefs.GetInt("innest.learned",0)!=0;
             russian=PlayerPrefs.GetInt("innest.ru",0)!=0;
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
-            audioSource=gameObject.AddComponent<AudioSource>();
-            audioSource.playOnAwake=false;
-            pickClip=Tone("Pick",520,680,0.07f);
-            mergeClip=Tone("Nest",440,880,0.13f);
-            clearClip=Tone("Clear",660,1320,0.32f);
+            BuildAudio();
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
             { over=game.IsOver; best=System.Math.Max(best,game.Score); hasSession=!over; }
             else { game=null; hasSession=false; }
@@ -136,23 +137,73 @@ namespace Within.Presentation
             stats.Save();
             PlayerPrefs.Save();
         }
-        private static AudioClip Tone(string name,float start,float end,float duration)
+        // Original procedural audio: no downloaded samples or external dependencies.
+        private const int AudioRate=24000;
+        private static readonly int[] NestNotes={60,62,64,67,69,72};
+        private static double Hz(int midi)=>440.0*System.Math.Pow(2,(midi-69)/12.0);
+        private static void Voice(float[] buffer,int offset,float duration,int midi,float volume,bool pad=false)
         {
-            const int rate=44100;
-            var samples=new float[Mathf.CeilToInt(rate*duration)];
-            float phase=0;
-            for(int i=0;i<samples.Length;i++)
+            int length=Mathf.Min(Mathf.RoundToInt(duration*AudioRate),buffer.Length-offset);
+            double f=Hz(midi);
+            for(int i=0;i<length;i++)
             {
-                float t=i/(float)samples.Length;
-                phase+=2*Mathf.PI*Mathf.Lerp(start,end,t)/rate;
-                float envelope=Mathf.Min(1,t*30)*Mathf.Pow(1-t,2);
-                samples[i]=(Mathf.Sin(phase)+0.22f*Mathf.Sin(phase*2))*envelope*0.22f;
+                double t=i/(double)AudioRate,u=i/(double)length;
+                double env=pad?System.Math.Pow(System.Math.Sin(System.Math.PI*u),1.5):
+                    System.Math.Min(1,t/.008)*System.Math.Exp(-5*u)*System.Math.Min(1,(1-u)*12);
+                double phase=2*System.Math.PI*f*t;
+                double wave=System.Math.Sin(phase)+.16*System.Math.Sin(phase*2)+.055*System.Math.Sin(phase*3.01);
+                buffer[offset+i]+=(float)(wave*env*volume);
             }
-            var clip=AudioClip.Create(name,samples.Length,1,rate,false);
-            clip.SetData(samples,0);return clip;
+        }
+        private static AudioClip Sequence(string name,float duration,int[] notes,float spacing,float volume)
+        {
+            var samples=new float[Mathf.CeilToInt(AudioRate*duration)];
+            for(int i=0;i<notes.Length;i++)
+                Voice(samples,Mathf.RoundToInt(i*spacing*AudioRate),Mathf.Min(.38f,duration-i*spacing),notes[i],volume);
+            return Clip(name,samples);
+        }
+        private static AudioClip Clip(string name,float[] samples)
+        {
+            var clip=AudioClip.Create(name,samples.Length,1,AudioRate,false);clip.SetData(samples,0);return clip;
+        }
+        private static AudioClip MakeMusic()
+        {
+            // Eight slow bars, C major / A minor / F major / G suspended. Loop edges fade to zero.
+            const float beat=.80f,bar=beat*4;
+            int[][] chords={new[]{48,55,60,64,67},new[]{45,52,57,60,64},new[]{41,48,53,57,60},new[]{43,50,55,60,62},
+                new[]{48,55,60,64,67},new[]{45,52,57,60,64},new[]{41,48,53,57,60},new[]{43,50,55,59,62}};
+            var samples=new float[Mathf.RoundToInt(chords.Length*bar*AudioRate)];
+            for(int i=0;i<chords.Length;i++)
+            {
+                int start=Mathf.RoundToInt(i*bar*AudioRate);
+                for(int j=0;j<chords[i].Length;j++)Voice(samples,start,bar,chords[i][j],j==0?.045f:.026f,true);
+                for(int j=0;j<4;j++)Voice(samples,start+Mathf.RoundToInt(j*beat*AudioRate),.72f,chords[i][2+(j%3)]+12,.028f);
+            }
+            return Clip("Lagoon - original ambient loop",samples);
+        }
+        private void BuildAudio()
+        {
+            audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
+            musicSource=gameObject.AddComponent<AudioSource>();musicSource.playOnAwake=false;musicSource.spatialBlend=0;
+            musicSource.loop=true;musicSource.volume=.42f;
+            pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);
+            placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);
+            returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);
+            buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);
+            clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);
+            for(int i=0;i<mergeClips.Length;i++)
+                mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
+            musicClip=MakeMusic();musicSource.clip=musicClip;
+            ApplyMusic();
+        }
+        private void ApplyMusic()
+        {
+            if(musicSource==null)return;
+            if(music&&!appPaused){if(!musicSource.isPlaying)musicSource.Play();}
+            else if(musicSource.isPlaying)musicSource.Pause();
         }
         private void Play(AudioClip clip)
-        {if(sound&&audioSource!=null)audioSource.PlayOneShot(clip);}
+        {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
         private void Restart()
         {
             if(stats.active && game!=null)stats.Finish(game.Score,true);
@@ -387,7 +438,7 @@ namespace Within.Presentation
                 gain=game.Score-old;
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;}
                 if(refill)trayTime=Time.unscaledTime;
-                Play(completed!=null?clearClip:before!=null?mergeClip:pickClip);
+                Play(completed!=null?clearClip:before!=null?mergeClips[(int)result.Shape]:placeClip);
                 if(completed!=null)
                 {
                     flash=i;flashTime=moveTime;
@@ -552,6 +603,7 @@ namespace Within.Presentation
         private void BeginReturn()
         {
             returning=Held();returnSlot=source;returnTray=fromTray;returnStart=pointer;returnTime=Time.unscaledTime;
+            if(returning!=null)Play(returnClip);
         }
         private bool ReturningAt(bool tray,int slot)=>ReturningNow()&&returnTray==tray&&returnSlot==slot;
         private void DrawReturn()
@@ -651,7 +703,7 @@ namespace Within.Presentation
             Place((RectTransform)button.transform,r);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
             drawOrder++;
-            if(clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;return true;}
+            if(clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;Play(buttonClip);return true;}
             return false;
         }
         private void NewRequest()
@@ -698,16 +750,18 @@ namespace Within.Presentation
             }
             else if(page==Page.Settings)
             {
-                Card(new Rect(24,125,312,464),new Color32(54,68,85,255));
-                Label(new Rect(0,145,360,55),T("Settings","Настройки"),menuTitle);
-                if(Action(new Rect(45,245,270,54),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
-                {sound=!sound;PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,309,270,54),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                Card(new Rect(24,111,312,495),new Color32(54,68,85,255));
+                Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
+                if(Action(new Rect(45,198,270,48),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(45,257,270,48),T("Music: ","Музыка: ")+(music?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                {music=!music;ApplyMusic();PlayerPrefs.SetInt("innest.music",music?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(45,316,270,48),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,373,270,54),T("Language: English","Язык: Русский")))
+                if(Action(new Rect(45,375,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,437,270,54),T("Tutorial","Обучение")))BeginTutorial();
-                if(Action(new Rect(45,505,270,54),T("Back","Назад"),true))Navigate(returnPage);
+                if(Action(new Rect(45,434,270,48),T("Tutorial","Обучение")))BeginTutorial();
+                if(Action(new Rect(45,524,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
@@ -831,9 +885,11 @@ namespace Within.Presentation
             if(tile!=null)Destroy(tile);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
-            foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
+            if(audioSource!=null)audioSource.Stop();if(musicSource!=null)musicSource.Stop();
+            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
+            foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
         }
         private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();}}
-        private void OnApplicationPause(bool paused){if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationPause(bool paused){appPaused=paused;ApplyMusic();if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
