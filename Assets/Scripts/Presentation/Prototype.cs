@@ -1017,6 +1017,11 @@ namespace Within.Presentation
                     float t=elapsed/.20f;
                     DrawPiece(game.Board(moveTarget),Around(r.center,77*(1+.09f*Mathf.Sin(t*Mathf.PI)*(1-t))));
                 }
+                if(gain>0&&elapsed<.55f)
+                {
+                    float progress=Mathf.Clamp01(elapsed/.55f);
+                    Label(new Rect(r.x-12,r.y+10-30*Ease(progress),r.width+24,36),"+"+gain,TextStyle(20,themeCurrent.accent,true),1-progress);
+                }
                 return;
             }
             if(age>=ClearDuration)return;
