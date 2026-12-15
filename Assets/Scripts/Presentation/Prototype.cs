@@ -136,7 +136,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient, studioGradient;
+        private Texture2D panel, glow, gear, menuGradient;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
@@ -195,7 +195,7 @@ namespace Within.Presentation
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
-            menuGradient=MakeMenuGradient();studioGradient=MakeStudioGradient();
+            menuGradient=MakeMenuGradient();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -451,7 +451,7 @@ namespace Within.Presentation
         {
             if(backgroundImage==null)return;
             bool menu=page!=Page.Play;
-            Texture texture=page==Page.Studio?studioGradient:menu?menuGradient:Texture2D.whiteTexture;
+            Texture texture=menu?menuGradient:Texture2D.whiteTexture;
             Color color=menu?Color.white:themeCurrent.background;
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
@@ -541,21 +541,6 @@ namespace Within.Presentation
             {
                 Color col=Color.Lerp(new Color32(165,105,82,255),new Color32(99,64,65,255),y/255f);
                 for(int x=0;x<8;x++)pixels[y*8+x]=col;
-            }
-            t.SetPixels(pixels);t.Apply(false,true);return t;
-        }
-        private static Texture2D MakeStudioGradient()
-        {
-            const int n=128;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color[n*n];
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float u=x/(n-1f),v=y/(n-1f);
-                Color baseColor=Color.Lerp(new Color32(12,21,39,255),new Color32(20,33,57,255),v);
-                float halo=Mathf.Exp(-7f*((u-.5f)*(u-.5f)+(v-.52f)*(v-.52f)));
-                pixels[y*n+x]=Color.Lerp(baseColor,new Color32(31,52,80,255),halo*.42f);
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
@@ -1196,16 +1181,16 @@ namespace Within.Presentation
         }
         private void DrawStudioWordmark(float time)
         {
-            // Independent, flat studio identity: the signature cyan 3 is part of the name.
+            // Independent, flat studio identity: the signature gold 3 is part of the name.
             float alpha=Ease(Mathf.Clamp01(time/.24f));
             float rise=7*(1-alpha);
             Color white=new Color32(244,247,252,255);
-            Color cyan=new Color32(85,232,218,255);
+            Color gold=new Color32(255,209,75,255);
             const string name="G3R";
             float[] centers={111,180,249};
             for(int i=0;i<name.Length;i++)
                 Label(new Rect(centers[i]-44,269+rise,88,84),name[i].ToString(),
-                    TextStyle(88,i==1?cyan:white,FontWeight.Black),alpha);
+                    TextStyle(88,i==1?gold:white,FontWeight.Black),alpha);
             const string subtitle="STUDIO";
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(111+i*23,357+rise,23,26),subtitle[i].ToString(),
@@ -1304,14 +1289,7 @@ namespace Within.Presentation
                 float spread=8*Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.68f));
                 var center=new Vector2(180,332-7*Mathf.Sin(phase*Mathf.PI));
                 DrawNestedMark(center,122,turn,spread);
-                Label(new Rect(0,498,360,38),T("Loading...","Загрузка..."),TextStyle(24,Ink,true));
-                for(int i=0;i<3;i++)
-                {
-                    float pulse=.35f+.65f*Mathf.Max(0,Mathf.Cos(t*7-i*1.7f));
-                    Rounded(Around(new Vector2(164+i*16,549),9),new Color(1,1,1,pulse));
-                }
-                Rounded(new Rect(130,572,100,3),new Color(1,1,1,.20f));
-                if(bootProgress>0)Rounded(new Rect(130,572,100*bootProgress,3),Ink);
+                Label(new Rect(0,438,360,38),T("Loading...","Загрузка..."),TextStyle(20,Ink,FontWeight.Medium));
                 return;
             }
             if(page==Page.Home)
@@ -1571,7 +1549,7 @@ namespace Within.Presentation
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
 
 
-            if(menuGradient!=null)Destroy(menuGradient);if(studioGradient!=null)Destroy(studioGradient);
+            if(menuGradient!=null)Destroy(menuGradient);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
