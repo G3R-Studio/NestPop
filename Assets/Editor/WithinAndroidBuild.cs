@@ -17,7 +17,7 @@ namespace Within.Editor
         public void OnPostGenerateGradleAndroidProject(string path)
         {
             string manifest=Path.Combine(path,"src/main/AndroidManifest.xml");
-            if(!File.Exists(manifest))throw new BuildFailedException("INNEST: Android library manifest not found: "+manifest);
+            if(!File.Exists(manifest))throw new BuildFailedException("Nest Pop: Android library manifest not found: "+manifest);
             var xml=new System.Xml.XmlDocument();
             xml.Load(manifest);
             const string ns="http://schemas.android.com/apk/res/android";
@@ -36,12 +36,12 @@ namespace Within.Editor
     {
         public const string Version = "1.0.0";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST.apk";
+        public const string Output = "Builds/Android/NestPop.apk";
 
         public static void Configure()
         {
             PlayerSettings.companyName = "G3R-Studio";
-            PlayerSettings.productName = "INNEST";
+            PlayerSettings.productName = "Nest Pop";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
             PlayerSettings.Android.bundleVersionCode = 17;
@@ -71,7 +71,7 @@ namespace Within.Editor
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
-            Debug.Log("INNEST Android settings applied. Local installation signing.");
+            Debug.Log("Nest Pop Android settings applied. Local installation signing.");
         }
 
         private static void PrepareOutput(string path)
@@ -79,7 +79,7 @@ namespace Within.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             // Remove only this project's generated Android artifacts, not arbitrary files.
             string directory=Path.GetDirectoryName(path);
-            foreach(string file in Directory.GetFiles(directory,"INNEST*"))
+            foreach(string file in Directory.GetFiles(directory).Where(f=>Path.GetFileName(f).StartsWith("NestPop",System.StringComparison.OrdinalIgnoreCase)||Path.GetFileName(f).StartsWith("INNEST",System.StringComparison.OrdinalIgnoreCase)))
             {
                 string name=Path.GetFileName(file);
                 if(name.EndsWith(".apk",System.StringComparison.OrdinalIgnoreCase)||
@@ -89,7 +89,7 @@ namespace Within.Editor
             }
         }
 
-        [MenuItem("INNEST/Android/Build APK")]
+        [MenuItem("Nest Pop/Android/Build APK")]
         public static void Build()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
@@ -107,15 +107,15 @@ namespace Within.Editor
             });
             if (report.summary.result == BuildResult.Cancelled)
             {
-                Debug.LogWarning("INNEST APK build cancelled. See Editor.log for the reason; no successful new build is reported.");
+                Debug.LogWarning("Nest Pop APK build cancelled. See Editor.log for the reason; no successful new build is reported.");
                 return;
             }
             if (report.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException("INNEST APK build failed: " + report.summary.result);
+                throw new BuildFailedException("Nest Pop APK build failed: " + report.summary.result);
             WriteSizeReport(Output);
-            Debug.Log("INNEST APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
+            Debug.Log("Nest Pop APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
         }
-        [MenuItem("INNEST/Android/Analyze APK Size")]
+        [MenuItem("Nest Pop/Android/Analyze APK Size")]
         public static void Analyze()
         {
             string path=EditorUtility.OpenFilePanel("Select APK","Builds/Android","apk");
@@ -139,7 +139,7 @@ namespace Within.Editor
             }
             string destination=Path.ChangeExtension(path,"size-report.txt");
             File.WriteAllText(destination,report.ToString());
-            Debug.Log("INNEST artifact size report: "+Path.GetFullPath(destination));
+            Debug.Log("Nest Pop artifact size report: "+Path.GetFullPath(destination));
         }
     }
 }

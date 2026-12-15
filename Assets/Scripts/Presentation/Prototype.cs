@@ -112,6 +112,8 @@ namespace Within.Presentation
         private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
         private readonly List<Button> uiButtons=new List<Button>();
         private int clickedButton=-1;
+        private bool endInputLocked;
+        private const float EndInputDelay=.65f;
         private Page clickedPage;
         private int pageRevision,clickedRevision;
         private float pageEntered=-10;
@@ -139,7 +141,7 @@ namespace Within.Presentation
                 case Page.Settings:Navigate(returnPage);break;
                 case Page.ConfirmNew:Navigate(confirmReturn);break;
                 case Page.Statistics:Navigate(statsReturn);break;
-                case Page.End:ExitToHome();break;
+                case Page.End:if(!endInputLocked)ExitToHome();break;
                 case Page.Modes:case Page.Achievements:Navigate(Page.Home);break;
             }
         }
@@ -188,7 +190,7 @@ namespace Within.Presentation
         private static void Bootstrap()
         {
             if (FindAnyObjectByType<Prototype>() == null)
-                new GameObject("INNEST Prototype").AddComponent<Prototype>();
+                new GameObject("Nest Pop Prototype").AddComponent<Prototype>();
         }
         private void Awake()
         {
@@ -277,6 +279,8 @@ namespace Within.Presentation
         {
             if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
             if(page==Page.Studio||page==Page.Splash)return;
+            if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
+            {endInputLocked=false;redraw=true;}
             if(BackPressed()){HandleBack();return;}
             if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused)
             {
@@ -578,7 +582,7 @@ namespace Within.Presentation
         private static Texture2D LoadIcon(string name)
         {
             var texture=Resources.Load<Texture2D>("UI/Icons/ic_"+name+"_fill");
-            if(texture==null)Debug.LogError("INNEST missing UI icon: "+name);
+            if(texture==null)Debug.LogError("Nest Pop missing UI icon: "+name);
             return texture;
         }
         private void AccentIcon(Rect rect,Texture2D texture,float alpha=1)
@@ -803,7 +807,7 @@ namespace Within.Presentation
             }
             catch(System.Exception ex)
             {
-                if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("INNEST haptics: "+ex);}
+                if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("Nest Pop haptics: "+ex);}
             }
 #elif UNITY_IOS && !UNITY_EDITOR
             if(strong)Handheld.Vibrate();
@@ -811,7 +815,7 @@ namespace Within.Presentation
         }
         private void BuildCanvas()
         {
-            var obj=new GameObject("INNEST Canvas",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+            var obj=new GameObject("Nest Pop Canvas",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             obj.transform.SetParent(transform,false);
             canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;canvas.pixelPerfect=false;
             var scaler=obj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
@@ -830,7 +834,7 @@ namespace Within.Presentation
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
             pageGroup=pageObject.GetComponent<CanvasGroup>();
-            var dragObject=new GameObject("INNEST Drag Overlay",typeof(RectTransform),typeof(Canvas));
+            var dragObject=new GameObject("Nest Pop Drag Overlay",typeof(RectTransform),typeof(Canvas));
             dragRoot=(RectTransform)dragObject.transform;dragRoot.SetParent(obj.transform,false);
             dragRoot.anchorMin=dragRoot.anchorMax=new Vector2(0,1);dragRoot.pivot=new Vector2(.5f,.5f);
             dragRoot.sizeDelta=new Vector2(BoardCell,BoardCell);
@@ -848,7 +852,7 @@ namespace Within.Presentation
             caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
             if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
             {
-                var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
+                var es=new GameObject("Nest Pop EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
                 es.AddComponent<StandaloneInputModule>();
 
             }
@@ -1207,6 +1211,8 @@ namespace Within.Presentation
         {
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
+            endInputLocked=next==Page.End;
+            if(endInputLocked)foreach(var button in uiButtons)button.interactable=false;
             SnapTheme();
         }
         private static Sprite PanelSprite(Texture2D texture)
@@ -1241,15 +1247,16 @@ namespace Within.Presentation
                 button=obj.GetComponent<Button>();button.targetGraphic=hit;button.transition=Selectable.Transition.None;
                 button.navigation=new Navigation{mode=Navigation.Mode.None};
                 int captured=id;
-                button.onClick.AddListener(()=>{clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
+                button.onClick.AddListener(()=>{if(page==Page.End&&endInputLocked)return;clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
                 uiButtons.Add(button);
             }
             else button=uiButtons[id];
             if(!button.gameObject.activeSelf)button.gameObject.SetActive(true);
+            button.interactable=page!=Page.End||!endInputLocked;
             Place((RectTransform)button.transform,r);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
             drawOrder++;
-            if(clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}
+            if((page!=Page.End||!endInputLocked)&&clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}
             return false;
         }
         private void NewRequest()
@@ -1264,7 +1271,7 @@ namespace Within.Presentation
         }
         private void DrawNestedMark(Vector2 center,float size,float angle=0,float spread=0)
         {
-            // A single recognizable concentric INNEST emblem, not a polyomino.
+            // A single recognizable concentric Nest Pop emblem, not a polyomino.
             for(int n=3;n>=0;n--)
             {
                 float rotation=angle+(3-n)*spread;
@@ -1306,9 +1313,9 @@ namespace Within.Presentation
         private static readonly Color32[] LogoColors={
             new Color32(255,199,43,255),new Color32(57,207,250,255),
             new Color32(255,107,153,255),new Color32(255,178,52,255),
-            new Color32(107,232,174,255),new Color32(179,136,255,255)};
-        private static readonly float[] LogoTilt={-8,3,-3,4,-3,8};
-        private static readonly float[] LogoLift={5,0,-5,-5,0,5};
+            new Color32(107,232,174,255),new Color32(179,136,255,255),new Color32(57,207,250,255)};
+        private static readonly float[] LogoTilt={-7,2,-3,7,-6,3,-3};
+        private static readonly float[] LogoLift={3,-3,-3,3,3,-3,2};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
         {
             Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black));
@@ -1317,28 +1324,28 @@ namespace Within.Presentation
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
-        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,180),1,1);
+        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,166),1,1);
         private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1)
         {
-            // Original six-letter wordmark: individually posed, extruded glyphs.
-            const string name="INNEST";
-            // Optical spacing compensates for the narrow I in Rubik Black.
-            float[] offsets={-129,-90,-36,18,70,121};
+            // NEST / POP: compact two-line wordmark with the original extruded style.
+            const string name="NESTPOP";
+            float[] offsets={-83,-28,28,83,-59,0,59};
             for(int i=0;i<name.Length;i++)
             {
-                float letterScale=scale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
+                float rowScale=i<4?1f:1.04f;
+                float letterScale=scale*rowScale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
                 if(phase>=0)
                 {
                     float enter=Mathf.Clamp01((phase-i*.042f)/.23f);
                     float exit=Mathf.Clamp01((phase-.69f-i*.018f)/.22f);
                     letterAlpha=alpha*Ease(enter)*(1-Ease(exit));
                     if(letterAlpha<=.001f)continue;
-                    letterScale=scale*(.55f+.45f*Bounce(enter))*(1-.18f*exit);
+                    letterScale=scale*rowScale*(.55f+.45f*Bounce(enter))*(1-.18f*exit);
                     lift=42*(1-Ease(enter))-38*Ease(exit);
                     tilt+=(i%2==0?1:-1)*24*(1-Ease(enter))+12*exit;
                 }
                 var face=new Rect(center.x+offsets[i]*scale-32*letterScale,
-                    center.y+LogoLift[i]*scale-56*letterScale+lift,64*letterScale,112*letterScale);
+                    center.y+(LogoLift[i]+(i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
                 for(int depth=9;depth>=1;depth--)
                 {
@@ -1347,7 +1354,7 @@ namespace Within.Presentation
                     LogoGlyph(layer,name[i].ToString(),side,tilt,letterScale);
                 }
                 LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
-                if(i==2&&crownIcon!=null)
+                if(i==1&&crownIcon!=null)
                 {
                     float angle=tilt*Mathf.Deg2Rad;
                     float x=5*letterScale,y=-49*letterScale;
@@ -1363,7 +1370,7 @@ namespace Within.Presentation
                 }
                 // The star balances the crown at the lower right of T.
                 // Keep its position and extrusion attached to the animated glyph.
-                if(i==5&&sparkleIcon!=null)
+                if(i==6&&sparkleIcon!=null)
                 {
                     float angle=tilt*Mathf.Deg2Rad;
                     float x=24*letterScale,y=29*letterScale;
@@ -1389,7 +1396,7 @@ namespace Within.Presentation
             if(page==Page.Splash)
             {
                 float t=Time.unscaledTime-pageEntered;
-                DrawWordmark(new Vector2(180,113),.90f,1);
+                DrawWordmark(new Vector2(180,116),.90f,1);
                 float turns=t/.85f;
                 float phase=turns-Mathf.Floor(turns);
                 float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
@@ -1416,7 +1423,7 @@ namespace Within.Presentation
                 DrawStudioFooter();
                 return;
             }
-            if(page!=Page.End)DrawWordmark(new Vector2(180,49),.57f,1);
+            if(page!=Page.End)DrawWordmark(new Vector2(180,32),.34f,1);
             if(page==Page.Modes)
             {
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
@@ -1605,7 +1612,7 @@ namespace Within.Presentation
             bool success=mode==Mode.Sprint?sprintWon:mode==Mode.Daily&&game.DailySolved;
             float t=reducedEffects?1:Ease((Time.unscaledTime-pageEntered)/.85f);
             var summary=classic?(stats.lastFinished??new MatchRecord()):challengeSummary;
-            DrawWordmark(new Vector2(180,63),.52f,1);
+            DrawWordmark(new Vector2(180,51),.45f,1);
             Label(new Rect(12,104,336,43),classic?T("Game over","Игра окончена"):
                 success?T("Victory!","Победа!"):T("Challenge ended","Испытание окончено"),TextStyle(28,Ink,true));
             Card(new Rect(24,156,312,280),Surface);
@@ -1625,7 +1632,7 @@ namespace Within.Presentation
         private System.Collections.IEnumerator ShareResult()
         {
             sharing=true;
-            string message="INNEST — "+T("My score: ","Мой результат: ")+Number(game.Score)+" · G3R Studio";
+            string message="Nest Pop — "+T("My score: ","Мой результат: ")+Number(game.Score)+" · G3R Studio";
             while(page==Page.End&&!reducedEffects&&Time.unscaledTime-pageEntered<.85f)yield return null;
             if(page!=Page.End){sharing=false;yield break;}
             yield return new WaitForEndOfFrame();
@@ -1640,7 +1647,7 @@ namespace Within.Presentation
                 int h=Mathf.Min(Screen.height-y,Mathf.RoundToInt(426*scale));
                 if(x>=0&&y>=0&&w>0&&h>0){card=new Texture2D(w,h,TextureFormat.RGB24,false);card.ReadPixels(new Rect(x,y,w,h),0,0);card.Apply();png=card.EncodeToPNG();}
             }
-            catch(System.Exception ex){Debug.LogWarning("INNEST card capture: "+ex.Message);}
+            catch(System.Exception ex){Debug.LogWarning("Nest Pop card capture: "+ex.Message);}
             finally{if(card!=null)Destroy(card);}
             ShareNative(message,png);
             sharing=false;redraw=true;
@@ -1666,9 +1673,9 @@ namespace Within.Presentation
                             using(var resolver=activity.Call<AndroidJavaObject>("getContentResolver"))
                             using(var values=new AndroidJavaObject("android.content.ContentValues"))
                             {
-                                values.Call("put","_display_name","INNEST_"+System.DateTime.UtcNow.Ticks+".png");
+                                values.Call("put","_display_name","NestPop_"+System.DateTime.UtcNow.Ticks+".png");
                                 values.Call("put","mime_type","image/png");
-                                values.Call("put","relative_path","Pictures/INNEST");
+                                values.Call("put","relative_path","Pictures/Nest Pop");
                                 using(var uri=resolver.Call<AndroidJavaObject>("insert",collection,values))
                                 {
                                     if(uri!=null)
@@ -1685,7 +1692,7 @@ namespace Within.Presentation
                                 }
                             }
                         }
-                        catch(System.Exception ex){Debug.LogWarning("INNEST image sharing: "+ex.Message);}
+                        catch(System.Exception ex){Debug.LogWarning("Nest Pop image sharing: "+ex.Message);}
                     }
                     using(var cls=new AndroidJavaClass("android.content.Intent"))
                     using(var chooser=cls.CallStatic<AndroidJavaObject>("createChooser",intent,T("Share score","Поделиться результатом")))
@@ -1693,10 +1700,10 @@ namespace Within.Presentation
                 }
                 return;
             }
-            catch(System.Exception ex){Debug.LogWarning("INNEST sharing: "+ex.Message);}
+            catch(System.Exception ex){Debug.LogWarning("Nest Pop sharing: "+ex.Message);}
 #endif
             if(png!=null)
-                try{System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.persistentDataPath,"INNEST-score.png"),png);}catch(System.Exception){}
+                try{System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.persistentDataPath,"NestPop-score.png"),png);}catch(System.Exception){}
             GUIUtility.systemCopyBuffer=message;
             shareNoticeAt=Time.unscaledTime;
         }

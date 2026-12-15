@@ -9,11 +9,11 @@ namespace Within.Editor
     public static class InnestBranding
     {
         private const string IconPath="Assets/Branding/INNEST-Custom-Icon.png";
-        [MenuItem("INNEST/Branding/Apply Icon")]
+        [MenuItem("Nest Pop/Branding/Apply Icon")]
         public static void ApplyIcon()
         {
             if(!File.Exists(IconPath))
-                throw new UnityEditor.Build.BuildFailedException("Missing custom INNEST icon: "+IconPath);
+                throw new UnityEditor.Build.BuildFailedException("Missing custom Nest Pop icon: "+IconPath);
             AssetDatabase.ImportAsset(IconPath,ImportAssetOptions.ForceSynchronousImport);
             var importer=AssetImporter.GetAtPath(IconPath) as TextureImporter;
             if(importer!=null)
@@ -26,7 +26,7 @@ namespace Within.Editor
                 importer.SaveAndReimport();
             }
             var icon=AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
-            if(icon==null)throw new UnityEditor.Build.BuildFailedException("Could not import INNEST icon.");
+            if(icon==null)throw new UnityEditor.Build.BuildFailedException("Could not import Nest Pop icon.");
             var sizes=PlayerSettings.GetIconSizes(NamedBuildTarget.Unknown,IconKind.Any);
             if(sizes.Length>0)
             {
@@ -99,7 +99,7 @@ namespace Within.Editor
             PlayerSettings.SplashScreen.showUnityLogo=false;
             PlayerSettings.SplashScreen.backgroundColor=new Color32(128,96,82,255);
             AssetDatabase.SaveAssets();
-            Debug.Log("INNEST custom icon applied. Verify Android adaptive and iOS platform-specific icons separately.");
+            Debug.Log("Nest Pop custom icon applied. Verify Android adaptive and iOS platform-specific icons separately.");
         }
     }
 }

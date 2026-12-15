@@ -1,4 +1,4 @@
-# INNEST — draft privacy policy / проект политики конфиденциальности
+# Nest Pop — draft privacy policy / проект политики конфиденциальности
 
 NOT FOR PUBLICATION until publisher identity, contact email, effective date, final binary/SDK audit and public URL are completed.
 
@@ -7,7 +7,7 @@ Effective date: [TO COMPLETE]
 Publisher: [LEGAL NAME / G3R-Studio, TO VERIFY]
 Contact: [SUPPORT EMAIL]
 
-INNEST is designed as an offline puzzle game. In the current implementation, no account is required. The game stores progress, scores, statistics, achievements and preferences locally on your device. These are used to restore your game and settings.
+Nest Pop is designed as an offline puzzle game. In the current implementation, no account is required. The game stores progress, scores, statistics, achievements and preferences locally on your device. These are used to restore your game and settings.
 
 The current game code does not intentionally transmit these records to the developer, run advertising, or provide online leaderboards. Before publication the publisher must verify the final build and any engine or third-party SDK behavior. Device operating systems or stores may independently process information under their own privacy policies, including backups if enabled.
 
@@ -22,7 +22,7 @@ Contact the publisher at the address above for privacy questions. Changes to thi
 Издатель: [ЮРИДИЧЕСКОЕ ИМЯ / G3R-Studio, ПРОВЕРИТЬ]
 Контакт: [EMAIL ПОДДЕРЖКИ]
 
-INNEST разработана как офлайн-головоломка без обязательной регистрации. Текущая реализация хранит прогресс, очки, статистику, достижения и настройки локально на устройстве для восстановления партии и предпочтений.
+Nest Pop разработана как офлайн-головоломка без обязательной регистрации. Текущая реализация хранит прогресс, очки, статистику, достижения и настройки локально на устройстве для восстановления партии и предпочтений.
 
 Текущий код игры не предусматривает намеренной передачи этих записей разработчику, показ рекламы или онлайн-таблицы лидеров. До публикации необходимо проверить финальную сборку и поведение движка и сторонних SDK. Операционная система и магазин приложений могут обрабатывать информацию согласно собственным политикам, включая резервное копирование, если оно включено.
 
