@@ -1503,21 +1503,22 @@ namespace Within.Presentation
                 DrawStudioFooter();
                 return;
             }
-            if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
+            if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);
+            else if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
             if(page==Page.Modes)
             {
-                Label(new Rect(0,105,360,44),T("Game modes","Режимы игры"),menuTitle);
-                Card(new Rect(24,156,312,166),Surface);
+                Label(new Rect(0,153,360,44),T("Game modes","Режимы игры"),menuTitle);
+                Card(new Rect(24,204,312,166),Surface);
                 
-                IconLabel(new Rect(32,165,296,30),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
-                Label(new Rect(32,199,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
-                Label(new Rect(32,229,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
-                if(Action(new Rect(42,265,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
-                Card(new Rect(24,344,312,150),Surface);
+                IconLabel(new Rect(32,213,296,30),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
+                Label(new Rect(32,247,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
+                Label(new Rect(32,277,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
+                if(Action(new Rect(42,313,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
+                Card(new Rect(24,392,312,150),Surface);
                 
-                IconLabel(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
-                Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
-                if(Action(new Rect(42,437,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
+                IconLabel(new Rect(32,402,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
+                Label(new Rect(32,439,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
+                if(Action(new Rect(42,485,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
