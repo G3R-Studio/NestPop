@@ -1494,23 +1494,23 @@ namespace Within.Presentation
             else if(page==Page.Settings)
             {
                 Label(new Rect(0,105,360,42),T("Settings","Настройки"),menuTitle);
-                if(Action(new Rect(113,150,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
+                if(Action(new Rect(113,176,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(191,150,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
+                if(Action(new Rect(191,176,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
-                Label(new Rect(94,210,94,23),T("Sound","Звук"),caption);
-                Label(new Rect(172,210,94,23),T("Vibration","Вибрация"),caption);
-                if(Action(new Rect(45,244,270,42),T("Language: English","Язык: Русский")))
+                Label(new Rect(94,237,94,23),T("Sound","Звук"),caption);
+                Label(new Rect(172,237,94,23),T("Vibration","Вибрация"),caption);
+                if(Action(new Rect(45,289,270,42),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,296,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
+                if(Action(new Rect(45,345,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
                 {reducedEffects=!reducedEffects;SaveComfort();}
-                if(Action(new Rect(45,348,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
+                if(Action(new Rect(45,401,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
                 {highContrast=!highContrast;SaveComfort();}
                 var previewPalette=ComfortPalette(GameplayPalettes[0]);
-                Rounded(new Rect(45,397,88,36),previewPalette.board,1f,Relief.Recessed);
-                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,402,24,26),previewPalette.cell,1f,Relief.Recessed);
-                Label(new Rect(138,397,177,36),T("Cell visibility","Видимость клеток"),caption);
-                if(returnPage==Page.Pause&&Action(new Rect(45,443,270,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+                Rounded(new Rect(45,455,88,36),previewPalette.board,1f,Relief.Recessed);
+                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,460,24,26),previewPalette.cell,1f,Relief.Recessed);
+                Label(new Rect(138,455,177,36),T("Cell visibility","Видимость клеток"),caption);
+                if(returnPage==Page.Pause&&Action(new Rect(45,505,270,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
                 if(BackButton())Navigate(returnPage);
             }
             else if(page==Page.Pause)
