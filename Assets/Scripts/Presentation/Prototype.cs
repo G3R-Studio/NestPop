@@ -140,8 +140,8 @@ namespace Within.Presentation
 
         private string T(string en,string ru)=>russian?ru:en;
         private System.Globalization.CultureInfo UiCulture=>System.Globalization.CultureInfo.GetCultureInfo(russian?"ru-RU":"en-US");
-        private string Number(long value)=>value.ToString("N0",UiCulture);
-        private string Number(double value,int digits)=>value.ToString(digits==0?"N0":"N1",UiCulture);
+        private string Number(long value)=>value.ToString("0",UiCulture);
+        private string Number(double value,int digits)=>value.ToString(digits==0?"0":"0.0",UiCulture);
         private float extraHeight;
         private static bool BackPressed()
         {
