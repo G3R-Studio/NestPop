@@ -475,13 +475,16 @@ namespace Within.Presentation
             if(page!=Page.Play||game==null||over||(InLesson&&moveTarget>=0))return;
             if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))return;
             var pos=Logical(screen);
-            if(down && Time.unscaledTime-moveTime>=MoveDuration+.20f && !ReturningNow())
+            if(down && source<0)
             {
                 int t=Hit(pos,true),b=Hit(pos,false);
                 if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null){source=t;fromTray=true;}
                 else if(b>=0&&LessonSource(false,b)&&game.Board(b)!=null){source=b;fromTray=false;}
                 else return;
-                activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;returning=null;Play(pickClip);
+                // Finish only an animation that conflicts with the newly grabbed piece.
+                if(!fromTray && source==moveTarget && completed==null)moveTime=-10;
+                if(ReturningAt(fromTray,source))returning=null;
+                activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;Play(pickClip);
             }
             if(source<0)return;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
@@ -796,7 +799,7 @@ namespace Within.Presentation
                     if(f>0)Fill(r,new Color(.47f,.80f,.69f,f*.13f),panel);
                 }
             }
-            if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
+            if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
             if(over)Label(new Rect(0,503,360,24),T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
             for(int i=0;i<Game.TraySize;i++)
             {
