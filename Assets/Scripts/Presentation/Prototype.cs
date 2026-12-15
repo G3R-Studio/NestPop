@@ -1380,10 +1380,10 @@ namespace Within.Presentation
                 float phase=Mathf.Clamp01((now-themeChangedAt)/ThemeTransitionDuration);
                 float enter=Mathf.Clamp01(phase/.25f),exit=Mathf.Clamp01((phase-.72f)/.28f);
                 float opacity=Ease(enter)*(1-Ease(exit));
-                float scale=.78f+.22f*Bounce(enter)-.12f*exit;
+                float logoScale=.78f+.22f*Bounce(enter)-.12f*exit;
                 float y=334+38*(1-Ease(enter))-32*Ease(exit);
                 Fill(new Rect(0,-extraHeight*.20f,360,660+extraHeight),new Color(.12f,.07f,.06f,.34f*opacity),Texture2D.whiteTexture);
-                DrawWordmark(new Vector2(180,y),scale,opacity);
+                DrawWordmark(new Vector2(180,y),logoScale,opacity);
             }
             // Drag is rendered independently above the board.
             
