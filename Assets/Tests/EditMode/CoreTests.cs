@@ -204,4 +204,23 @@ public class CoreTests
             }
         }
     }
+
+    [Test] public void FullBoardRefillCannotMissEveryCompatibleLayer()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
+        // Deliberately adversarial random stream: always generates an incompatible diamond.
+        var tray=SmartGenerator.Generate(board,()=>60u,3500);
+        Assert.IsTrue(System.Array.Exists(tray,p=>Piece.CanJoin(board[0],p)));
+    }
+    [Test] public void PressureRefillRemainsDeterministic()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Square,3,1);
+        uint a=123,b=123;
+        var first=SmartGenerator.Generate(board,()=>a=unchecked(a*1664525u+1013904223u),3500);
+        var second=SmartGenerator.Generate(board,()=>b=unchecked(b*1664525u+1013904223u),3500);
+        for(int i=0;i<first.Length;i++)Assert.AreEqual(first[i].ToString(),second[i].ToString());
+        Assert.IsTrue(System.Array.Exists(first,p=>Piece.CanJoin(board[0],p)));
+    }
 }
