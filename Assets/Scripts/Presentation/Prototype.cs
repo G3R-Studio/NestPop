@@ -647,7 +647,15 @@ namespace Within.Presentation
                     else light=0;
                     float edge=Mathf.Clamp01(1-distance/5f);
                     value=.94f+edge*(relief*light*.22f-.055f);
-                    if(relief>0)value-=.18f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
+                    if(relief>0)
+                    {
+                        value-=.18f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
+                        // Soft upper sheen and a narrow inner highlight, masked by the rounded silhouette.
+                        float upper=Mathf.SmoothStep(0f,1f,Mathf.Clamp01((py+5f)/33f));
+                        float rim=Mathf.Exp(-Mathf.Pow((distance-2.4f)/1.8f,2))*Mathf.Clamp01(light);
+                        value=Mathf.Lerp(value,1f,upper*.65f+rim*.25f);
+                        value-=.055f*Mathf.Clamp01(-py/32f)*(1f-edge);
+                    }
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
@@ -747,6 +755,13 @@ namespace Within.Presentation
                 Color col=baseColor*(.79f+.23f*bevel+.12f*y/n);
                 col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.48f);
                 col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.37f+edge*Mathf.Max(0,light)*.42f));
+                // Broad diagonal reflection, kept inside each individual colored layer.
+                float u=(x+.5f)/n*2f-1f,v=(y+.5f)/n*2f-1f;
+                float localRadius=Mathf.Max(.12f,radius);
+                float reflection=(v+.28f*u)/localRadius;
+                float sheen=Mathf.Exp(-Mathf.Pow((reflection-.58f)/.32f,2));
+                float interior=Mathf.Clamp01(d/.022f);
+                col=Color.Lerp(col,Color.white,sheen*interior*.115f);
                 col.a=alpha;pixels[i]=col;
             }
             t.SetPixels32(pixels);t.Apply(true,true);return t;
