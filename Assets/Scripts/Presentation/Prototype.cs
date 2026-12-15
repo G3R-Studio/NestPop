@@ -789,25 +789,18 @@ namespace Within.Presentation
             {
                 using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))
+                using(var vibrator=activity.Call<AndroidJavaObject>("getSystemService","vibrator"))
                 {
-                    if(activity==null)return;
-                    activity.Call("runOnUiThread",new AndroidJavaRunnable(()=>{
-                        try
-                        {
-                            using(var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-                            using(var current=player.GetStatic<AndroidJavaObject>("currentActivity"))
-                            using(var window=current.Call<AndroidJavaObject>("getWindow"))
-                            using(var view=window.Call<AndroidJavaObject>("getDecorView"))
-                            {
-                                // Android's native haptics need no VIBRATE permission and respect system settings.
-                                view.Call<bool>("performHapticFeedback",strong?0:1);
-                            }
-                        }
-                        catch(System.Exception ex){if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("INNEST haptics: "+ex.Message);}}
-                    }));
+                    if(vibrator==null||!vibrator.Call<bool>("hasVibrator"))return;
+                    using(var effects=new AndroidJavaClass("android.os.VibrationEffect"))
+                    using(var effect=effects.CallStatic<AndroidJavaObject>("createOneShot",strong?45L:25L,strong?-1:150))
+                        vibrator.Call("vibrate",effect);
                 }
             }
-            catch(System.Exception ex){if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("INNEST haptics: "+ex.Message);}}
+            catch(System.Exception ex)
+            {
+                if(!hapticWarningLogged){hapticWarningLogged=true;Debug.LogWarning("INNEST haptics: "+ex);}
+            }
 #elif UNITY_IOS && !UNITY_EDITOR
             if(strong)Handheld.Vibrate();
 #endif
@@ -1280,17 +1273,14 @@ namespace Within.Presentation
         }
         private void DrawStudioFooter()
         {
-            // Compact companion to the studio splash, within the home safe area.
             Color white=new Color32(244,247,252,255);
             Color gold=new Color32(255,209,75,255);
-            Rounded(new Rect(119,602,122,50),new Color32(100,67,56,255),1f,Relief.Raised);
-            Label(new Rect(124,609,24,17),"by",TextStyle(10,new Color32(224,195,178,255),FontWeight.Medium));
             const string name="G3R";
             for(int i=0;i<name.Length;i++)
-                Label(new Rect(150+i*20,605,21,28),name[i].ToString(),TextStyle(24,i==1?gold:white,FontWeight.Black));
+                Label(new Rect(148+i*21,609,22,25),name[i].ToString(),TextStyle(23,i==1?gold:white,FontWeight.Black));
             const string subtitle="STUDIO";
             for(int i=0;i<subtitle.Length;i++)
-                Label(new Rect(151+i*10,632,10,14),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
+                Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
         }
         private void DrawStudioWordmark(float time)
         {

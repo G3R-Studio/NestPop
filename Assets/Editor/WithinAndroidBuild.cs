@@ -9,6 +9,29 @@ using UnityEngine;
 
 namespace Within.Editor
 {
+#if UNITY_ANDROID
+    // Add the normal Android permission to Unity's generated library manifest.
+    public sealed class InnestHapticManifest : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder => 100;
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            string manifest=Path.Combine(path,"src/main/AndroidManifest.xml");
+            if(!File.Exists(manifest))throw new BuildFailedException("INNEST: Android library manifest not found: "+manifest);
+            var xml=new System.Xml.XmlDocument();
+            xml.Load(manifest);
+            const string ns="http://schemas.android.com/apk/res/android";
+            var root=xml.DocumentElement;
+            foreach(System.Xml.XmlNode node in root.SelectNodes("uses-permission"))
+                if(node is System.Xml.XmlElement item&&item.GetAttribute("name",ns)=="android.permission.VIBRATE")return;
+            var permission=xml.CreateElement("uses-permission");
+            permission.SetAttribute("name",ns,"android.permission.VIBRATE");
+            var application=root.SelectSingleNode("application");
+            if(application!=null)root.InsertBefore(permission,application);else root.AppendChild(permission);
+            xml.Save(manifest);
+        }
+    }
+#endif
     public static class WithinAndroidBuild
     {
         public const string Version = "1.0.0";
