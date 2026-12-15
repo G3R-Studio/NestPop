@@ -1,4 +1,4 @@
-# INNEST — store listing draft (0.9.7)
+# INNEST — store listing draft (1.0.0)
 
 ## English
 Title: INNEST
