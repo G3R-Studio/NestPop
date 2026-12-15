@@ -263,6 +263,8 @@ namespace Within.Presentation
             highContrast=PlayerPrefs.GetInt("innest.highContrast",0)!=0;
             resetThemeStage=PlayerPrefs.GetInt("innest.theme.resetStage",-1);
             achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
+            // Populate achievement glyphs and UI meshes while the loading screen is still visible.
+            yield return StartCoroutine(PrewarmAchievements());
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
@@ -1517,6 +1519,34 @@ namespace Within.Presentation
             else if(page==Page.End)
             {
                 DrawEndScreen();
+            }
+        }
+        private System.Collections.IEnumerator PrewarmAchievements()
+        {
+            // Use the real renderer and physical font sizes; never show or activate a menu.
+            // No frame is yielded while the temporary page is selected.
+            for(int i=0;i<4;i++)
+            {
+                if(page!=Page.Splash)yield break;
+                int savedPage=achievementPage;
+                Page saved=page;
+                imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
+                try
+                {
+                    page=Page.Achievements;achievementPage=i;
+                    DrawMenu();
+                    FinishFrame();
+                    Canvas.ForceUpdateCanvases();
+                }
+                finally
+                {
+                    page=saved;achievementPage=savedPage;
+                    imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
+                    DrawMenu();
+                    FinishFrame();
+                    redraw=true;
+                }
+                yield return null;
             }
         }
         private string[] AchievementNames(){return new string[]{T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
