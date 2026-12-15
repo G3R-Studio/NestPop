@@ -23,7 +23,7 @@ namespace Within.Presentation
         private int themeTarget;
         private uint themeSeed=1;
         private float themeChangedAt=-10;
-        private const float ThemeTransitionDuration=1.15f;
+        private const float ThemeTransitionDuration=1.35f;
         private GameplayPalette themeFrom,themeCurrent;
         private RawImage backgroundImage;
         private const int SprintLimit=40;
@@ -1170,22 +1170,34 @@ namespace Within.Presentation
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
         private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,180),1,1);
-        private void DrawWordmark(Vector2 center,float scale,float alpha)
+        private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1)
         {
             // Original six-letter wordmark: individually posed, extruded glyphs.
             const string name="INNEST";
             const float step=49;
             for(int i=0;i<name.Length;i++)
             {
-                var face=new Rect(center.x+((i-2.5f)*step-32)*scale,center.y+(-56+LogoLift[i])*scale,64*scale,112*scale);
-                Color color=LogoColors[i];color.a=alpha;
+                float letterScale=scale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
+                if(phase>=0)
+                {
+                    float enter=Mathf.Clamp01((phase-i*.042f)/.23f);
+                    float exit=Mathf.Clamp01((phase-.69f-i*.018f)/.22f);
+                    letterAlpha=alpha*Ease(enter)*(1-Ease(exit));
+                    if(letterAlpha<=.001f)continue;
+                    letterScale=scale*(.55f+.45f*Bounce(enter))*(1-.18f*exit);
+                    lift=42*(1-Ease(enter))-38*Ease(exit);
+                    tilt+=(i%2==0?1:-1)*24*(1-Ease(enter))+12*exit;
+                }
+                var face=new Rect(center.x+(i-2.5f)*step*scale-32*letterScale,
+                    center.y+LogoLift[i]*scale-56*letterScale+lift,64*letterScale,112*letterScale);
+                Color color=LogoColors[i];color.a=letterAlpha;
                 for(int depth=9;depth>=1;depth--)
                 {
-                    var layer=face;layer.y+=depth*scale;layer.x+=depth*.23f*scale;
-                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/9f);side.a=alpha;
-                    LogoGlyph(layer,name[i].ToString(),side,LogoTilt[i],scale);
+                    var layer=face;layer.y+=depth*letterScale;layer.x+=depth*.23f*letterScale;
+                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/9f);side.a=letterAlpha;
+                    LogoGlyph(layer,name[i].ToString(),side,tilt,letterScale);
                 }
-                LogoGlyph(face,name[i].ToString(),color,LogoTilt[i],scale);
+                LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
             }
         }
         private void DrawMenu()
@@ -1322,13 +1334,31 @@ namespace Within.Presentation
             }
             else if(page==Page.End)
             {
-                Label(new Rect(0,145,360,55),mode==Mode.Classic?T("Game over","Игра окончена"):T("Challenge ended","Испытание окончено"),menuTitle);
-                Label(new Rect(0,225,360,30),mode==Mode.Classic?T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"):game.Score>=500?T("GOAL REACHED","ЦЕЛЬ ДОСТИГНУТА"):T("GOAL NOT REACHED","ЦЕЛЬ НЕ ДОСТИГНУТА"),smallCaps);
-                Label(new Rect(0,255,360,65),Number(game.Score),scoreStyle);
-                Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+Number(mode==Mode.Daily?dailyBest:mode==Mode.Sprint?sprintBest:best),caption);
-                if(Action(new Rect(45,420,270,54),T("Play again","Играть снова"),true))Restart();
-                if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))ExitToHome();
+                DrawEndScreen();
             }
+        }
+        private void DrawEndScreen()
+        {
+            bool classic=mode==Mode.Classic;
+            bool success=!classic&&game.Score>=500;
+            float t=Ease((Time.unscaledTime-pageEntered)/.42f);
+            float rise=18*(1-t);
+            DrawWordmark(new Vector2(180,105),.66f,1);
+            Label(new Rect(12,169+rise,336,52),classic?T("Game over","Игра окончена"):
+                success?T("Challenge complete!","Цель достигнута!"):T("Challenge ended","Испытание окончено"),
+                TextStyle(32,Ink,true),t);
+            Label(new Rect(18,225+rise,324,26),
+                mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("Move limit reached","Лимит ходов исчерпан"):
+                T("No moves left","Больше нет доступных ходов"),TextStyle(15,Muted),t);
+            Rounded(new Rect(32,270+rise,296,156),new Color(.19f,.11f,.12f,.42f*t),1f);
+            Label(new Rect(40,284+rise,280,25),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),TextStyle(15,Muted,true),t);
+            Label(new Rect(40,312+rise,280,65),Number(game.Score),TextStyle(53,Ink,true),t);
+            long record=mode==Mode.Daily?dailyBest:mode==Mode.Sprint?sprintBest:best;
+            Label(new Rect(40,382+rise,280,30),T("BEST  ","РЕКОРД  ")+Number(record),TextStyle(20,new Color32(255,215,146,255),true),t);
+            if(Action(new Rect(42,458,276,60),T("Play again","Играть снова"),true,null,24))
+            {Restart();return;}
+            if(Action(new Rect(42,532,276,50),T("Main menu","Главное меню"),false,null,19))
+            {ExitToHome();return;}
         }
         private void LateUpdate()
         {
@@ -1347,7 +1377,7 @@ namespace Within.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||
+            bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<.45f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
             bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
@@ -1388,7 +1418,6 @@ namespace Within.Presentation
                 }
             }
             if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
-            if(over)Label(new Rect(0,503,360,24),mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("LIMIT REACHED","ЛИМИТ ИСЧЕРПАН"):T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
@@ -1401,12 +1430,9 @@ namespace Within.Presentation
             if(themeAnimating&&!InLesson)
             {
                 float phase=Mathf.Clamp01((now-themeChangedAt)/ThemeTransitionDuration);
-                float enter=Mathf.Clamp01(phase/.25f),exit=Mathf.Clamp01((phase-.72f)/.28f);
-                float opacity=Ease(enter)*(1-Ease(exit));
-                float logoScale=.78f+.22f*Bounce(enter)-.12f*exit;
-                float y=334+38*(1-Ease(enter))-32*Ease(exit);
+                float opacity=Ease(phase/.16f)*(1-Ease((phase-.78f)/.22f));
                 Fill(new Rect(0,-extraHeight*.20f,360,660+extraHeight),new Color(.12f,.07f,.06f,.34f*opacity),Texture2D.whiteTexture);
-                DrawWordmark(new Vector2(180,y),logoScale,opacity);
+                DrawWordmark(new Vector2(180,334),1,1,phase);
             }
             // Drag is rendered independently above the board.
             
