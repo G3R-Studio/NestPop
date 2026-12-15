@@ -359,9 +359,10 @@ namespace Within.Presentation
                 dailyDate=Today;dailyBest=0;
                 bool same=PlayerPrefs.GetString("innest.daily.date","")==dailyDate;
                 if(same)long.TryParse(PlayerPrefs.GetString("innest.daily.best","0"),out dailyBest);
+                dailyBest=System.Math.Max(0,dailyBest);
                 if(!same||restart||!Game.TryLoad(PlayerPrefs.GetString("innest.daily.save",""),out game))
                     game=new Game(DailySeed(dailyDate),false);
-                over=game.IsOver;
+                over=game.IsOver;dailyBest=System.Math.Max(dailyBest,game.Score);
             }
             else
             {
@@ -369,7 +370,7 @@ namespace Within.Presentation
                 if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
                     !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver)
                 {game=new Game(NewSessionSeed(),false);sprintMoves=0;}
-                over=false;
+                over=false;sprintBest=System.Math.Max(sprintBest,game.Score);
             }
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
@@ -1150,12 +1151,6 @@ namespace Within.Presentation
             Badge(Around(center+new Vector2(0,size*.125f),size*.94f),studioTile,new Color32(255,85,176,255),alpha);
             Badge(Around(center,size*.88f),studioTile,new Color32(255,218,49,255),alpha);
         }
-        private void BrandTitle(float y)
-        {
-            StackMark(new Vector2(76,y+27),56);
-            Label(new Rect(108,y+4,200,65),"innest",TextStyle(52,new Color32(28,78,151,255),true));
-            Label(new Rect(108,y,200,65),"innest",TextStyle(52,Ink,true));
-        }
         private static readonly Color32[] LogoColors={
             new Color32(255,199,43,255),new Color32(57,207,250,255),
             new Color32(255,107,153,255),new Color32(255,178,52,255),
@@ -1428,7 +1423,7 @@ namespace Within.Presentation
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
-            if(themeAnimating&&!InLesson)
+            if(themeAnimating&&!InLesson&&!over)
             {
                 float phase=Mathf.Clamp01((now-themeChangedAt)/ThemeTransitionDuration);
                 float opacity=Ease(phase/.16f)*(1-Ease((phase-.78f)/.22f));
