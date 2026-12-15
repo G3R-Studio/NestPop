@@ -35,16 +35,16 @@ namespace Within.Core
                 int value=Evaluate(board,candidate);
                 // Prefer constrained but playable sets; if none exist, keep the first random draw.
                 if(chosen==null){chosen=candidate;chosenValue=value;}
-                if(value>=430&&(chosenValue<430||value<chosenValue))
+                if(value>=(Game.TraySize*100+30)&&(chosenValue<(Game.TraySize*100+30)||value<chosenValue))
                 {chosen=candidate;chosenValue=value;}
             }
-            if(!risky&&chosenValue<430)
+            if(!risky&&chosenValue<(Game.TraySize*100+30))
                 return BuildRecovery(board,next,shapes)??chosen;
             return chosen;
         }
 
         // Build a concrete sequence on a scratch board. Favor finishing stacks,
-        // then growing stacks; when empty, offer all four layers of one shape.
+        // then growing stacks; when empty, offer three compatible layers of one shape.
         private static Piece[] BuildRecovery(Piece[] board,Func<uint> next,int shapes)
         {
             var roots=new List<Piece>();
