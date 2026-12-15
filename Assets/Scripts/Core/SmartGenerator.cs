@@ -6,14 +6,14 @@ namespace Within.Core
     // Bounded lookahead with a fixed, transparent progression based on current score.
     public static class SmartGenerator
     {
-        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0)
+        public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false)
         {
             int level=Difficulty(score),shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
             // Seeded, unassisted draws become more common as the run progresses.
             // A bad draw is possible, but no forced loss or score cap is imposed.
             uint rawChance=(uint)(15+level*20+(occupied>=12?15:0));
-            int attempts=next()%100<rawChance?1:4;
+            int attempts=risky&&next()%100<rawChance?1:4;
             Piece[] chosen=null;
             int chosenValue=int.MaxValue;
             for(int attempt=0;attempt<attempts;attempt++)
@@ -30,6 +30,56 @@ namespace Within.Core
                 if(chosen==null){chosen=candidate;chosenValue=value;}
                 if(value>=430&&(chosenValue<430||value<chosenValue))
                 {chosen=candidate;chosenValue=value;}
+            }
+            // Normal sessions keep a proven route whenever possible. A fallback
+            // builds a legal sequence on a copy, rather than forcing a random dead end.
+            if(!risky&&chosenValue<430)
+            {
+                var roots=new List<Piece>();
+                foreach(var p in board)if(p!=null)roots.Add(p);
+                var safe=new Piece[Game.TraySize];
+                for(int i=0;i<safe.Length;i++)
+                {
+                    bool placed=false;
+                    // Free space by merging existing roots if necessary.
+                    while(roots.Count>=board.Length)
+                    {
+                        bool merged=false;
+                        for(int x=0;x<roots.Count&&!merged;x++)
+                        for(int y=x+1;y<roots.Count&&!merged;y++)
+                        {
+                            var join=Piece.Join(roots[x],roots[y]);
+                            if(join==null)continue;
+                            roots.RemoveAt(y);roots.RemoveAt(x);
+                            if(!join.Complete)roots.Add(join);
+                            merged=true;
+                        }
+                        if(!merged)break;
+                    }
+                    int start=(int)(next()%(uint)Math.Max(1,roots.Count));
+                    for(int j=0;j<roots.Count&&!placed;j++)
+                    {
+                        int k=(start+j)%roots.Count;
+                        var root=roots[k];
+                        if((int)root.Shape>=shapes)continue;
+                        int size=root.Inner>0?root.Inner-1:root.Outer+1;
+                        if(size>3)continue;
+                        var part=Piece.Cached(root.Shape,size,size);
+                        var join=Piece.Join(root,part);
+                        if(join==null)continue;
+                        safe[i]=part;roots.RemoveAt(k);
+                        if(!join.Complete)roots.Add(join);
+                        placed=true;
+                    }
+                    if(!placed)
+                    {
+                        if(roots.Count>=board.Length)return chosen; // already irrecoverable board
+                        int n=(int)(next()%(uint)(shapes*4));
+                        safe[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
+                        roots.Add(safe[i]);
+                    }
+                }
+                return safe;
             }
             return chosen;
         }
