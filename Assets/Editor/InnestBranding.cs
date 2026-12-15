@@ -37,7 +37,7 @@ namespace Within.Editor
             const string backgroundPath="Assets/Branding/INNEST-Android-Background.png";
             var background=new Texture2D(8,8,TextureFormat.RGB24,false);
             var pixels=new Color[64];
-            for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(35,65,78,255);
+            for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(184,75,43,255);
             background.SetPixels(pixels);background.Apply();
             File.WriteAllBytes(backgroundPath,background.EncodeToPNG());Object.DestroyImmediate(background);
             AssetDatabase.ImportAsset(backgroundPath,ImportAssetOptions.ForceSynchronousImport);
