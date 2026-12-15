@@ -126,7 +126,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear;
+        private Texture2D panel, glow, gear, menuGradient, studioTile, heroStar;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -177,6 +177,7 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();glow=MakeGlow();gear=MakeGear();
+            menuGradient=MakeMenuGradient();studioTile=MakeBadge(false);heroStar=MakeBadge(true);
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -371,7 +372,7 @@ namespace Within.Presentation
             themeTarget=DesiredGameplayTheme();
             themeCurrent=themeFrom=GameplayPalettes[themeTarget];
             themeChangedAt=-10;
-            if(backgroundImage!=null)backgroundImage.color=themeCurrent.background;
+            RefreshBackground();
             redraw=true;
         }
         private bool TickTheme(float now)
@@ -384,15 +385,23 @@ namespace Within.Presentation
             if(now-themeChangedAt>=.65f)
             {
                 themeCurrent=GameplayPalettes[themeTarget];
-                if(backgroundImage!=null&&backgroundImage.color!=themeCurrent.background)
-                    backgroundImage.color=themeCurrent.background;
+                RefreshBackground();
                 return false;
             }
             float t=Mathf.Clamp01((now-themeChangedAt)/.65f);
             t=t*t*(3-2*t);
             themeCurrent=GameplayPalette.Blend(themeFrom,GameplayPalettes[themeTarget],t);
-            if(backgroundImage!=null)backgroundImage.color=themeCurrent.background;
+            RefreshBackground();
             return true;
+        }
+        private void RefreshBackground()
+        {
+            if(backgroundImage==null)return;
+            bool menu=page!=Page.Play;
+            Texture texture=menu?menuGradient:Texture2D.whiteTexture;
+            Color color=menu?Color.white:themeCurrent.background;
+            if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
+            if(backgroundImage.color!=color)backgroundImage.color=color;
         }
         private void SetAutomaticThemes(bool enabled)
         {
@@ -470,6 +479,47 @@ namespace Within.Presentation
                 Fill(Around(p,24),new Color(1,1,1,.7f),glow);
                 Fill(Around(p,8),Color.white,panel);
             }
+        }
+        private static Texture2D MakeMenuGradient()
+        {
+            var t=new Texture2D(8,256,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color[8*256];
+            for(int y=0;y<256;y++)
+            {
+                Color col=Color.Lerp(new Color32(14,183,224,255),new Color32(26,79,192,255),y/255f);
+                for(int x=0;x<8;x++)pixels[y*8+x]=col;
+            }
+            t.SetPixels(pixels);t.Apply(false,true);return t;
+        }
+        // Solid decorative badges are branding only, never used as playable pieces.
+        private static Texture2D MakeBadge(bool star)
+        {
+            const int n=256;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            var pts=ShapePolygon(star?Shape.Star:Shape.Diamond);
+            var edges=new Vector2[pts.Length];var inv=new float[pts.Length];
+            for(int i=0;i<pts.Length;i++)pts[i]*=.83f;
+            for(int i=0,j=pts.Length-1;i<pts.Length;j=i++)
+            {edges[i]=pts[i]-pts[j];inv[i]=1f/edges[i].sqrMagnitude;}
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                var p=new Vector2((x+.5f-n*.5f)/(n*.5f),(y+.5f-n*.5f)/(n*.5f));
+                float sd=PolygonSdf(p,pts,edges,inv);
+                float d=.09f-sd;
+                float alpha=Mathf.Clamp01(.5f+d*n*.5f);
+                if(alpha<=0)continue;
+                float nx=PolygonSdf(p+new Vector2(.008f,0),pts,edges,inv)-sd;
+                float ny=PolygonSdf(p+new Vector2(0,.008f),pts,edges,inv)-sd;
+                float light=Vector2.Dot(new Vector2(nx,ny).normalized,new Vector2(-.45f,.89f));
+                float bevel=Mathf.Clamp01(d/.14f);
+                float value=.91f+.08f*p.y+(1-bevel)*(.18f*light-.08f);
+                Color col=new Color(value,value,value,alpha);
+                pixels[y*n+x]=col;
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeGear()
         {
@@ -978,7 +1028,13 @@ namespace Within.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null)
         {
-            Rounded(r,face??(primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor),1.3f,Relief.Raised);
+            Color buttonFace=face??(primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor);
+            if(page==Page.Home)
+            {
+                Rounded(new Rect(r.x,r.y+4,r.width,r.height),new Color(buttonFace.r*.48f,buttonFace.g*.48f,buttonFace.b*.48f,1),.85f);
+                Rounded(r,buttonFace,.85f,Relief.Raised);
+            }
+            else Rounded(r,buttonFace,1.3f,Relief.Raised);
             if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
@@ -1025,54 +1081,75 @@ namespace Within.Presentation
                 tr.localRotation=Quaternion.Euler(0,0,rotation);
             }
         }
+        private void Badge(Rect r,Texture texture,Color color,float alpha=1)
+        {
+            Color shadow=new Color(color.r*.45f,color.g*.45f,color.b*.45f,alpha);
+            Fill(new Rect(r.x,r.y+4,r.width,r.height),shadow,texture);
+            color.a=alpha;Fill(r,color,texture);
+        }
+        private void StackMark(Vector2 center,float size,float alpha=1)
+        {
+            Badge(Around(center+new Vector2(0,size*.22f),size),studioTile,new Color32(39,199,251,255),alpha);
+            Badge(Around(center+new Vector2(0,size*.10f),size*.92f),studioTile,new Color32(246,74,160,255),alpha);
+            Badge(Around(center,size*.84f),studioTile,new Color32(255,208,40,255),alpha);
+        }
+        private void BrandTitle(float y)
+        {
+            StackMark(new Vector2(76,y+27),56);
+            Label(new Rect(108,y+4,200,65),"innest",TextStyle(52,new Color32(28,78,151,255),true));
+            Label(new Rect(108,y,200,65),"innest",TextStyle(52,Ink,true));
+        }
         private void DrawMenu()
         {
             if(page==Page.Studio)
             {
-                // Studio identity is independent from the game's logo and has no controls.
                 float t=Time.unscaledTime-pageEntered;
                 float alpha=Ease(t/.20f);
-                Label(new Rect(0,262,360,87),"G3R",TextStyle(76,Ink,true),alpha);
-                Rounded(new Rect(155,353,50,4),new Color(Accent.r,Accent.g,Accent.b,alpha));
-                Label(new Rect(0,365,360,42),"S T U D I O",TextStyle(20,Ink,true),alpha);
+                StackMark(new Vector2(180,237),156,alpha);
+                Label(new Rect(122,189,116,100),"G",TextStyle(76,Ink,true),alpha);
+                Label(new Rect(0,352,360,80),"G3R",TextStyle(76,Ink,true),alpha);
+                Label(new Rect(0,426,360,36),"S T U D I O",TextStyle(23,Ink,true),alpha);
                 return;
             }
             if(page==Page.Splash)
             {
                 float t=Time.unscaledTime-pageEntered;
-                Label(new Rect(0,103,360,83),"innest",TextStyle(62,Ink,true));
-                // Quarter-turns with a brief settling beat; inner rings trail the rotation.
-                float turns=t/0.85f;
+                BrandTitle(113);
+                float turns=t/.85f;
                 float phase=turns-Mathf.Floor(turns);
                 float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
                 float spread=8*Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.68f));
-                var center=new Vector2(180,318-5*Mathf.Sin(phase*Mathf.PI));
-                DrawNestedMark(center,108,turn,spread);
-                Label(new Rect(0,415,360,32),T("Loading","Загрузка"),TextStyle(17,Ink,true));
+                var center=new Vector2(180,332-7*Mathf.Sin(phase*Mathf.PI));
+                Fill(new Rect(125,408,110,24),new Color(.02f,.15f,.45f,.35f),glow);
+                DrawNestedMark(center,122,turn,spread);
+                Label(new Rect(0,498,360,38),T("Loading...","Загрузка..."),TextStyle(24,Ink,true));
                 for(int i=0;i<3;i++)
                 {
                     float pulse=.35f+.65f*Mathf.Max(0,Mathf.Cos(t*7-i*1.7f));
-                    Rounded(Around(new Vector2(166+i*14,455),6),new Color(1,1,1,pulse));
+                    Rounded(Around(new Vector2(164+i*16,549),9),new Color(1,1,1,pulse));
                 }
-                // Show a compact actual progress bar, not verbose diagnostics.
-                Rounded(new Rect(130,477,100,4),Surface);
-                if(bootProgress>0)Rounded(new Rect(130,477,100*bootProgress,4),Accent);
+                Rounded(new Rect(130,572,100,3),new Color(1,1,1,.20f));
+                if(bootProgress>0)Rounded(new Rect(130,572,100*bootProgress,3),Ink);
                 return;
             }
             if(page==Page.Home)
             {
-                if(Action(new Rect(298,14,42,42),"",false,null,17,gear)){Settings();return;}
-                DrawNestedMark(new Vector2(180,145),112);
-                Label(new Rect(0,207,360,73),"innest",TextStyle(58,Ink,true));
-                Label(new Rect(0,298,360,23),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                Label(new Rect(0,321,360,54),Number(best),TextStyle(37,Accent,true));
-                if(Action(new Rect(42,393,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,24))
+                if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear)){Settings();return;}
+                BrandTitle(53);
+                Fill(new Rect(116,264,128,26),new Color(.02f,.15f,.45f,.28f),glow);
+                Badge(Around(new Vector2(180,208),148),heroStar,new Color32(255,207,36,255));
+                Badge(Around(new Vector2(180,210),105),studioTile,new Color32(244,80,170,255));
+                Rounded(new Rect(156,186,48,48),new Color32(28,169,235,255),.8f,Relief.Raised);
+                Rounded(new Rect(170,200,20,20),Ink,1.5f,Relief.Raised);
+                Label(new Rect(0,282,360,20),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
+                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
-                if(Action(new Rect(42,467,276,54),T("Game modes","Режимы игры"),false,new Color32(92,75,151,255),20)){Navigate(Page.Modes);return;}
-                if(hasSession&&Action(new Rect(42,532,276,36),T("New game","Новая игра"))){NewRequest();return;}
-                if(Action(new Rect(42,581,134,40),T("Statistics","Статистика"),false,null,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
-                if(Action(new Rect(184,581,134,40),T("Achievements","Достижения"),false,null,14)){Navigate(Page.Achievements);return;}
-                Label(new Rect(0,635,360,18),"G3R STUDIO",smallCaps);
+                if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,new Color32(19,181,149,255),21)){Navigate(Page.Modes);return;}
+                if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,new Color32(209,76,151,255),18)){NewRequest();return;}
+                if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,new Color32(59,112,211,255),15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
+                if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,new Color32(59,112,211,255),14)){Navigate(Page.Achievements);return;}
+                Label(new Rect(0,625,360,25),"by G3R Studio",TextStyle(14,Ink,true));
                 return;
             }
             Label(new Rect(0,25,360,50),"innest",wordmark);
@@ -1253,6 +1330,7 @@ namespace Within.Presentation
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
             if(gear!=null)Destroy(gear);
+            if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);if(heroStar!=null)Destroy(heroStar);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
