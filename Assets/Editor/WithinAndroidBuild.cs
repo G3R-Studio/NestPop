@@ -10,18 +10,18 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         public const string PackageId = "com.g3rstudio.within";
-        public const string Output = "Builds/Android/WITHIN-0.1.0-alpha.apk";
+        public const string Output = "Builds/Android/INNEST-0.2.0-alpha.apk";
 
-        [MenuItem("WITHIN/Android/Apply Alpha Settings")]
+        [MenuItem("INNEST/Android/Apply Alpha Settings")]
         public static void Configure()
         {
             PlayerSettings.companyName = "G3R-Studio";
-            PlayerSettings.productName = "WITHIN";
+            PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -31,10 +31,10 @@ namespace Within.Editor
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             AssetDatabase.SaveAssets();
-            Debug.Log("WITHIN Android Alpha settings applied. Debug signing only; not a store release.");
+            Debug.Log("INNEST Android Alpha settings applied. Debug signing only; not a store release.");
         }
 
-        [MenuItem("WITHIN/Android/Build Alpha APK")]
+        [MenuItem("INNEST/Android/Build Alpha APK")]
         public static void Build()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
@@ -51,8 +51,8 @@ namespace Within.Editor
                 options = BuildOptions.None
             });
             if (report.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException("WITHIN APK build failed: " + report.summary.result);
-            Debug.Log("WITHIN APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
+                throw new BuildFailedException("INNEST APK build failed: " + report.summary.result);
+            Debug.Log("INNEST APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
         }
     }
 }
