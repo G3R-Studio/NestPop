@@ -56,10 +56,8 @@ namespace Within.Presentation
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f;
         private AudioSource audioSource;
-        private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip, musicClip;
+        private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
         private readonly AudioClip[] mergeClips=new AudioClip[6];
-        private AudioSource musicSource;
-        private bool music=true;
         private bool appPaused;
         private bool sound = true, vibration = true;
         private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
@@ -205,7 +203,6 @@ namespace Within.Presentation
             }
             yield return null;
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
-            music=PlayerPrefs.GetInt("innest.music",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
             BuildAudio();bootProgress=.85f;yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
@@ -254,15 +251,14 @@ namespace Within.Presentation
         private const int AudioRate=24000;
         private static readonly int[] NestNotes={60,62,64,67,69,72};
         private static double Hz(int midi)=>440.0*System.Math.Pow(2,(midi-69)/12.0);
-        private static void Voice(float[] buffer,int offset,float duration,int midi,float volume,bool pad=false)
+        private static void Voice(float[] buffer,int offset,float duration,int midi,float volume)
         {
             int length=Mathf.Min(Mathf.RoundToInt(duration*AudioRate),buffer.Length-offset);
             double f=Hz(midi);
             for(int i=0;i<length;i++)
             {
                 double t=i/(double)AudioRate,u=i/(double)length;
-                double env=pad?System.Math.Pow(System.Math.Sin(System.Math.PI*u),1.5):
-                    System.Math.Min(1,t/.008)*System.Math.Exp(-5*u)*System.Math.Min(1,(1-u)*12);
+                double env=System.Math.Min(1,t/.008)*System.Math.Exp(-5*u)*System.Math.Min(1,(1-u)*12);
                 double phase=2*System.Math.PI*f*t;
                 double wave=System.Math.Sin(phase)+.16*System.Math.Sin(phase*2)+.055*System.Math.Sin(phase*3.01);
                 buffer[offset+i]+=(float)(wave*env*volume);
@@ -279,26 +275,9 @@ namespace Within.Presentation
         {
             var clip=AudioClip.Create(name,samples.Length,1,AudioRate,false);clip.SetData(samples,0);return clip;
         }
-        private static AudioClip MakeMusic()
-        {
-            // Eight slow bars, C major / A minor / F major / G suspended. Loop edges fade to zero.
-            const float beat=.80f,bar=beat*4;
-            int[][] chords={new[]{48,55,60,64,67},new[]{45,52,57,60,64},new[]{41,48,53,57,60},new[]{43,50,55,60,62},
-                new[]{48,55,60,64,67},new[]{45,52,57,60,64},new[]{41,48,53,57,60},new[]{43,50,55,59,62}};
-            var samples=new float[Mathf.RoundToInt(chords.Length*bar*AudioRate)];
-            for(int i=0;i<chords.Length;i++)
-            {
-                int start=Mathf.RoundToInt(i*bar*AudioRate);
-                for(int j=0;j<chords[i].Length;j++)Voice(samples,start,bar,chords[i][j],j==0?.045f:.026f,true);
-                for(int j=0;j<4;j++)Voice(samples,start+Mathf.RoundToInt(j*beat*AudioRate),.72f,chords[i][2+(j%3)]+12,.028f);
-            }
-            return Clip("Lagoon - original ambient loop",samples);
-        }
         private void BuildAudio()
         {
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
-            musicSource=gameObject.AddComponent<AudioSource>();musicSource.playOnAwake=false;musicSource.spatialBlend=0;
-            musicSource.loop=true;musicSource.volume=.42f;
             pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);
             placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);
             returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);
@@ -306,14 +285,6 @@ namespace Within.Presentation
             clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);
             for(int i=0;i<mergeClips.Length;i++)
                 mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
-            musicClip=MakeMusic();musicSource.clip=musicClip;
-            ApplyMusic();
-        }
-        private void ApplyMusic()
-        {
-            if(musicSource==null)return;
-            if(music&&!appPaused){if(!musicSource.isPlaying){musicSource.UnPause();if(!musicSource.isPlaying)musicSource.Play();}}
-            else if(musicSource.isPlaying)musicSource.Pause();
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
@@ -1140,19 +1111,17 @@ namespace Within.Presentation
                 Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
                 if(Action(new Rect(45,198,270,48),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,257,270,48),T("Music: ","Музыка: ")+(music?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
-                {music=!music;ApplyMusic();PlayerPrefs.SetInt("innest.music",music?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,316,270,48),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                if(Action(new Rect(45,257,270,48),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,375,270,48),T("Language: English","Язык: Русский")))
+                if(Action(new Rect(45,316,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(returnPage==Page.Pause)
                 {
-                    if(Action(new Rect(45,434,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем")))
+                    if(Action(new Rect(45,375,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем")))
                         SetAutomaticThemes(!automaticThemes);
-                    Label(new Rect(45,477,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
+                    Label(new Rect(45,418,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
                 }
-                if(Action(new Rect(45,returnPage==Page.Pause?514:445,270,52),T("Back","Назад"),true))Navigate(returnPage);
+                if(Action(new Rect(45,returnPage==Page.Pause?455:386,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
@@ -1287,12 +1256,12 @@ namespace Within.Presentation
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
-            if(audioSource!=null)audioSource.Stop();if(musicSource!=null)musicSource.Stop();
-            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
+            if(audioSource!=null)audioSource.Stop();
+            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
             foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;ApplyMusic();if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
