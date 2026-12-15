@@ -1268,7 +1268,7 @@ namespace Within.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.48f,buttonFace.g*.48f,buttonFace.b*.48f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
+            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
