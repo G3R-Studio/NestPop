@@ -1375,7 +1375,7 @@ namespace Within.Presentation
             {
                 Label(new Rect(0,82,360,45),T("Statistics","Статистика"),menuTitle);
                 int matches=stats.completed+stats.abandoned;
-                string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average score","Средний счёт"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
+                string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,135,312,112),Surface);
                 Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
@@ -1413,8 +1413,7 @@ namespace Within.Presentation
                 mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("Move limit reached","Лимит ходов исчерпан"):
                 T("No moves left","Больше нет доступных ходов"),TextStyle(15,Muted),t);
             Rounded(new Rect(32,270+rise,296,156),new Color(.19f,.11f,.12f,.42f*t),1f);
-            Label(new Rect(40,284+rise,280,25),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),TextStyle(15,Muted,true),t);
-            Label(new Rect(40,312+rise,280,65),Number(game.Score),TextStyle(53,Ink,true),t);
+            Label(new Rect(40,290+rise,280,85),Number(game.Score),TextStyle(53,Ink,true),t);
             long record=mode==Mode.Daily?dailyWins:mode==Mode.Sprint?sprintBest:best;
             Label(new Rect(40,382+rise,280,30),(mode==Mode.Daily?T("COMPLETED  ","ПРОЙДЕНО  "):T("BEST  ","РЕКОРД  "))+Number(record),TextStyle(20,new Color32(255,215,146,255),true),t);
             if(Action(new Rect(42,458,276,60),mode==Mode.Daily&&game.DailySolved?T("Next puzzle","Следующая задача"):mode==Mode.Sprint&&sprintWon?T("Next sprint","Следующий спринт"):T("Play again","Играть снова"),true,null,24))
@@ -1462,7 +1461,6 @@ namespace Within.Presentation
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Puzzle","Задача")+" "+puzzleLevel:T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
             if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
             if(mode==Mode.Sprint)Label(new Rect(120,39,174,20),T("Goal ","Цель ")+Number(SprintGoal)+" · "+(SprintLimit-sprintMoves)+T(" left"," ост."),TextStyle(12,Muted));
-            Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
             DrawScoreFeedback(now);
             if(game.Combo>1)
             {
