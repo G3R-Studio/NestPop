@@ -96,8 +96,10 @@ namespace Within.Presentation
         private readonly AudioClip[] mergeClips=new AudioClip[6];
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
-        private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
+        private enum Page { Home, Play, Pause, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
+        private Page page=Page.Home, confirmReturn=Page.Home;
+        private bool settingsOpen, drawingSettings;
+        private int settingsFirstButton=int.MaxValue;
         private bool russian, hasSession;
         private bool tutorialDone;
         private int lesson=-1;
@@ -148,11 +150,11 @@ namespace Within.Presentation
         }
         private void HandleBack()
         {
+            if(settingsOpen){CloseSettings();return;}
             switch(page)
             {
                 case Page.Play: if(InLesson)EndTutorial(false);else{Persist();Navigate(Page.Pause);}break;
                 case Page.Pause:Navigate(Page.Play);break;
-                case Page.Settings:Navigate(returnPage);break;
                 case Page.ConfirmNew:Navigate(confirmReturn);break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
@@ -1226,6 +1228,7 @@ namespace Within.Presentation
             font==fallbackFont&&(style.weight==FontWeight.Bold||style.weight==FontWeight.Black)?FontStyle.Bold:FontStyle.Normal;
         private void Navigate(Page next)
         {
+            settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
@@ -1264,16 +1267,16 @@ namespace Within.Presentation
                 button=obj.GetComponent<Button>();button.targetGraphic=hit;button.transition=Selectable.Transition.None;
                 button.navigation=new Navigation{mode=Navigation.Mode.None};
                 int captured=id;
-                button.onClick.AddListener(()=>{if(page==Page.End&&endInputLocked)return;clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
+                button.onClick.AddListener(()=>{if((page==Page.End&&endInputLocked)||(settingsOpen&&captured<settingsFirstButton))return;clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
                 uiButtons.Add(button);
             }
             else button=uiButtons[id];
             if(!button.gameObject.activeSelf)button.gameObject.SetActive(true);
-            button.interactable=page!=Page.End||!endInputLocked;
+            button.interactable=(!settingsOpen||drawingSettings)&&(page!=Page.End||!endInputLocked);
             Place((RectTransform)button.transform,r);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
             drawOrder++;
-            if((page!=Page.End||!endInputLocked)&&clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}
+            if(button.interactable&&clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}
             return false;
         }
         private bool BackButton()
@@ -1285,7 +1288,15 @@ namespace Within.Presentation
             if(hasSession){confirmReturn=page;Navigate(Page.ConfirmNew);}else Restart();
         }
         private void Settings()
-        {returnPage=page;Navigate(Page.Settings);}
+        {
+            settingsOpen=true;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
+            foreach(var button in uiButtons)button.interactable=false;
+        }
+        private void CloseSettings()
+        {
+            settingsOpen=false;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
+            foreach(var button in uiButtons)button.interactable=false;
+        }
         private void Card(Rect r,Color color)
         {
             Rounded(r,color,1.1f,Relief.Raised);
@@ -1410,6 +1421,37 @@ namespace Within.Presentation
                 }
             }
         }
+        private void DrawSettingsPopup()
+        {
+            drawingSettings=true;settingsFirstButton=buttonCursor;
+            // Cover the complete display, including safe-area margins.
+            float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
+            Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*.5f,width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
+            bool paused=page==Page.Pause;
+            float height=paused?495:445,top=(660-height)*.5f;
+            Rounded(new Rect(24,top+5,312,height),new Color32(47,30,27,255),1f);
+            Card(new Rect(24,top,312,height),new Color32(89,60,54,255));
+                Label(new Rect(38,top+15,284,42),T("Settings","Настройки"),menuTitle);
+                if(Action(new Rect(113,top+72,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
+                {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(191,top+72,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
+                {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
+                Label(new Rect(94,top+132,94,23),T("Sound","Звук"),caption);
+                Label(new Rect(172,top+132,94,23),T("Vibration","Вибрация"),caption);
+                if(Action(new Rect(55,top+174,250,42),T("Language: English","Язык: Русский")))
+                {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
+                if(Action(new Rect(55,top+227,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
+                {reducedEffects=!reducedEffects;SaveComfort();}
+                if(Action(new Rect(55,top+280,250,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
+                {highContrast=!highContrast;SaveComfort();}
+                var previewPalette=ComfortPalette(GameplayPalettes[0]);
+                Rounded(new Rect(55,top+331,88,36),previewPalette.board,1f,Relief.Recessed);
+                for(int i=0;i<3;i++)Rounded(new Rect(59+i*27,top+336,24,26),previewPalette.cell,1f,Relief.Recessed);
+                Label(new Rect(148,top+331,157,36),T("Cell visibility","Видимость клеток"),caption);
+                if(page==Page.Pause&&Action(new Rect(55,top+381,250,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+                if(Action(new Rect(55,top+height-60,250,42),T("Close","Закрыть")))CloseSettings();
+            drawingSettings=false;
+        }
         private void DrawMenu()
         {
             if(page==Page.Studio)
@@ -1433,7 +1475,7 @@ namespace Within.Presentation
             }
             if(page==Page.Home)
             {
-                if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear)){Settings();return;}
+                if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear))Settings();
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
                 
@@ -1490,28 +1532,6 @@ namespace Within.Presentation
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
                 if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),">")){achievementPage++;redraw=true;}
                 if(BackButton())Navigate(Page.Home);
-            }
-            else if(page==Page.Settings)
-            {
-                Label(new Rect(0,105,360,42),T("Settings","Настройки"),menuTitle);
-                if(Action(new Rect(113,176,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
-                {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(191,176,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
-                {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
-                Label(new Rect(94,237,94,23),T("Sound","Звук"),caption);
-                Label(new Rect(172,237,94,23),T("Vibration","Вибрация"),caption);
-                if(Action(new Rect(45,289,270,42),T("Language: English","Язык: Русский")))
-                {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,345,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
-                {reducedEffects=!reducedEffects;SaveComfort();}
-                if(Action(new Rect(45,401,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
-                {highContrast=!highContrast;SaveComfort();}
-                var previewPalette=ComfortPalette(GameplayPalettes[0]);
-                Rounded(new Rect(45,455,88,36),previewPalette.board,1f,Relief.Recessed);
-                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,460,24,26),previewPalette.cell,1f,Relief.Recessed);
-                Label(new Rect(138,455,177,36),T("Cell visibility","Видимость клеток"),caption);
-                if(returnPage==Page.Pause&&Action(new Rect(45,505,270,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
-                if(BackButton())Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
@@ -1763,7 +1783,7 @@ namespace Within.Presentation
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
             {
-                DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);FinishFrame();return;
+                DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
             }
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
             if(!InLesson&&mode==Mode.Classic)
