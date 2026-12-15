@@ -502,7 +502,9 @@ namespace Within.Presentation
             if(game==null)return;
             themeResetSets=MatchSets;
             SaveThemeProgress();
-            PlayerPrefs.Save();SnapTheme();
+            PlayerPrefs.Save();
+            CloseSettings();
+            TickTheme(Time.unscaledTime);
         }
         private void SaveComfort()
         {
@@ -1484,7 +1486,7 @@ namespace Within.Presentation
             Label(new Rect(226,top+132,88,23),T("Language","Язык"),caption);
             if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
             {reducedEffects=!reducedEffects;SaveComfort();}
-            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true)) {ResetCurrentTheme();drawingSettings=false;return;}
             if(paused&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
             if(paused&&Action(new Rect(55,top+325,250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
             drawingSettings=false;
