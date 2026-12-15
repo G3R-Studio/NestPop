@@ -485,4 +485,35 @@ public class CoreTests
         Assert.IsFalse(Game.TryLoad(version+current.Substring(current.IndexOf(';')),out var game));
         Assert.IsNull(game);
     }
+
+    [Test] public void PuzzleStartingRootsAreFixedAndPlayerPiecesCanMove()
+    {
+        var g=Game.CreateDaily(42);
+        int root=-1,empty=-1,other=-1;
+        for(int j=0;j<Game.BoardSize;j++)
+        {
+            if(g.Board(j)!=null){Assert.IsTrue(g.IsFixed(j));root=j;}
+            else if(empty<0)empty=j;else other=j;
+        }
+        string before=g.Save();
+        Assert.IsFalse(g.Move(false,root,empty));
+        Assert.AreEqual(before,g.Save());
+        Assert.IsTrue(g.Move(true,0,empty));
+        Assert.IsTrue(g.CanMoveBoard(empty));
+        Assert.IsTrue(g.Move(false,empty,other));
+        Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
+        Assert.AreEqual(g.Save(),copy.Save());
+        Assert.IsTrue(copy.IsFixed(root));
+        Assert.IsTrue(copy.CanMoveBoard(other));
+    }
+    [Test] public void PuzzleRootUnlocksOnlyAfterClear()
+    {
+        var g=Game.CreateDaily(42);
+        int target=-1;
+        for(int j=0;j<Game.BoardSize;j++)
+            if(Piece.CanJoin(g.Tray(0),g.Board(j))){target=j;break;}
+        Assert.GreaterOrEqual(target,0);
+        Assert.IsTrue(g.Move(true,0,target));
+        Assert.AreEqual(g.Board(target)!=null,g.IsFixed(target));
+    }
 }

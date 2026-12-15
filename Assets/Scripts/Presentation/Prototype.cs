@@ -740,7 +740,7 @@ namespace Within.Presentation
         private bool Legal(int i)
         {
             var p=Held();
-            return p!=null && i>=0 && i<Game.BoardSize && (!InLesson||i==LessonTarget(lesson)) && (fromTray||i!=source) &&
+            return p!=null && i>=0 && i<Game.BoardSize && (!InLesson||i==LessonTarget(lesson)) && (fromTray||(i!=source&&game.CanMoveBoard(source))) &&
                 (game.Board(i)==null||Piece.CanJoin(p,game.Board(i)));
         }
         private void Drop(int i)
@@ -883,7 +883,7 @@ namespace Within.Presentation
             {
                 int t=Hit(pos,true),b=Hit(pos,false);
                 if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null){source=t;fromTray=true;}
-                else if(b>=0&&LessonSource(false,b)&&game.Board(b)!=null){source=b;fromTray=false;}
+                else if(b>=0&&LessonSource(false,b)&&game.CanMoveBoard(b)){source=b;fromTray=false;}
                 else return;
                 // Finish only an animation that conflicts with the newly grabbed piece.
                 if(!fromTray && source==moveTarget && completed==null)moveTime=-10;
