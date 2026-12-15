@@ -1262,13 +1262,13 @@ namespace Within.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false)
         {
-            Color buttonFace=face??(primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor);
+            Color buttonFace=face??(primary?Accent:ButtonColor);
             // One raised button style across every page, including compact icon buttons.
             float depth=Mathf.Clamp(r.height*.08f,3f,4f);
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.48f,buttonFace.g*.48f,buttonFace.b*.48f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),Ink,icon);
+            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1449,9 +1449,9 @@ namespace Within.Presentation
             Card(new Rect(24,top,312,height),Surface);
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
             if(Action(new Rect(289,top+12,34,34),"",false,ButtonColor,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
-            if(Action(new Rect(62,top+72,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
+            if(Action(new Rect(62,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
             {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-            if(Action(new Rect(152,top+72,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
+            if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
             if(Action(new Rect(242,top+72,56,56),russian?"RU":"EN",false,ButtonColor,22))
             {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
@@ -1488,18 +1488,18 @@ namespace Within.Presentation
             }
             if(page==Page.Home)
             {
-                if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear))Settings();
+                if(Action(new Rect(308,9,38,38),"",false,ButtonColor,17,gear))Settings();
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
                 
                 IconLabel(new Rect(24,272,312,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
-                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
+                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
-                if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,new Color32(19,181,149,255),21)){Navigate(Page.Modes);return;}
-                if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,new Color32(209,76,151,255),18)){NewRequest();return;}
-                if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,new Color32(59,112,211,255),15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
-                if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,new Color32(59,112,211,255),14)){achievementPage=0;Navigate(Page.Achievements);return;}
+                if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
+                if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,ButtonColor,18)){NewRequest();return;}
+                if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,ButtonColor,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
+                if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,ButtonColor,14)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
                 return;
             }
