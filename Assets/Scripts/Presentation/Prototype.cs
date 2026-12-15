@@ -24,7 +24,6 @@ namespace Within.Presentation
         private int SprintDuration=>120-((sprintLevel-1)%4)*15;
         private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));return (s/60).ToString("00")+":"+(s%60).ToString("00");} }
         private bool sprintSession;
-        private long sprintBest;
         private int dailyWins,sprintWins;
         private bool automaticThemes=true;
         private int themeTarget;
@@ -243,7 +242,7 @@ namespace Within.Presentation
             if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
             dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("innest.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("innest.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
-            long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
+            PlayerPrefs.DeleteKey("innest.sprint.best");
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
             automaticThemes=PlayerPrefs.GetInt("innest.autoThemes",1)!=0;
@@ -361,7 +360,6 @@ namespace Within.Presentation
             }
             else if(mode==Mode.Sprint)
             {
-                PlayerPrefs.SetString("innest.sprint.best",sprintBest.ToString());
                 PlayerPrefs.SetInt("innest.sprint.wins",sprintWins);
                 sprintSession=!over;
                 PlayerPrefs.SetInt("innest.sprint.active",sprintSession?1:0);
@@ -393,7 +391,7 @@ namespace Within.Presentation
                     float.IsNaN(sprintSeconds)||sprintSeconds<=0||sprintSeconds>SprintDuration||
                     !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver||game.Score>=SprintGoal)
                 {game=new Game(NewSessionSeed(),false);sprintMoves=0;sprintSeconds=SprintDuration;}
-                over=false;sprintBest=System.Math.Max(sprintBest,game.Score);
+                over=false;
             }
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
@@ -780,7 +778,6 @@ namespace Within.Presentation
                         if(fromTray)sprintMoves++;
                         sprintWon=game.Score>=SprintGoal;
                         over=over||sprintWon||sprintMoves>=SprintLimit;hasSession=!over;
-                        sprintBest=System.Math.Max(sprintBest,game.Score);
                         if(sprintWon&&sprintWins<int.MaxValue)sprintWins++;
                     }
                     Persist(over);
@@ -1295,11 +1292,10 @@ namespace Within.Presentation
                 Label(new Rect(32,199,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
                 Label(new Rect(32,229,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
                 if(Action(new Rect(42,265,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
-                Card(new Rect(24,344,312,178),Surface);
+                Card(new Rect(24,344,312,150),Surface);
                 Label(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
                 Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
-                Label(new Rect(32,421,296,25),T("BEST ","РЕКОРД ")+Number(sprintBest),smallCaps);
-                if(Action(new Rect(42,464,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
+                if(Action(new Rect(42,437,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
@@ -1412,8 +1408,10 @@ namespace Within.Presentation
                 T("No moves left","Больше нет доступных ходов"),TextStyle(15,Muted),t);
             Rounded(new Rect(32,270+rise,296,156),new Color(.19f,.11f,.12f,.42f*t),1f);
             Label(new Rect(40,290+rise,280,85),Number(game.Score),TextStyle(53,Ink,true),t);
-            long record=mode==Mode.Daily?dailyWins:mode==Mode.Sprint?sprintBest:best;
-            Label(new Rect(40,382+rise,280,30),(mode==Mode.Daily?T("COMPLETED  ","ПРОЙДЕНО  "):T("BEST  ","РЕКОРД  "))+Number(record),TextStyle(20,new Color32(255,215,146,255),true),t);
+            if(mode==Mode.Sprint)
+                Label(new Rect(40,382+rise,280,30),T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal),TextStyle(20,Muted,true),t);
+            else
+                Label(new Rect(40,382+rise,280,30),(mode==Mode.Daily?T("COMPLETED  ","ПРОЙДЕНО  "):T("BEST  ","РЕКОРД  "))+Number(mode==Mode.Daily?dailyWins:best),TextStyle(20,new Color32(255,215,146,255),true),t);
             if(Action(new Rect(42,458,276,60),mode==Mode.Daily&&game.DailySolved?T("Next puzzle","Следующая задача"):mode==Mode.Sprint&&sprintWon?T("Next sprint","Следующий спринт"):T("Play again","Играть снова"),true,null,24))
             {Restart();return;}
             if(Action(new Rect(42,532,276,50),T("Main menu","Главное меню"),false,null,19))
