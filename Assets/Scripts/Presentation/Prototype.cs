@@ -582,8 +582,13 @@ namespace Within.Presentation
         }
         private static Texture2D LoadIcon(string name)
         {
-            var texture=Resources.Load<Texture2D>("UI/Icons/fluent-emoji--"+name);
-            if(texture==null)Debug.LogError("INNEST missing imported icon: "+name);
+            // Decode the original Microsoft PNG bytes, not SVG geometry.
+            var asset=Resources.Load<TextAsset>("UI/Icons/fluent-emoji--"+name);
+            if(asset==null){Debug.LogError("INNEST missing icon: "+name);return null;}
+            var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
+            if(!ImageConversion.LoadImage(texture,System.Convert.FromBase64String(asset.text),true))
+            {Destroy(texture);Debug.LogError("INNEST invalid icon: "+name);return null;}
+            texture.wrapMode=TextureWrapMode.Clamp;texture.filterMode=FilterMode.Bilinear;
             return texture;
         }
         private void AccentIcon(Rect rect,Texture2D texture,float alpha=1)
@@ -1543,6 +1548,7 @@ namespace Within.Presentation
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
             if(gear!=null)Destroy(gear);
+            foreach(var icon in new[]{soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,sparkleIcon,medalIcon,statisticsIcon})if(icon!=null)Destroy(icon);
 
             if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);
             if(panel!=null)Destroy(panel);
