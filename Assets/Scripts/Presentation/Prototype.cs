@@ -33,8 +33,6 @@ namespace Within.Presentation
         private int activeFinger=-1;
         private Vector2 touchOffset;
         
-        private Piece logo;
-        private Piece decorHex,decorDiamond,decorCircle,decorPentagon;
         private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
         private bool fromTray, over;
@@ -127,19 +125,16 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, backdrop, glow, brandMark, trayPlate, sparkle;
-        private Shader liquidGlassShader;
-        private readonly List<RawImage> glassImages=new List<RawImage>();
-        private readonly List<Material> glassMaterials=new List<Material>();
-        private int glassCursor;
-        private enum GlassKind { Card, Primary, Tile, Board, Button, Combo, Legal }
+        private Texture2D panel, glow, brandMark;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
-        private static readonly Color Ink=new Color32(250,254,255,255), Muted=new Color32(224,241,255,255), Surface=new Color32(47,103,159,224), Edge=new Color32(209,247,255,210), Accent=new Color32(113,255,211,255);
+        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(211,226,250,255), Surface=new Color32(43,66,106,255), Edge=new Color32(104,136,188,255), Accent=new Color32(113,235,174,255);
+        private static readonly Color BoardColor=new Color32(29,46,79,255), CellColor=new Color32(45,66,104,255), ButtonColor=new Color32(52,79,125,255);
+        private static readonly Color[] ThemeBackgrounds={new Color32(66,105,167,255),new Color32(123,76,79,255),new Color32(75,70,133,255)};
         private static readonly Color[] Colors = {
-            new Color32(34,220,169,255), new Color32(255,185,20,255),
-            new Color32(255,78,129,255), new Color32(82,137,255,255)
+            new Color32(64,225,164,255), new Color32(255,193,52,255),
+            new Color32(255,100,125,255), new Color32(101,164,255,255)
         };
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -152,10 +147,7 @@ namespace Within.Presentation
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
-            panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
-            liquidGlassShader=Resources.Load<Shader>("InnestLiquidGlass");
-            if(liquidGlassShader==null||!liquidGlassShader.isSupported)Debug.LogWarning("INNEST glass shader unavailable; using flat fallback.");
-            trayPlate=MakeTrayPlate();sparkle=MakeSparkle();
+            panel=MakePanel();glow=MakeGlow();
             for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
             BuildCanvas();Navigate(Page.Splash);
             StartCoroutine(InitializeGame());
@@ -181,9 +173,6 @@ namespace Within.Presentation
             BuildAudio();bootProgress=.85f;bootStage=2;yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
-            logo=new Piece(Shape.Square,3,1);
-            decorHex=new Piece(Shape.Star,3,3);decorDiamond=new Piece(Shape.Diamond,2,2);
-            decorCircle=new Piece(Shape.Circle,3,2);decorPentagon=new Piece(Shape.Cross,3,3);
             learned=PlayerPrefs.GetInt("innest.learned",0)!=0;
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
@@ -368,7 +357,8 @@ namespace Within.Presentation
         private bool ThemeUnlocked(int index)=>index==0||index==1&&Clears>=10||index==2&&best>=1200;
         private void ApplyTheme()
         {
-            if(backgroundImage!=null)backgroundImage.color=theme==1?new Color(1,.79f,.72f):theme==2?new Color(.77f,.81f,1):Color.white;
+            if(backgroundImage!=null)backgroundImage.color=ThemeBackgrounds[Mathf.Clamp(theme,0,2)];
+            redraw=true;
         }
         // Fixed scenarios use the same validated snapshot and move rules as normal play.
         private static readonly string[] LessonBoards={
@@ -479,85 +469,6 @@ namespace Within.Presentation
             }
             t.SetPixels(pixels); t.Apply(); return t;
         }
-        private static Texture2D MakeBackdrop()
-        {
-            const int w=256,h=480;
-            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;
-            t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color[w*h];
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                float u=x/(float)(w-1),v=y/(float)(h-1);
-                
-                
-                Color wash=Color.Lerp(new Color32(109,131,231,255),new Color32(70,151,226,255),v);
-                float aqua=LightPatch(u,v,.10f,.92f,.40f,.38f);
-                float cyan=LightPatch(u,v,.78f,.36f,.42f,.38f);
-                float violet=LightPatch(u,v,.94f,.99f,.45f,.40f);
-                float rose=LightPatch(u,v,-.09f,.23f,.30f,.24f);
-                float lilac=LightPatch(u,v,.28f,.08f,.42f,.21f);
-                wash=Color.Lerp(wash,new Color32(29,205,216,255),aqua*.92f);
-                wash=Color.Lerp(wash,new Color32(38,208,225,255),cyan*.90f);
-                wash=Color.Lerp(wash,new Color32(182,140,246,255),violet*.95f);
-                wash=Color.Lerp(wash,new Color32(255,157,200,255),rose*.85f);
-                wash=Color.Lerp(wash,new Color32(184,155,250,255),lilac*.76f);
-                float white=LightPatch(u,v,.47f,.62f,.35f,.26f);
-                wash=Color.Lerp(wash,new Color32(196,248,255,255),white*.18f);
-                // Soft curved light ribbons at the edges, behind all controls.
-                float ribbon=Mathf.Exp(-Mathf.Pow((u+.20f-.27f*Mathf.Sin(v*5.2f))/.06f,2));
-                wash=Color.Lerp(wash,new Color32(255,215,230,255),ribbon*.27f);
-                // These motifs are part of the same background texture sampled by the glass.
-                // Consequently their outlines bend at the HUD edge instead of floating above it.
-                float gx=(u-.025f)*.54f,gy=v-.92f;
-                float diamond=Mathf.Abs(Mathf.Abs(gx)+Mathf.Abs(gy)-.125f);
-                float circle=Mathf.Abs(Mathf.Sqrt((u*.54f-.02f)*(u*.54f-.02f)+(v-.19f)*(v-.19f))-.105f);
-                float gx2=(u-.97f)*.54f,gy2=v-.42f;
-                float diamond2=Mathf.Abs(Mathf.Abs(gx2)+Mathf.Abs(gy2)-.075f);
-                float motif=Mathf.Max(Mathf.Exp(-diamond*diamond/0.000018f),Mathf.Max(Mathf.Exp(-circle*circle/0.000018f),Mathf.Exp(-diamond2*diamond2/0.000012f)));
-                wash=Color.Lerp(wash,new Color32(209,247,255,255),motif*.35f);
-                pixels[y*w+x]=wash;
-            }
-            t.SetPixels(pixels);t.Apply(false,true);return t;
-        }
-        private static float LightPatch(float u,float v,float x,float y,float sx,float sy)
-        {
-            float dx=(u-x)/sx,dy=(v-y)/sy;return Mathf.Exp(-(dx*dx+dy*dy));
-        }
-        private static Texture2D MakeTrayPlate()
-        {
-            const int w=384,h=96;
-            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[w*h];
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                float u=(x+.5f-w*.5f)/(w*.5f),v=(y+.5f-h*.5f)/(h*.5f);
-                float d=Mathf.Sqrt(u*u+v*v);
-                float rim=Mathf.Exp(-Mathf.Pow((d-.85f)/.035f,2));
-                float glow=Mathf.Exp(-Mathf.Pow(d/.72f,2));
-                Color col=Color.Lerp(new Color(.37f,.94f,1),new Color(.83f,.77f,1),Mathf.Clamp01(.5f-u*.5f));
-                col=Color.Lerp(col,Color.white,rim*.80f);
-                col.a=Mathf.Clamp01(glow*.36f+rim*.43f)*Mathf.Clamp01((1-d)*12);
-                pixels[y*w+x]=col;
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
-        }
-        private static Texture2D MakeSparkle()
-        {
-            const int n=64;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[n*n];
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float u=Mathf.Abs((x+.5f-n*.5f)/(n*.5f)),v=Mathf.Abs((y+.5f-n*.5f)/(n*.5f));
-                float d=1-Mathf.Sqrt(u)-Mathf.Sqrt(v);
-                Color col=Color.Lerp(new Color(1,.70f,.12f),new Color(1,.99f,.75f),y/(float)n);
-                col.a=Mathf.Clamp01(d*35);pixels[y*n+x]=col;
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
-        }
         private static Texture2D MakeGlow()
         {
             const int n=96;
@@ -572,30 +483,6 @@ namespace Within.Presentation
                 p[y*n+x]=new Color(1,1,1,a);
             }
             t.SetPixels(p);t.Apply(false,true);return t;
-        }
-        private static float Distance(Shape s,float x,float y)
-        {
-            if(s==Shape.Circle) return Mathf.Sqrt(x*x+y*y);
-            if(s==Shape.Diamond)return Mathf.Abs(x)+Mathf.Abs(y);
-            if(s==Shape.Cross)
-            {
-                float a=Mathf.Abs(x),b=Mathf.Abs(y);
-                return Mathf.Max(Mathf.Max(a,b),Mathf.Min(a,b)/.50f);
-            }
-            if(s==Shape.Star)
-            {
-                // Radial intersection with one edge of a regular five-point star.
-                float angle=Mathf.Repeat(Mathf.Atan2(x,y),2*Mathf.PI/5);
-                float half=Mathf.PI/5;
-                float theta=angle<=half?angle:2*half-angle;
-                const float inner=.58f;
-                float radius=inner*Mathf.Sin(half)/
-                    (inner*Mathf.Sin(half-theta)+Mathf.Sin(theta));
-                return Mathf.Sqrt(x*x+y*y)/radius;
-            }
-            if(s==Shape.Square) { float a=Mathf.Abs(x),b=Mathf.Abs(y); return Mathf.Max(a,b)+.12f*Mathf.Max(0,Mathf.Min(a,b)-.85f*Mathf.Max(a,b)); }
-            // Equilateral triangle with common centroid for every layer.
-            return Mathf.Max(-2*y,Mathf.Max(y+1.73205f*x,y-1.73205f*x));
         }
         private static Vector2[] ShapePolygon(Shape shape)
         {
@@ -675,7 +562,7 @@ namespace Within.Presentation
         {
             var safe=Screen.safeArea;
             float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
-            return new Rect(20+i*81,530+Mathf.Max(0,safe.height/scale-660)*.30f,77,85);
+            return new Rect(20+i*81,520+Mathf.Max(0,safe.height/scale-660)*.30f,77,85);
         }
         private int Hit(Vector2 p,bool tray)
         {
@@ -764,7 +651,7 @@ namespace Within.Presentation
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
             var br=(RectTransform)bg.transform;br.anchorMin=Vector2.zero;br.anchorMax=Vector2.one;br.offsetMin=br.offsetMax=Vector2.zero;
-            var bi=bg.GetComponent<RawImage>();bi.texture=backdrop;bi.raycastTarget=false;backgroundImage=bi;
+            var bi=bg.GetComponent<RawImage>();bi.texture=Texture2D.whiteTexture;bi.color=ThemeBackgrounds[0];bi.raycastTarget=false;backgroundImage=bi;
             var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup));
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
@@ -867,7 +754,6 @@ namespace Within.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
             Vector2 center=new Vector2(0,-offset*side/2);
             int k=0;
-            SetDragLayer(k++,glow,center,side*1.12f,new Color(Colors[p.Outer].r,Colors[p.Outer].g,Colors[p.Outer].b,.22f));
             for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down*2,side,new Color(.12f,.18f,.40f,.25f));
             for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center,side,Color.white);
             for(;k<dragImages.Length;k++)dragImages[k].gameObject.SetActive(false);
@@ -909,45 +795,6 @@ namespace Within.Presentation
         {
             var g=Pool(images,ref imageCursor);if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
         }
-        private void Glass(Rect r,GlassKind kind)
-        {
-            float radius=14,blur=4,tint=.24f,refraction=8;
-            Color color=new Color(.13f,.37f,.66f);
-            switch(kind)
-            {
-                case GlassKind.Card: radius=19;blur=4.5f;tint=.40f;refraction=11;break;
-                case GlassKind.Board: radius=17;blur=5;tint=.24f;refraction=10;color=new Color(.76f,.91f,1);break;
-                case GlassKind.Tile: radius=12;blur=4;tint=.54f;refraction=6;color=new Color(.79f,.89f,1);break;
-                case GlassKind.Primary: radius=13;blur=3;tint=.68f;refraction=7;color=new Color(.38f,.94f,.87f);break;
-                case GlassKind.Button: radius=12;blur=3;tint=.43f;refraction=7;break;
-                case GlassKind.Combo: radius=18;blur=3;tint=.80f;refraction=7;color=new Color(1,.32f,.22f);break;
-                case GlassKind.Legal: radius=12;blur=3;tint=.70f;refraction=7;color=new Color(.44f,1,.76f);break;
-            }
-            if(liquidGlassShader==null||!liquidGlassShader.isSupported)
-            {Rounded(r,color);return;}
-            int index=glassCursor;
-            var g=Pool(glassImages,ref glassCursor);
-            Place(g.rectTransform,r);
-            if(g.texture!=backdrop)g.texture=backdrop;
-            if(index==glassMaterials.Count)
-            {
-                var created=new Material(liquidGlassShader){name="INNEST Glass "+index,hideFlags=HideFlags.DontSave};
-                glassMaterials.Add(created);
-            }
-            var m=glassMaterials[index];
-            if(g.material!=m)g.material=m;
-            if(g.color!=Color.white)g.color=Color.white;
-            // Canvas is pixel-sized and the background covers the entire viewport.
-            // Convert this element's exact rectangle to background UV, including safe area.
-            float sw=Mathf.Max(1,Screen.width),sh=Mathf.Max(1,Screen.height);
-            float x=root.anchoredPosition.x+r.x*canvasScale;
-            float y=sh+root.anchoredPosition.y-(VisualY(r.y)+r.height)*canvasScale;
-            m.SetVector("_BackgroundRect",new Vector4(x/sw,y/sh,r.width*canvasScale/sw,r.height*canvasScale/sh));
-            m.SetVector("_PanelSize",new Vector4(r.width,r.height,canvasScale,0));
-            m.SetVector("_Optics",new Vector4(radius,blur,tint,refraction));
-            m.SetColor("_GlassTint",color);
-            m.SetColor("_ThemeTint",backgroundImage!=null?backgroundImage.color:Color.white);
-        }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1)
         {
             var g=Pool(texts,ref textCursor);
@@ -979,8 +826,6 @@ namespace Within.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:
                 p.Shape==Shape.Star?outer*(1f-Mathf.Cos(Mathf.PI/5f))*.5f:0f;
             var rect=new Rect(r.center.x-side/2,r.center.y-side/2+offset*side/2f,side,side);
-            Color tint=Colors[p.Outer];tint.a=.22f*alpha;
-            Fill(Around(rect.center,side*1.12f),tint,glow);
             for(int n=p.Outer;n>=p.Inner;n--)
             {
                 var shadow=rect;shadow.y+=2f;
@@ -1069,17 +914,17 @@ namespace Within.Presentation
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
         }
-        private void Rounded(Rect r,Color color)
+        private void Rounded(Rect r,Color color,float cornerScale=1f)
         {
             if(r.width<=0||r.height<=0)return;
             var g=Pool(panels,ref panelCursor);Place(g.rectTransform,r);
             if(g.sprite!=roundedSprite)g.sprite=roundedSprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
-            if(g.pixelsPerUnitMultiplier!=.7f)g.pixelsPerUnitMultiplier=.7f;if(g.color!=color)g.color=color;
+            if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            Glass(r,primary?GlassKind.Primary:GlassKind.Button);
-            Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(14,65,95,255):Ink,true));
+            Rounded(r,primary?Accent:ButtonColor,1.3f);
+            Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
             if(id==uiButtons.Count)
@@ -1109,22 +954,7 @@ namespace Within.Presentation
         {returnPage=page;Navigate(Page.Settings);}
         private void Card(Rect r,Color color)
         {
-            Glass(r,GlassKind.Card);
-        }
-        private void DrawGameplayDecorations()
-        {
-            DrawPiece(decorDiamond,Around(new Vector2(4,22),92),.15f);
-            DrawPiece(decorCircle,Around(new Vector2(9,638+extraHeight*.30f),112),.17f);
-            DrawPiece(decorHex,Around(new Vector2(356,620+extraHeight*.30f),84),.13f);
-        }
-        private void DrawDecorations()
-        {
-            // Quiet floating motifs stay behind interactive content.
-            float t=Time.unscaledTime;
-            DrawPiece(decorHex,Around(new Vector2(18,115+6*Mathf.Sin(t)),64),.19f);
-            DrawPiece(decorDiamond,Around(new Vector2(342,210+5*Mathf.Cos(t)),76),.20f);
-            DrawPiece(decorCircle,Around(new Vector2(19,565+5*Mathf.Cos(t)),82),.16f);
-            DrawPiece(decorPentagon,Around(new Vector2(340,625+5*Mathf.Sin(t)),70),.18f);
+            Rounded(r,color,1.1f);
         }
         private void DrawMenu()
         {
@@ -1134,7 +964,6 @@ namespace Within.Presentation
                 Label(new Rect(0,112,360,68),"innest",wordmark);
                 Label(new Rect(0,180,360,28),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
                 var center=new Vector2(180,326);
-                Fill(Around(center,245),new Color(.47f,.80f,.69f,.12f),glow);
                 // Each ring has its own rotation; the central layer breathes.
                 for(int n=3;n>=0;n--)
                 {
@@ -1153,15 +982,12 @@ namespace Within.Presentation
                 Label(new Rect(0,616,360,28),"G3R-STUDIO",smallCaps);
                 return;
             }
-            DrawDecorations();
             Label(new Rect(0,25,360,50),"innest",wordmark);
             if(page==Page.Home)
             {
                 float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
-                Card(new Rect(98,89,164,164),Surface);
                 Fill(Around(new Vector2(180,171),145*pulse),Color.white,brandMark);
                 Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
-                Card(new Rect(40,305,280,103),Surface);
                 Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,340,360,62),Number(best),scoreStyle);
                 if(Action(new Rect(40,418,280,48),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
@@ -1209,7 +1035,7 @@ namespace Within.Presentation
                 Label(new Rect(0,90,360,50),T("Themes","Темы"),menuTitle);
                 string[] names={"Lagoon","Ember","Twilight"};
                 string[] goals={T("Default","Стандартная"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 1200","Набрать 1200 очков")};
-                Color[] swatches={new Color32(37,185,215,255),new Color32(228,144,157,255),new Color32(114,112,224,255)};
+                Color[] swatches=ThemeBackgrounds;
                 for(int i=0;i<3;i++)
                 {
                     int y=155+i*132;Card(new Rect(24,y,312,118),Surface);
@@ -1224,7 +1050,6 @@ namespace Within.Presentation
             }
             else if(page==Page.Settings)
             {
-                Card(new Rect(24,111,312,495),Surface);
                 Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
                 if(Action(new Rect(45,198,270,48),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
@@ -1239,7 +1064,6 @@ namespace Within.Presentation
             }
             else if(page==Page.Pause)
             {
-                Card(new Rect(24,125,312,420),Surface);
                 Label(new Rect(0,150,360,60),T("Paused","Пауза"),menuTitle);
                 if(Action(new Rect(45,260,270,54),T("Resume","Продолжить"),true))Navigate(Page.Play);
                 if(Action(new Rect(45,324,270,54),T("Restart","Начать заново")))NewRequest();
@@ -1248,7 +1072,6 @@ namespace Within.Presentation
             }
             else if(page==Page.ConfirmNew)
             {
-                Card(new Rect(24,145,312,340),Surface);
                 Label(new Rect(0,180,360,55),T("Start over?","Начать заново?"),menuTitle);
                 Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
                 if(Action(new Rect(45,325,270,54),T("New game","Новая игра"),true))Restart();
@@ -1275,7 +1098,6 @@ namespace Within.Presentation
             }
             else if(page==Page.End)
             {
-                Card(new Rect(24,125,312,440),Surface);
                 Label(new Rect(0,145,360,55),mode==Mode.Classic?T("Game over","Игра окончена"):T("Challenge ended","Испытание окончено"),menuTitle);
                 Label(new Rect(0,225,360,30),mode==Mode.Classic?T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"):game.Score>=500?T("GOAL REACHED","ЦЕЛЬ ДОСТИГНУТА"):T("GOAL NOT REACHED","ЦЕЛЬ НЕ ДОСТИГНУТА"),smallCaps);
                 Label(new Rect(0,255,360,65),Number(game.Score),scoreStyle);
@@ -1307,7 +1129,7 @@ namespace Within.Presentation
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
-            imageCursor=panelCursor=textCursor=buttonCursor=glassCursor=drawOrder=0;
+            imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
             pageGroup.alpha=.84f+.16f*age;
             if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
@@ -1317,34 +1139,23 @@ namespace Within.Presentation
             {
                 DrawMenu();FinishFrame();return;
             }
-            DrawGameplayDecorations();
-            if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
-            if(mode==Mode.Classic)Fill(new Rect(119,1,15,15),Color.white,sparkle);
-            Label(new Rect(60,4,230,46),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",mode==Mode.Classic?TextStyle(34,Ink,true):heading);
-            Card(new Rect(20,54,320,99),Surface);
-            Label(new Rect(25,60,112,22),T("SCORE","СЧЁТ"),smallCaps);
+            if(Action(new Rect(298,12,42,38),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
+            Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
+            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(20,Accent,true));
+            Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",TextStyle(20,Ink,true));
+            Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
-            Label(new Rect(25,84,112,55),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(34*scorePulse),Ink,true));
-            Rounded(new Rect(138,76,1,55),Edge);
-            Rounded(new Rect(223,76,1,55),Edge);
-            Label(new Rect(226,60,109,22),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(226,84,109,55),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),metric);
-            if(game.Combo>0)
-            {
-                Fill(Around(new Vector2(181,104),104),new Color(1,.48f,.23f,.25f),glow);
-                Glass(new Rect(144,83,74,40),GlassKind.Combo);
-                Label(new Rect(146,85,70,16),T("COMBO","КОМБО"),TextStyle(10,Ink,true));
-                Label(new Rect(146,100,70,22),"×"+game.Combo,TextStyle(19,new Color32(255,246,160,255),true));
-            }
-            else Label(new Rect(144,83,74,40),T("COMBO","КОМБО")+" —",TextStyle(10,Muted,true));
-            Glass(new Rect(9,163,342,342),GlassKind.Board);
+            Label(new Rect(14,80,332,66),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*scorePulse),Ink,true));
+            if(game.Combo>1)Label(new Rect(0,144,360,23),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(15,new Color32(255,216,99,255),true));
+            Rounded(new Rect(10,164,340,340),BoardColor,1f);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);
-                Glass(r,hover==i&&Legal(i)?GlassKind.Legal:GlassKind.Tile);
+                bool legalHover=hover==i&&Legal(i);
+                Rounded(r,legalHover?new Color32(64,130,116,255):CellColor,2f);
                 var p=game.Board(i);
                 if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
-                if(hover==i && Legal(i)&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
+                if(legalHover&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
                 if(flash==i)
                 {
                     float f=1-(Time.unscaledTime-flashTime)/0.5f;
@@ -1353,8 +1164,6 @@ namespace Within.Presentation
             }
             if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
             if(over)Label(new Rect(0,503,360,24),mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("LIMIT REACHED","ЛИМИТ ИСЧЕРПАН"):T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
-            var trayCenter=new Vector2(180,TrayRect(0).center.y+18);
-            Fill(new Rect(12,trayCenter.y-27,336,62),Color.white,trayPlate);
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
@@ -1371,7 +1180,6 @@ namespace Within.Presentation
         private void FinishFrame()
         {
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
-            for(int i=glassCursor;i<glassImages.Count;i++)if(glassImages[i].gameObject.activeSelf)glassImages[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<panels.Count;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
             for(int i=textCursor;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
             for(int i=buttonCursor;i<uiButtons.Count;i++)if(uiButtons[i].gameObject.activeSelf)uiButtons[i].gameObject.SetActive(false);
@@ -1383,10 +1191,7 @@ namespace Within.Presentation
             if(roundedTexture!=null)Destroy(roundedTexture);
             if(brandMark!=null)Destroy(brandMark);
             if(panel!=null)Destroy(panel);
-            if(backdrop!=null)Destroy(backdrop);
             if(glow!=null)Destroy(glow);
-            foreach(var material in glassMaterials)if(material!=null)Destroy(material);
-            if(trayPlate!=null)Destroy(trayPlate);if(sparkle!=null)Destroy(sparkle);
             foreach(var t in sprites)if(t!=null)Destroy(t);
             if(audioSource!=null)audioSource.Stop();if(musicSource!=null)musicSource.Stop();
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
