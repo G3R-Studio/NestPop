@@ -1146,14 +1146,13 @@ namespace Within.Presentation
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,375,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(mode==Mode.Classic && Action(new Rect(45,434,270,48),T("Tutorial","Обучение")))BeginTutorial();
                 if(returnPage==Page.Pause)
                 {
-                    if(Action(new Rect(45,487,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем")))
+                    if(Action(new Rect(45,434,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем")))
                         SetAutomaticThemes(!automaticThemes);
-                    Label(new Rect(45,530,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
+                    Label(new Rect(45,477,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
                 }
-                if(Action(new Rect(45,returnPage==Page.Pause?561:524,270,52),T("Back","Назад"),true))Navigate(returnPage);
+                if(Action(new Rect(45,returnPage==Page.Pause?514:445,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
