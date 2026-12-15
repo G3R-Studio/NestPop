@@ -979,7 +979,7 @@ namespace Within.Presentation
         {
             var g=Pool(images,ref imageCursor);if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
         }
-        private void Label(Rect r,string value,TypeStyle style,float alpha=1)
+        private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false)
         {
             var g=Pool(texts,ref textCursor);
             var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
@@ -991,8 +991,8 @@ namespace Within.Presentation
             var font=ResolveFont(style,value);if(g.font!=font)g.font=font;if(g.text!=value)g.text=value;
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
             // Supersample small UI glyphs and keep large glyphs within a practical atlas size.
-            float density=Mathf.Max(1,canvasScale)*1.5f;
-            density=Mathf.Min(density,240f/Mathf.Max(1,style.size));
+            float density=Mathf.Max(1,canvasScale)*(logo?2.5f:1.5f);
+            density=Mathf.Min(density,(logo?384f:240f)/Mathf.Max(1,style.size));
             int physicalSize=Mathf.CeilToInt(style.size*density);
             var textScale=new Vector3(1/density,1/density,1);
             if(g.rectTransform.localScale!=textScale)g.rectTransform.localScale=textScale;
@@ -1001,7 +1001,7 @@ namespace Within.Presentation
             if(g.fontSize!=physicalSize)g.fontSize=physicalSize;
             var fontStyle=ResolveFontStyle(font,style);if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
             if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
-            if(!g.resizeTextForBestFit)g.resizeTextForBestFit=true;
+            if(g.resizeTextForBestFit==logo)g.resizeTextForBestFit=!logo;
 
             int minSize=Mathf.CeilToInt(8*density);
             if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
@@ -1318,7 +1318,7 @@ namespace Within.Presentation
         private static readonly float[] LogoLift={3,-3,-3,3,3,-3,2};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
         {
-            Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black));
+            Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black),1,true);
             var tr=texts[textCursor-1].rectTransform;
             tr.pivot=new Vector2(.5f,.5f);
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
@@ -1334,6 +1334,8 @@ namespace Within.Presentation
             {
                 float rowScale=i<4?1f:1.04f;
                 float letterScale=scale*rowScale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
+                bool compact=scale<.6f;
+                if(compact)tilt*=.6f;
                 if(phase>=0)
                 {
                     float enter=Mathf.Clamp01((phase-i*.042f)/.23f);
@@ -1347,10 +1349,11 @@ namespace Within.Presentation
                 var face=new Rect(center.x+offsets[i]*scale-32*letterScale,
                     center.y+(LogoLift[i]+(i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
-                for(int depth=9;depth>=1;depth--)
+                int layers=compact?5:9;
+                for(int depth=layers;depth>=1;depth--)
                 {
-                    var layer=face;layer.y+=depth*letterScale;layer.x+=depth*.23f*letterScale;
-                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/9f);side.a=letterAlpha;
+                    var layer=face;layer.y+=depth*letterScale;layer.x+=depth*(compact?.18f:.23f)*letterScale;
+                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/(float)layers);side.a=letterAlpha;
                     LogoGlyph(layer,name[i].ToString(),side,tilt,letterScale);
                 }
                 LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
@@ -1359,13 +1362,14 @@ namespace Within.Presentation
                     float angle=tilt*Mathf.Deg2Rad;
                     float x=5*letterScale,y=-49*letterScale;
                     var crown=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
-                    for(int depth=7;depth>=1;depth--)
+                    int crownLayers=compact?3:7;
+                    for(int depth=crownLayers;depth>=1;depth--)
                     {
-                        Color goldSide=Color.Lerp(new Color(.43f,.25f,.045f,letterAlpha),new Color(.83f,.56f,.12f,letterAlpha),1-depth/7f);
-                        Fill(Around(crown+new Vector2(depth*.23f,depth)*letterScale,31*letterScale),goldSide,crownIcon);
+                        Color goldSide=Color.Lerp(new Color(.43f,.25f,.045f,letterAlpha),new Color(.83f,.56f,.12f,letterAlpha),1-depth/(float)crownLayers);
+                        Fill(Around(crown+new Vector2(depth*.23f,depth)*letterScale,(compact?26:31)*letterScale),goldSide,crownIcon);
                         images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt);
                     }
-                    Fill(Around(crown,31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
+                    Fill(Around(crown,(compact?26:31)*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
                     images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt);
                 }
                 // The star balances the crown at the lower right of T.
@@ -1375,12 +1379,12 @@ namespace Within.Presentation
                     float angle=tilt*Mathf.Deg2Rad;
                     float x=24*letterScale,y=29*letterScale;
                     var tip=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
-                    for(int depth=4;depth>=1;depth--)
+                    for(int depth=compact?2:4;depth>=1;depth--)
                     {
-                        Fill(Around(tip+new Vector2(depth*.23f,depth)*letterScale,25*letterScale),new Color(.58f,.39f,.08f,letterAlpha),sparkleIcon);
+                        Fill(Around(tip+new Vector2(depth*.23f,depth)*letterScale,(compact?21:25)*letterScale),new Color(.58f,.39f,.08f,letterAlpha),sparkleIcon);
                         images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-15);
                     }
-                    AccentIcon(Around(tip,25*letterScale),sparkleIcon,letterAlpha);
+                    AccentIcon(Around(tip,(compact?21:25)*letterScale),sparkleIcon,letterAlpha);
                     images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-15);
                 }
             }
@@ -1423,7 +1427,7 @@ namespace Within.Presentation
                 DrawStudioFooter();
                 return;
             }
-            if(page!=Page.End)DrawWordmark(new Vector2(180,32),.34f,1);
+            if(page!=Page.End)DrawWordmark(new Vector2(180,32),.44f,1);
             if(page==Page.Modes)
             {
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
@@ -1612,7 +1616,7 @@ namespace Within.Presentation
             bool success=mode==Mode.Sprint?sprintWon:mode==Mode.Daily&&game.DailySolved;
             float t=reducedEffects?1:Ease((Time.unscaledTime-pageEntered)/.85f);
             var summary=classic?(stats.lastFinished??new MatchRecord()):challengeSummary;
-            DrawWordmark(new Vector2(180,51),.45f,1);
+            DrawWordmark(new Vector2(180,43),.53f,1);
             Label(new Rect(12,104,336,43),classic?T("Game over","Игра окончена"):
                 success?T("Victory!","Победа!"):T("Challenge ended","Испытание окончено"),TextStyle(28,Ink,true));
             Card(new Rect(24,156,312,280),Surface);
