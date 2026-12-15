@@ -131,10 +131,10 @@ namespace Within.Presentation
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
-        private static readonly Color Ink=new Color32(239,227,211,255), Muted=new Color32(185,188,196,255), Surface=new Color32(58,70,88,255), Edge=new Color32(87,101,117,255), Accent=new Color32(116,203,177,255);
+        private static readonly Color Ink=new Color32(250,254,255,255), Muted=new Color32(224,241,255,255), Surface=new Color32(47,103,159,224), Edge=new Color32(209,247,255,210), Accent=new Color32(113,255,211,255);
         private static readonly Color[] Colors = {
-            new Color32(119,208,174,255), new Color32(243,182,100,255),
-            new Color32(229,135,150,255), new Color32(137,169,231,255)
+            new Color32(34,220,169,255), new Color32(255,185,20,255),
+            new Color32(255,78,129,255), new Color32(75,115,246,255)
         };
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -360,7 +360,7 @@ namespace Within.Presentation
         private bool ThemeUnlocked(int index)=>index==0||index==1&&Clears>=10||index==2&&best>=1200;
         private void ApplyTheme()
         {
-            if(backgroundImage!=null)backgroundImage.color=theme==1?new Color(.98f,.77f,.69f):theme==2?new Color(.79f,.84f,1):Color.white;
+            if(backgroundImage!=null)backgroundImage.color=theme==1?new Color(1,.79f,.72f):theme==2?new Color(.77f,.81f,1):Color.white;
         }
         // Fixed scenarios use the same validated snapshot and move rules as normal play.
         private static readonly string[] LessonBoards={
@@ -483,11 +483,14 @@ namespace Within.Presentation
                 float u=x/(float)(w-1),v=y/(float)(h-1);
                 
                 
-                Color baseColor=Color.Lerp(new Color32(49,62,81,255),new Color32(56,83,91,255),v);
-                float spot=Mathf.Exp(-((u-.9f)*(u-.9f)+(v-.8f)*(v-.8f))*8);
-                Color wash=Color.Lerp(baseColor,new Color32(105,83,115,255),spot*.75f);
-                float grain=((x*73+y*151)%17-8)*.00055f;
-                pixels[y*w+x]=new Color(wash.r+grain,wash.g+grain,wash.b+grain,1);
+                Color baseColor=Color.Lerp(new Color32(65,148,220,255),new Color32(27,186,211,255),v);
+                float violet=Mathf.Exp(-((u-.95f)*(u-.95f)+(v-.92f)*(v-.92f))*3.8f);
+                float peach=Mathf.Exp(-((u+.05f)*(u+.05f)+(v-.18f)*(v-.18f))*9f);
+                float aqua=Mathf.Exp(-((u-.76f)*(u-.76f)+(v-.24f)*(v-.24f))*8f);
+                Color wash=Color.Lerp(baseColor,new Color32(163,125,236,255),violet*.95f);
+                wash=Color.Lerp(wash,new Color32(245,155,205,255),peach*.64f);
+                wash=Color.Lerp(wash,new Color32(65,213,224,255),aqua*.75f);
+                pixels[y*w+x]=wash;
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
@@ -521,8 +524,10 @@ namespace Within.Presentation
                 float a=Mathf.Clamp01(d);
                 float edge=Mathf.Exp(-Mathf.Max(0,d)*.45f);
                 float top=y/(float)n;
-                float v=.97f+.02f*top-edge*.12f;
-                p[y*n+x]=new Color(v,v,v,a);
+                float rim=Mathf.Exp(-Mathf.Max(0,d-1)*.55f);
+                Color ice=Color.Lerp(new Color32(179,208,244,255),new Color32(226,251,255,255),top);
+                ice=Color.Lerp(ice,Color.white,rim*.85f);ice.a=a*.94f;
+                p[y*n+x]=ice;
             }
             t.SetPixels(p);t.Apply(false,true);return t;
         }
@@ -581,10 +586,10 @@ namespace Within.Presentation
                 Vector2 normal=new Vector2(nx,ny).normalized;
                 if(size>0 && d<(outer+inner)*.5f)normal=-normal;
                 float directional=Vector2.Dot(normal,new Vector2(-.6f,.8f));
-                float light=.89f+.08f*(py+1)*.5f+(1-bevel)*directional*.15f;
+                float light=.79f+.20f*(py+1)*.5f+(1-bevel)*directional*.26f;
                 c=new Color(c.r*light,c.g*light,c.b*light,a);
                 float spec=Mathf.Pow(Mathf.Max(0,1-Mathf.Abs(py-.35f)*1.8f-Mathf.Abs(px+.25f)*.65f),5)*.10f;
-                c=Color.Lerp(c,new Color(1,1,1,a),spec+Mathf.Max(0,directional)*(1-bevel)*.06f);
+                c=Color.Lerp(c,new Color(1,1,1,a),spec+Mathf.Max(0,directional)*(1-bevel)*.32f);
                 pixels[y*n+x]=c;
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
@@ -701,9 +706,9 @@ namespace Within.Presentation
                 layer.SetActive(false);
             }
             dragObject.SetActive(false);
-            heading=TextStyle(22,Ink,true);wordmark=TextStyle(38,Ink,true);metric=TextStyle(26,Accent,true);
+            heading=TextStyle(22,Ink,true);wordmark=TextStyle(40,Ink,true);metric=TextStyle(26,Accent,true);
             scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
-            comboStyle=TextStyle(14,new Color32(243,182,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
+            comboStyle=TextStyle(14,new Color32(255,215,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
             if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
             {
                 var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
@@ -859,12 +864,12 @@ namespace Within.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:
                 p.Shape==Shape.Star?outer*(1f-Mathf.Cos(Mathf.PI/5f))*.5f:0f;
             var rect=new Rect(r.center.x-side/2,r.center.y-side/2+offset*side/2f,side,side);
-            Color tint=Colors[p.Outer];tint.a=.045f*alpha;
+            Color tint=Colors[p.Outer];tint.a=.22f*alpha;
             Fill(Around(rect.center,side*1.12f),tint,glow);
             for(int n=p.Outer;n>=p.Inner;n--)
             {
-                var shadow=rect;shadow.y+=1f;
-                Fill(shadow,new Color(0,0,0,.25f*alpha),sprites[(int)p.Shape,n]);
+                var shadow=rect;shadow.y+=2f;
+                Fill(shadow,new Color(.12f,.18f,.40f,.25f*alpha),sprites[(int)p.Shape,n]);
             }
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
@@ -958,10 +963,10 @@ namespace Within.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(30,40,54,170));
-            Rounded(r,primary?Accent:Edge);
-            Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?Accent:Surface);
-            Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(35,67,65,255):Ink,true));
+            var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(39,70,147,75));
+            Rounded(r,Edge);
+            Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?new Color32(42,199,196,255):Surface);
+            Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(14,65,95,255):Ink,true));
             int id=buttonCursor++;
             Button button;
             if(id==uiButtons.Count)
@@ -992,7 +997,7 @@ namespace Within.Presentation
         private void Card(Rect r,Color color)
         {
             var shadow=r;shadow.y+=4;
-            Rounded(shadow,new Color32(31,40,55,120));
+            Rounded(shadow,new Color32(39,70,147,65));
             Rounded(r,Edge);
             Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),color);
         }
@@ -1037,7 +1042,7 @@ namespace Within.Presentation
             if(page==Page.Home)
             {
                 float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
-                Card(new Rect(98,89,164,164),new Color32(64,85,101,255));
+                Card(new Rect(98,89,164,164),Surface);
                 Fill(Around(new Vector2(180,171),145*pulse),Color.white,brandMark);
                 Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
                 Card(new Rect(40,305,280,103),Surface);
@@ -1103,7 +1108,7 @@ namespace Within.Presentation
             }
             else if(page==Page.Settings)
             {
-                Card(new Rect(24,111,312,495),new Color32(54,68,85,255));
+                Card(new Rect(24,111,312,495),Surface);
                 Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
                 if(Action(new Rect(45,198,270,48),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
@@ -1118,7 +1123,7 @@ namespace Within.Presentation
             }
             else if(page==Page.Pause)
             {
-                Card(new Rect(24,125,312,420),new Color32(54,68,85,255));
+                Card(new Rect(24,125,312,420),Surface);
                 Label(new Rect(0,150,360,60),T("Paused","Пауза"),menuTitle);
                 if(Action(new Rect(45,260,270,54),T("Resume","Продолжить"),true))Navigate(Page.Play);
                 if(Action(new Rect(45,324,270,54),T("Restart","Начать заново")))NewRequest();
@@ -1127,7 +1132,7 @@ namespace Within.Presentation
             }
             else if(page==Page.ConfirmNew)
             {
-                Card(new Rect(24,145,312,340),new Color32(54,68,85,255));
+                Card(new Rect(24,145,312,340),Surface);
                 Label(new Rect(0,180,360,55),T("Start over?","Начать заново?"),menuTitle);
                 Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
                 if(Action(new Rect(45,325,270,54),T("New game","Новая игра"),true))Restart();
@@ -1154,7 +1159,7 @@ namespace Within.Presentation
             }
             else if(page==Page.End)
             {
-                Card(new Rect(24,125,312,440),new Color32(54,68,85,255));
+                Card(new Rect(24,125,312,440),Surface);
                 Label(new Rect(0,145,360,55),mode==Mode.Classic?T("Game over","Игра окончена"):T("Challenge ended","Испытание окончено"),menuTitle);
                 Label(new Rect(0,225,360,30),mode==Mode.Classic?T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"):game.Score>=500?T("GOAL REACHED","ЦЕЛЬ ДОСТИГНУТА"):T("GOAL NOT REACHED","ЦЕЛЬ НЕ ДОСТИГНУТА"),smallCaps);
                 Label(new Rect(0,255,360,65),Number(game.Score),scoreStyle);
@@ -1197,22 +1202,30 @@ namespace Within.Presentation
                 DrawMenu();FinishFrame();return;
             }
             if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
-            Label(new Rect(18,9,220,36),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",heading);
+            Label(new Rect(60,4,230,46),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",mode==Mode.Classic?TextStyle(34,Ink,true):heading);
             Card(new Rect(20,54,320,99),Surface);
-            Label(new Rect(29,60,162,20),T("SCORE","СЧЁТ"),smallCaps);
+            Label(new Rect(25,60,112,22),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
-            Label(new Rect(28,78-3*(scorePulse-1),164,62),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(scoreStyle.size*scorePulse),Ink,true));
-            Rounded(new Rect(199,66,1,74),Edge);
-            Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),metric);
-            if(game.Combo>0){float pulse=1+.20f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.45f));Label(new Rect(204,122,126,23),"×"+game.Combo,TextStyle(Mathf.RoundToInt(comboStyle.size*pulse),comboStyle.color,true));}
-            Card(new Rect(12,166,336,336),new Color32(44,57,73,255));
+            Label(new Rect(25,84,112,55),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(34*scorePulse),Ink,true));
+            Rounded(new Rect(138,76,1,55),Edge);
+            Rounded(new Rect(223,76,1,55),Edge);
+            Label(new Rect(226,60,109,22),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
+            Label(new Rect(226,84,109,55),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),metric);
+            if(game.Combo>0)
+            {
+                Fill(Around(new Vector2(181,104),104),new Color(1,.48f,.23f,.25f),glow);
+                Rounded(new Rect(144,83,74,40),new Color32(255,226,155,255));
+                Rounded(new Rect(145,84,72,38),new Color32(255,105,87,255));
+                Label(new Rect(146,85,70,16),T("COMBO","КОМБО"),TextStyle(10,Ink,true));
+                Label(new Rect(146,100,70,22),"×"+game.Combo,TextStyle(19,new Color32(255,246,160,255),true));
+            }
+            Card(new Rect(12,166,336,336),new Color32(161,226,250,146));
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);
-                Fill(r,new Color32(81,98,115,255),tile);
+                Fill(r,Color.white,tile);
                 
-                if(hover==i && Legal(i)){Rounded(r,Accent);Rounded(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(64,110,109,255));}
+                if(hover==i && Legal(i)){Rounded(r,Accent);Rounded(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(179,253,228,255));}
                 var p=game.Board(i);
                 if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(hover==i && Legal(i)&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
@@ -1224,6 +1237,8 @@ namespace Within.Presentation
             }
             if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
             if(over)Label(new Rect(0,503,360,24),mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("LIMIT REACHED","ЛИМИТ ИСЧЕРПАН"):T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
+            var trayCenter=new Vector2(180,TrayRect(0).center.y+18);
+            Fill(new Rect(18,trayCenter.y-23,324,46),new Color(.78f,1,1,.65f),glow);
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
