@@ -365,7 +365,7 @@ namespace Within.Presentation
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1;
-                float d=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v))+.16f*Mathf.Min(Mathf.Abs(u),Mathf.Abs(v));
+                float d=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v));
                 Color col=Color.clear;
                 float[] radii={.82f,.57f,.32f};
                 for(int j=0;j<3;j++)
