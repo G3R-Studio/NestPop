@@ -581,4 +581,32 @@ public class CoreTests
         int budget=12000;
         Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
+
+    [Test] public void PrecisionTrayHasExactlyOneWinningBoardAndTwoPlacementFailure()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int j=0;j<13;j++)board[j]=new Piece(Shape.Cross,3,3);
+        board[13]=new Piece(Shape.Circle,0,0);
+        board[14]=new Piece(Shape.Circle,2,0);
+        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,2,2),new Piece(Shape.Circle,3,3)};
+        int budget=12000;
+        Assert.IsTrue(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
+        budget=12000;
+        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+        int roll=0;
+        uint[] values={0,2,3};
+        var selected=SmartGenerator.FindPrecisionTray(board,()=>values[roll++%3],6);
+        Assert.IsNotNull(selected);
+        string snapshot="9;42;3500;0;"+string.Join(",",System.Array.ConvertAll(board,p=>p==null?"-":p.ToString()))+";0:0:0,0:2:2,0:3:3;1;20;100;-;0";
+        Assert.IsTrue(Game.TryLoad(snapshot,out var wrong));
+        Assert.IsTrue(wrong.Move(true,1,15));
+        Assert.IsTrue(wrong.Move(true,2,15));
+        Assert.IsTrue(wrong.IsOver);
+        Assert.IsTrue(Game.TryLoad(snapshot,out var right));
+        Assert.IsTrue(right.Move(true,2,14));
+        Assert.IsTrue(right.Move(true,0,14));
+        Assert.IsTrue(right.Move(true,1,15));
+        Assert.AreEqual(21,right.RefillCount);
+        Assert.IsFalse(right.IsOver);
+    }
 }
