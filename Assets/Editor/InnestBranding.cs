@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.Android;
 using UnityEngine;
 
 namespace Within.Editor
@@ -32,6 +33,22 @@ namespace Within.Editor
                 for(int i=0;i<icons.Length;i++)icons[i]=icon;
                 PlayerSettings.SetIcons(NamedBuildTarget.Unknown,icons,IconKind.Any);
             }
+            // Unity 6.6 Android builds require explicit adaptive foreground/background.
+            const string backgroundPath="Assets/Branding/INNEST-Android-Background.png";
+            var background=new Texture2D(8,8,TextureFormat.RGB24,false);
+            var pixels=new Color[64];
+            for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(35,65,78,255);
+            background.SetPixels(pixels);background.Apply();
+            File.WriteAllBytes(backgroundPath,background.EncodeToPNG());Object.DestroyImmediate(background);
+            AssetDatabase.ImportAsset(backgroundPath,ImportAssetOptions.ForceSynchronousImport);
+            var bg=AssetDatabase.LoadAssetAtPath<Texture2D>(backgroundPath);
+            var adaptive=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive);
+            foreach(var slot in adaptive)slot.SetTextures(bg,icon);
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive,adaptive);
+            if(adaptive.Length==0)throw new BuildFailedException("No Android adaptive icon slots available.");
+            PlayerSettings.SplashScreen.show=false;
+            PlayerSettings.SplashScreen.showUnityLogo=false;
+            PlayerSettings.SplashScreen.backgroundColor=new Color32(49,62,81,255);
             // Remove only the obsolete generated menu copy from the previous revision.
             const string runtimePath="Assets/Resources/INNEST-Menu-Icon.png";
             if(File.Exists(runtimePath))AssetDatabase.DeleteAsset(runtimePath);
