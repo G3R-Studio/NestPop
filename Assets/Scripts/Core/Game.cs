@@ -44,19 +44,28 @@ namespace Within.Core
         private readonly Piece[] board = new Piece[BoardSize];
         private readonly Piece[] tray = new Piece[TraySize];
         private uint rng;
+        private int refillCount,trapChance;
+        public int TrapChance=>trapChance;
+        public int RefillCount=>refillCount;
         public bool RiskySession { get; private set; }
         public static bool IsRiskySeed(uint seed)=>seed!=0&&seed%5u==0;
         public long Score { get; private set; }
         public int Combo { get; private set; }
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
-        public Game(uint seed,bool allowRisk=true) { rng = seed == 0 ? 1u : seed; RiskySession=allowRisk&&IsRiskySeed(rng); Refill(); }
+        public Game(uint seed,bool allowRisk=true) { rng = seed == 0 ? 1u : seed; RiskySession=allowRisk&&IsRiskySeed(rng); trapChance=allowRisk?SessionTrapChance(rng):0; Refill(); }
+        public static int SessionTrapChance(uint seed)
+        {
+            uint h=seed;h^=h>>16;h=unchecked(h*0x7feb352du);h^=h>>15;h=unchecked(h*0x846ca68bu);h^=h>>16;
+            uint roll=h%100;
+            return roll<55?0:roll<85?4:8;
+        }
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            return string.Join(";", new[]{"6",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            return string.Join(";", new[]{"7",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0"});
+                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture)});
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
         private static Piece Decode(string s)
@@ -76,16 +85,24 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                bool current=f[0]=="4"||f[0]=="5"||f[0]=="6";
-                if(current?f.Length!=7:(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
+                bool latest=f[0]=="7";
+                bool current=latest||f[0]=="4"||f[0]=="5"||f[0]=="6";
+                if(current?f.Length!=(latest?9:7):(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
                 if(current&&f[6]!="0"&&f[6]!="1")return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
                 restored.RiskySession=current&&f[6]=="1";
+                if(latest)
+                {
+                    restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
+                    restored.trapChance=int.Parse(f[8],CultureInfo.InvariantCulture);
+                    if(restored.refillCount<0||(restored.trapChance!=0&&restored.trapChance!=4&&restored.trapChance!=8))return false;
+                }
+                // Old saves lack a session policy; leave deliberate traps disabled for them.
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
                 bool legacy=f[0]=="1";
                 int width=legacy?3:f[0]=="5"?5:4;
-                int oldTray=legacy||f[0]=="6"?3:4;
+                int oldTray=legacy||f[0]=="6"||latest?3:4;
                 if(b.Length!=width*width||t.Length!=oldTray)return false;
                 var overflow=new List<Piece>();
                 for(int i=0;i<b.Length;i++)
@@ -127,7 +144,8 @@ namespace Within.Core
         }
         private void Refill()
         {
-            var next = SmartGenerator.Generate(board, Next, Score,RiskySession);
+            var next = SmartGenerator.Generate(board, Next, Score,RiskySession,trapChance,refillCount);
+            if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }
         public bool Move(bool fromTray, int source, int target)
