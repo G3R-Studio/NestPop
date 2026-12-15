@@ -25,10 +25,10 @@ namespace Within.Core
                         int size = existing.Inner > 0 && (existing.Outer == 3 || next()%2 == 0)
                             ? existing.Inner - 1 : existing.Outer + 1;
                         if(size >= 0 && size <= 3)
-                        { candidate[i] = new Piece(existing.Shape,size,size); continue; }
+                        { candidate[i] = Piece.Cached(existing.Shape,size,size); continue; }
                     }
                     int n = (int)(next()%(uint)(shapes*4));
-                    candidate[i] = new Piece((Shape)(n/4),n%4,n%4);
+                    candidate[i] = Piece.Cached((Shape)(n/4),n%4,n%4);
                 }
                 int key=TrayKey(candidate);
                 if(!evaluations.TryGetValue(key,out int value))
@@ -104,9 +104,11 @@ namespace Within.Core
                 for(int j=i+1;j<roots.Count;j++)
                 {
                     var merged=Piece.Join(roots[i],roots[j]);if(merged==null)continue;
-                    var copy=new List<Piece>(roots);copy.RemoveAt(j);copy.RemoveAt(i);
-                    if(!merged.Complete)copy.Add(merged);
-                    best=Math.Max(best,Search(copy,tray,mask,capacity,memo,ref budget));
+                    var first=roots[i];var second=roots[j];roots.RemoveAt(j);roots.RemoveAt(i);
+                    if(!merged.Complete)roots.Add(merged);
+                    best=Math.Max(best,Search(roots,tray,mask,capacity,memo,ref budget));
+                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
+                    roots.Insert(i,first);roots.Insert(j,second);
                 }
             for(int i=0;i<tray.Length;i++)
             {
@@ -114,15 +116,18 @@ namespace Within.Core
                 int nextMask=mask|(1<<i);
                 if(roots.Count<capacity)
                 {
-                    var copy=new List<Piece>(roots){tray[i]};
-                    best=Math.Max(best,Search(copy,tray,nextMask,capacity,memo,ref budget));
+                    roots.Add(tray[i]);
+                    best=Math.Max(best,Search(roots,tray,nextMask,capacity,memo,ref budget));
+                    roots.RemoveAt(roots.Count-1);
                 }
                 for(int j=0;j<roots.Count;j++)
                 {
                     var merged=Piece.Join(roots[j],tray[i]);if(merged==null)continue;
-                    var copy=new List<Piece>(roots);copy.RemoveAt(j);
-                    if(!merged.Complete)copy.Add(merged);
-                    best=Math.Max(best,Search(copy,tray,nextMask,capacity,memo,ref budget));
+                    var previous=roots[j];roots.RemoveAt(j);
+                    if(!merged.Complete)roots.Add(merged);
+                    best=Math.Max(best,Search(roots,tray,nextMask,capacity,memo,ref budget));
+                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
+                    roots.Insert(j,previous);
                 }
             }
             memo[key]=best;return best;
