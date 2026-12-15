@@ -148,7 +148,6 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
-            brandMark=MakeBrandMark();
             for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
             BuildCanvas();Navigate(Page.Splash);
             StartCoroutine(InitializeGame());
@@ -158,7 +157,7 @@ namespace Within.Presentation
             // Present the lightweight loader before generating the remaining resources.
             yield return null;
             bootStage=0;
-            tile=MakeTile();
+            tile=MakeTile();brandMark=MakeBrandMark();yield return null;
             int loaded=4;
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
@@ -439,12 +438,12 @@ namespace Within.Presentation
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
             t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
             var pixels=new Color[n*n];
+            float[] radii={.82f,.57f,.32f};
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1;
                 float d=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v));
                 Color col=Color.clear;
-                float[] radii={.82f,.57f,.32f};
                 for(int j=0;j<3;j++)
                 {
                     float edge=Mathf.Min(radii[j]-d,d-(radii[j]-.15f));
@@ -534,7 +533,7 @@ namespace Within.Presentation
             if(s==Shape.Cross)
             {
                 float a=Mathf.Abs(x),b=Mathf.Abs(y);
-                return Mathf.Min(Mathf.Max(a,b/.38f),Mathf.Max(a/.38f,b));
+                return Mathf.Max(Mathf.Max(a,b),Mathf.Min(a,b)/.50f);
             }
             if(s==Shape.Star)
             {
@@ -565,6 +564,15 @@ namespace Within.Presentation
                 float d=Distance(s,px,py);
                 float a=Mathf.Clamp01((outer-d)*85);
                 if(size>0) a*=Mathf.Clamp01((d-inner)*85);
+                if(s==Shape.Cross)
+                {
+                    // Similar nested plus silhouettes, with wider arms and a true uniform contour.
+                    float xAbs=Mathf.Abs(px),yAbs=Mathf.Abs(py);
+                    float edgeOuter=Mathf.Min(outer-Mathf.Max(xAbs,yAbs),outer*.50f-Mathf.Min(xAbs,yAbs));
+                    float edgeInner=Mathf.Min(inner-Mathf.Max(xAbs,yAbs),inner*.50f-Mathf.Min(xAbs,yAbs));
+                    a=Mathf.Clamp01(edgeOuter*128);
+                    if(size>0)a*=Mathf.Clamp01(-edgeInner*128);
+                }
                 Color c=Colors[size];
                 float edge=Mathf.Min(outer-d,size>0?d-inner:outer-d);
                 float bevel=Mathf.Clamp01(edge/.045f);
@@ -808,7 +816,7 @@ namespace Within.Presentation
         {
             // Menus use the extra vertical room without shrinking their controls.
             // Gameplay coordinates, including the tray, remain shared with hit testing.
-            return page==Page.Play?y:page==Page.Splash?y+extraHeight*.5f:y+extraHeight*Mathf.Clamp01(y/660f);
+            return page==Page.Play?y:y+extraHeight*.5f;
         }
         private void Place(RectTransform t,Rect r)
         {
