@@ -25,7 +25,7 @@ namespace Within.Presentation
         private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));return (s/60).ToString("00")+":"+(s%60).ToString("00");} }
         private bool sprintSession;
         private int dailyWins,sprintWins;
-        private bool automaticThemes=true, reducedEffects, screenShake=true, highContrast;
+        private bool automaticThemes=true, reducedEffects, highContrast;
         private long resetThemeStage=-1;
         private MatchRecord challengeSummary=new MatchRecord();
         private readonly Queue<int> achievementQueue=new Queue<int>();
@@ -259,7 +259,10 @@ namespace Within.Presentation
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
             automaticThemes=true;
             reducedEffects=PlayerPrefs.GetInt("innest.fx.reduced",0)!=0;
-            screenShake=PlayerPrefs.GetInt("innest.fx.shake",1)!=0;
+            // Migrate the old separate shake preference into the unified effects mode.
+            if(PlayerPrefs.GetInt("innest.fx.shake",1)==0)reducedEffects=true;
+            PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
+            PlayerPrefs.DeleteKey("innest.fx.shake");
             highContrast=PlayerPrefs.GetInt("innest.highContrast",0)!=0;
             resetThemeStage=PlayerPrefs.GetInt("innest.theme.resetStage",-1);
             achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
@@ -488,7 +491,6 @@ namespace Within.Presentation
         private void SaveComfort()
         {
             PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
-            PlayerPrefs.SetInt("innest.fx.shake",screenShake?1:0);
             PlayerPrefs.SetInt("innest.highContrast",highContrast?1:0);
             PlayerPrefs.Save();SnapTheme();
         }
@@ -1470,15 +1472,14 @@ namespace Within.Presentation
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,296,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
                 {reducedEffects=!reducedEffects;SaveComfort();}
-                if(Action(new Rect(45,348,270,42),T("Shake: ","Тряска: ")+(screenShake?T("On","Вкл."):T("Off","Выкл."))))
-                {screenShake=!screenShake;SaveComfort();}
-                if(Action(new Rect(45,400,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
+                Label(new Rect(45,341,270,26),reducedEffects?T("Screen shake off","Тряска поля выключена"):T("Screen shake on","Тряска поля включена"),caption);
+                if(Action(new Rect(45,380,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
                 {highContrast=!highContrast;SaveComfort();}
                 var previewPalette=ComfortPalette(GameplayPalettes[0]);
-                Rounded(new Rect(45,449,88,36),previewPalette.board,1f,Relief.Recessed);
-                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,454,24,26),previewPalette.cell,1f,Relief.Recessed);
-                Label(new Rect(138,449,177,36),T("Cell visibility","Видимость клеток"),caption);
-                if(returnPage==Page.Pause&&Action(new Rect(45,491,270,36),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+                Rounded(new Rect(45,429,88,36),previewPalette.board,1f,Relief.Recessed);
+                for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,434,24,26),previewPalette.cell,1f,Relief.Recessed);
+                Label(new Rect(138,429,177,36),T("Cell visibility","Видимость клеток"),caption);
+                if(returnPage==Page.Pause&&Action(new Rect(45,475,270,36),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
                 if(Action(new Rect(45,540,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
@@ -1749,7 +1750,7 @@ namespace Within.Presentation
                 Label(new Rect(0,142-3*wave,360,27),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+9*wave),new Color32(255,216,99,255),true));
             }
             float shakeAge=now-moveTime-MoveDuration;
-            float shake=screenShake&&!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
+            float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
             Rounded(new Rect(10+shake,164,340,340),themeCurrent.board,1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
