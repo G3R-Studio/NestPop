@@ -1,4 +1,7 @@
 using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using System.Collections.Generic;
 using Within.Core;
 
 namespace Within.Presentation
@@ -43,12 +46,24 @@ namespace Within.Presentation
         private float lessonTime;
         private bool InLesson => lesson>=0;
         
-        private GUIStyle menuTitle, menuButton, primaryButton;
+        private Canvas canvas;
+        private RectTransform root;
+        private CanvasGroup pageGroup;
+        private Font uiFont;
+        private Texture2D roundedTexture;
+        private Sprite roundedSprite;
+        private readonly List<RawImage> images=new List<RawImage>();
+        private readonly List<Image> panels=new List<Image>();
+        private readonly List<Text> texts=new List<Text>();
+        private int imageCursor,panelCursor,textCursor,buttonCursor;
+        private float pageEntered=-10;
+        private int pressedButton=-1;
         private string T(string en,string ru)=>russian?ru:en;
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, backdrop, tile, glow;
-        private GUIStyle smallCaps, comboStyle;
-        private GUIStyle heading, scoreStyle, caption, wordmark, metric;
+        private TypeStyle smallCaps, comboStyle;
+        private struct TypeStyle { public int size; public Color color; public bool bold; }
+        private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
         private static readonly Color Ink=new Color32(239,227,211,255), Muted=new Color32(185,188,196,255), Surface=new Color32(58,70,88,255), Edge=new Color32(87,101,117,255), Accent=new Color32(116,203,177,255);
         private static readonly Color[] Colors = {
             new Color32(119,208,174,255), new Color32(243,182,100,255),
@@ -89,11 +104,12 @@ namespace Within.Presentation
             if(hasSession && !stats.active){stats.Start();stats.current.score=game.Score;}
             if(!hasSession && stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
+            BuildCanvas();
             Navigate(Page.Home);
         }
         private void Update()
         {
-            HandleMobileTouch();
+            HandleCanvasInput();
             if(page==Page.Play && !InLesson && !over && stats!=null)
             {
                 stats.Tick(Time.unscaledDeltaTime);
@@ -385,69 +401,110 @@ namespace Within.Presentation
             catch(System.Exception){}
 #endif
         }
-        private void HandleMobileTouch()
+        private void BuildCanvas()
         {
-#if (UNITY_ANDROID || UNITY_IOS) && ENABLE_INPUT_SYSTEM
-            var screen=UnityEngine.InputSystem.Touchscreen.current;
-            if(screen==null)return;
-            var touch=screen.primaryTouch;
-            bool pressed=touch.press.isPressed;
-            if(!pressed)
+            var obj=new GameObject("INNEST Canvas",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+            obj.transform.SetParent(transform,false);
+            canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;
+            var scaler=obj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
+            uiFont=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            roundedTexture=MakePanel();
+            roundedSprite=Sprite.Create(roundedTexture,new Rect(0,0,64,64),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(12,12,12,12));
+            var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
+            bg.transform.SetParent(obj.transform,false);
+            var br=(RectTransform)bg.transform;br.anchorMin=Vector2.zero;br.anchorMax=Vector2.one;br.offsetMin=br.offsetMax=Vector2.zero;
+            var bi=bg.GetComponent<RawImage>();bi.texture=backdrop;bi.raycastTarget=false;
+            var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup));
+            root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
+            root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
+            pageGroup=pageObject.GetComponent<CanvasGroup>();
+            heading=TextStyle(22,Ink,true);wordmark=TextStyle(38,Ink,true);metric=TextStyle(26,Accent,true);
+            scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
+            comboStyle=TextStyle(14,new Color32(243,182,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
+            if(EventSystem.current==null)
             {
-                if(activeFinger>=0)
-                {
-                    if(page==Page.Play && source>=0)Drop(Hit(pointer,false));
-                    source=hover=activeFinger=-1;
-                }
-                return;
+                var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
+#if ENABLE_INPUT_SYSTEM
+                es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+#else
+                es.AddComponent<StandaloneInputModule>();
+#endif
             }
-            if(page!=Page.Play || over || (InLesson&&moveTarget>=0))return;
-            Rect safe=Screen.safeArea;
-            float scale=Mathf.Min(safe.width/360f,safe.height/660f);
-            if(scale<=0)return;
-            Vector2 raw=touch.position.ReadValue();
-            Vector2 pos=new Vector2((raw.x-safe.x-(safe.width-360*scale)/2)/scale,
-                (Screen.height-raw.y-(Screen.height-safe.yMax)-(safe.height-660*scale)/2)/scale);
-            if(touch.press.wasPressedThisFrame)
+        }
+        private bool ReadPointer(out Vector2 screen,out bool down,out bool held,out bool up,out bool touch)
+        {
+            screen=Vector2.zero;down=held=up=touch=false;
+#if ENABLE_INPUT_SYSTEM
+            var ts=UnityEngine.InputSystem.Touchscreen.current;
+            if(ts!=null && (activeFinger>=0 || ts.primaryTouch.press.isPressed || ts.primaryTouch.press.wasReleasedThisFrame))
+            {
+                var p=ts.primaryTouch;screen=p.position.ReadValue();down=p.press.wasPressedThisFrame;held=p.press.isPressed;up=p.press.wasReleasedThisFrame;touch=true;return true;
+            }
+            var m=UnityEngine.InputSystem.Mouse.current;
+            if(m==null)return false;
+            screen=m.position.ReadValue();down=m.leftButton.wasPressedThisFrame;held=m.leftButton.isPressed;up=m.leftButton.wasReleasedThisFrame;return true;
+#else
+            if(Input.touchCount>0)
+            {
+                var p=Input.GetTouch(0);screen=p.position;down=p.phase==TouchPhase.Began;up=p.phase==TouchPhase.Ended;held=!up&&p.phase!=TouchPhase.Canceled;touch=true;return true;
+            }
+            screen=Input.mousePosition;down=Input.GetMouseButtonDown(0);held=Input.GetMouseButton(0);up=Input.GetMouseButtonUp(0);return true;
+#endif
+        }
+        private Vector2 Logical(Vector2 screen)
+        {
+            var safe=Screen.safeArea;float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
+            return new Vector2((screen.x-safe.x-(safe.width-360*scale)/2)/scale,
+                (Screen.height-screen.y-(Screen.height-safe.yMax)-(safe.height-660*scale)/2)/scale);
+        }
+        private void HandleCanvasInput()
+        {
+            if(page!=Page.Play||game==null||over||(InLesson&&moveTarget>=0))return;
+            if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))return;
+            var pos=Logical(screen);
+            if(down && Time.unscaledTime-moveTime>=.20f)
             {
                 int t=Hit(pos,true),b=Hit(pos,false);
-                if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null)
-                {source=t;fromTray=true;}
-                else if(b>=0&&LessonSource(false,b)&&game.Board(b)!=null)
-                {source=b;fromTray=false;}
+                if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null){source=t;fromTray=true;}
+                else if(b>=0&&LessonSource(false,b)&&game.Board(b)!=null){source=b;fromTray=false;}
                 else return;
-                activeFinger=touch.touchId.ReadValue();
-                touchOffset=new Vector2(0,-38);
-                Play(pickClip);
+                activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;Play(pickClip);
             }
-            if(activeFinger>=0 && source>=0)
-            {
-                pointer=pos+touchOffset;
-                hover=Hit(pointer,false);
-            }
-#endif
+            if(source<0)return;
+            pointer=pos+touchOffset;hover=Hit(pointer,false);
+            if(up){Drop(hover);source=hover=activeFinger=-1;}
+            else if(!held){source=hover=activeFinger=-1;}
         }
-        private void Handle(Event e)
+        private TGraphic Pool<TGraphic>(List<TGraphic> list,ref int cursor) where TGraphic:Graphic
         {
-            if(over||(InLesson&&moveTarget>=0))return;
-#if (UNITY_ANDROID || UNITY_IOS) && ENABLE_INPUT_SYSTEM
-            if(UnityEngine.InputSystem.Touchscreen.current!=null)return;
-#endif
-            if(source<0 && Time.unscaledTime-moveTime<0.20f)return;
-            pointer=e.mousePosition;
-            if(e.type==EventType.MouseDown && e.button==0)
+            TGraphic g;
+            if(cursor==list.Count)
             {
-                int t=Hit(pointer,true), b=Hit(pointer,false);
-                if(t>=0 && LessonSource(true,t) && game.Tray(t)!=null){source=t;fromTray=true;Play(pickClip);e.Use();}
-                else if(b>=0 && LessonSource(false,b) && game.Board(b)!=null){source=b;fromTray=false;Play(pickClip);e.Use();}
+                var o=new GameObject(typeof(TGraphic).Name,typeof(RectTransform));o.transform.SetParent(root,false);
+                g=o.AddComponent<TGraphic>();g.raycastTarget=false;list.Add(g);
             }
-            else if(e.type==EventType.MouseDrag && source>=0)
-            {hover=Hit(pointer,false);e.Use();}
-            else if(e.type==EventType.MouseUp && source>=0)
-            {Drop(Hit(pointer,false));source=hover=-1;e.Use();}
+            else g=list[cursor];
+            cursor++;
+            if(!g.gameObject.activeSelf)g.gameObject.SetActive(true);
+            g.transform.SetAsLastSibling();return g;
+        }
+        private static void Place(RectTransform t,Rect r)
+        {
+            t.anchorMin=t.anchorMax=new Vector2(0,1);t.pivot=new Vector2(0,1);
+            t.anchoredPosition=new Vector2(r.x,-r.y);t.sizeDelta=new Vector2(r.width,r.height);
         }
         private void Fill(Rect r,Color color,Texture texture)
-        {if(Event.current.type!=EventType.Repaint)return;var old=GUI.color;GUI.color=color;GUI.DrawTexture(r,texture);GUI.color=old;}
+        {
+            var g=Pool(images,ref imageCursor);Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
+        }
+        private void Label(Rect r,string value,TypeStyle style,float alpha=1)
+        {
+            var g=Pool(texts,ref textCursor);Place(g.rectTransform,r);
+            if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
+            g.fontSize=style.size;g.fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;
+            g.alignment=TextAnchor.MiddleCenter;g.resizeTextForBestFit=true;g.resizeTextMinSize=8;g.resizeTextMaxSize=style.size;
+            var color=style.color;color.a*=alpha;g.color=color;
+        }
         private void DrawPiece(Piece p,Rect r,float alpha=1)
         {
             if(p==null)return;
@@ -496,41 +553,32 @@ namespace Within.Presentation
                         Fill(Around(pos,6*(1-p)+1),col,panel);
                     }
                 }
-                var old=GUI.color;GUI.color=new Color(1,1,1,1-p);
-                GUI.Label(new Rect(r.x-12,r.y+28-35*p,r.width+24,40),"+"+gain,heading);
-                GUI.color=old;
+                Label(new Rect(r.x-12,r.y+28-35*p,r.width+24,40),"+"+gain,heading,1-p);
             }
         }
-        private GUIStyle TextStyle(int size,Color color,bool bold=false)
-        {
-            var s=new GUIStyle(GUIStyle.none){fontSize=size,alignment=TextAnchor.MiddleCenter,fontStyle=bold?FontStyle.Bold:FontStyle.Normal,font=GUI.skin.label.font};
-            foreach(var state in new[]{s.normal,s.hover,s.active,s.focused,s.onNormal,s.onHover,s.onActive,s.onFocused})
-            {state.textColor=color;state.background=null;state.scaledBackgrounds=new Texture2D[0];}
-            return s;
-        }
+        private TypeStyle TextStyle(int size,Color color,bool bold=false)=>new TypeStyle{size=size,color=color,bold=bold};
         private void Navigate(Page next)
         {
-            source=hover=-1; activeFinger=-1; page=next;
+            source=hover=activeFinger=-1;page=next;pageEntered=Time.unscaledTime;pressedButton=-1;
         }
-        // Draw rounded buttons in one pass, without texture slicing.
         private void Rounded(Rect r,Color color)
         {
-            if(Event.current.type!=EventType.Repaint || r.width<=0 || r.height<=0)return;
-            // A single draw with a native rounded rectangle eliminates slice seams.
-            float radius=Mathf.Min(14f,Mathf.Min(r.width,r.height)*0.5f);
-            var old=GUI.color;
-            GUI.color=Color.white;
-            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0f,color,0f,radius);
-            GUI.color=old;
+            if(r.width<=0||r.height<=0)return;
+            var g=Pool(panels,ref panelCursor);Place(g.rectTransform,r);
+            g.sprite=roundedSprite;g.type=Image.Type.Sliced;g.pixelsPerUnitMultiplier=1;g.color=color;
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            var shadow=r;shadow.y+=3;
-            Rounded(shadow,new Color32(30,40,54,170));
+            var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(30,40,54,170));
             Rounded(r,primary?Accent:Edge);
-            var inside=new Rect(r.x+1,r.y+1,r.width-2,r.height-2);
-            Rounded(inside,primary?Accent:Surface);
-            return GUI.Button(r,label,primary?primaryButton:menuButton);
+            Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?Accent:Surface);
+            Label(r,label,TextStyle(17,primary?new Color32(35,67,65,255):Ink,true));
+            int id=buttonCursor++;
+            if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))return false;
+            bool inside=r.Contains(Logical(screen));
+            if(down&&inside)pressedButton=id;
+            if(up&&pressedButton==id){pressedButton=-1;return inside;}
+            return false;
         }
         private void NewRequest()
         {
@@ -557,27 +605,27 @@ namespace Within.Presentation
         private void DrawMenu()
         {
             DrawDecorations();
-            GUI.Label(new Rect(0,25,360,50),"innest",wordmark);
+            Label(new Rect(0,25,360,50),"innest",wordmark);
             if(page==Page.Home)
             {
                 float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
                 Card(new Rect(98,89,164,164),new Color32(64,85,101,255));
                 DrawPiece(logo,Around(new Vector2(180,171),145*pulse));
-                GUI.Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
+                Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
                 Card(new Rect(40,305,280,103),Surface);
-                GUI.Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                GUI.Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
+                Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
                 if(Action(new Rect(40,428,280,56),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
                 {if(hasSession)Navigate(Page.Play);else if(!tutorialDone)BeginTutorial();else Restart();}
                 if(hasSession&&Action(new Rect(40,494,280,48),T("New game","Новая игра")))NewRequest();
                 if(Action(new Rect(40,hasSession?552:500,135,62),T("Settings","Настройки")))Settings();
                 if(Action(new Rect(185,hasSession?552:500,135,62),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
-                GUI.Label(new Rect(0,625,360,24),"G3R-STUDIO  /  ALPHA",smallCaps);
+                Label(new Rect(0,625,360,24),"G3R-STUDIO  /  ALPHA",smallCaps);
             }
             else if(page==Page.Settings)
             {
                 Card(new Rect(24,125,312,464),new Color32(54,68,85,255));
-                GUI.Label(new Rect(0,145,360,55),T("Settings","Настройки"),menuTitle);
+                Label(new Rect(0,145,360,55),T("Settings","Настройки"),menuTitle);
                 if(Action(new Rect(45,245,270,54),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
                 {sound=!sound;PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,309,270,54),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
@@ -590,7 +638,7 @@ namespace Within.Presentation
             else if(page==Page.Pause)
             {
                 Card(new Rect(24,125,312,420),new Color32(54,68,85,255));
-                GUI.Label(new Rect(0,150,360,60),T("Paused","Пауза"),menuTitle);
+                Label(new Rect(0,150,360,60),T("Paused","Пауза"),menuTitle);
                 if(Action(new Rect(45,260,270,54),T("Resume","Продолжить"),true))Navigate(Page.Play);
                 if(Action(new Rect(45,324,270,54),T("Restart","Начать заново")))NewRequest();
                 if(Action(new Rect(45,388,270,54),T("Settings","Настройки")))Settings();
@@ -599,81 +647,67 @@ namespace Within.Presentation
             else if(page==Page.ConfirmNew)
             {
                 Card(new Rect(24,145,312,340),new Color32(54,68,85,255));
-                GUI.Label(new Rect(0,180,360,55),T("Start over?","Начать заново?"),menuTitle);
-                GUI.Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
+                Label(new Rect(0,180,360,55),T("Start over?","Начать заново?"),menuTitle);
+                Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
                 if(Action(new Rect(45,325,270,54),T("New game","Новая игра"),true))Restart();
                 if(Action(new Rect(45,389,270,54),T("Cancel","Отмена")))Navigate(confirmReturn);
             }
             else if(page==Page.Statistics)
             {
-                GUI.Label(new Rect(0,82,360,45),T("Statistics","Статистика"),menuTitle);
+                Label(new Rect(0,82,360,45),T("Statistics","Статистика"),menuTitle);
                 int matches=stats.completed+stats.abandoned;
                 string[] labels={T("Finished / restarted","Завершено / сброшено"),T("Average score","Средний счёт"),T("Max combo","Макс. комбо"),T("Cleared stacks","Уничтожено фигур"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":(stats.totalScore/matches).ToString("N0"),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60).ToString("N1")};
                 Card(new Rect(24,135,312,112),Surface);
-                GUI.Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                GUI.Label(new Rect(24,169,312,65),best.ToString("N0"),scoreStyle);
+                Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                Label(new Rect(24,169,312,65),best.ToString("N0"),scoreStyle);
                 for(int i=0;i<labels.Length;i++)
                 {
                     int x=24+i%2*160,y=260+i/2*105;
                     int width=i==4?312:152;
                     Card(new Rect(x,y,width,94),Surface);
-                    GUI.Label(new Rect(x+3,y+10,width-6,25),labels[i],smallCaps);
-                    GUI.Label(new Rect(x+3,y+38,width-6,44),values[i],metric);
+                    Label(new Rect(x+3,y+10,width-6,25),labels[i],smallCaps);
+                    Label(new Rect(x+3,y+38,width-6,44),values[i],metric);
                 }
                 if(Action(new Rect(45,610,270,40),T("Back","Назад"),true))Navigate(statsReturn);
             }
             else if(page==Page.End)
             {
                 Card(new Rect(24,125,312,440),new Color32(54,68,85,255));
-                GUI.Label(new Rect(0,145,360,55),T("Game over","Игра окончена"),menuTitle);
-                GUI.Label(new Rect(0,225,360,30),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps);
-                GUI.Label(new Rect(0,255,360,65),game.Score.ToString("N0"),scoreStyle);
-                GUI.Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+best.ToString("N0"),caption);
+                Label(new Rect(0,145,360,55),T("Game over","Игра окончена"),menuTitle);
+                Label(new Rect(0,225,360,30),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps);
+                Label(new Rect(0,255,360,65),game.Score.ToString("N0"),scoreStyle);
+                Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+best.ToString("N0"),caption);
                 if(Action(new Rect(45,420,270,54),T("Play again","Играть снова"),true))Restart();
                 if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))Navigate(Page.Home);
             }
         }
-        private void OnGUI()
+        private void LateUpdate()
         {
-            if(heading==null)
-            {
-                heading=TextStyle(22,Ink,true);
-                wordmark=TextStyle(38,Ink,true);
-                metric=TextStyle(26,Accent,true);
-                scoreStyle=TextStyle(44,Ink,true);
-                smallCaps=TextStyle(11,Muted,true);
-                comboStyle=TextStyle(14,new Color32(243,182,100,255),true);
-                caption=TextStyle(13,Muted);
-                menuTitle=TextStyle(30,Ink,true);
-                menuButton=new GUIStyle(GUIStyle.none){fontSize=17,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
-                menuButton.normal.textColor=menuButton.hover.textColor=menuButton.active.textColor=menuButton.focused.textColor=Ink;
-                primaryButton=new GUIStyle(menuButton);
-                primaryButton.normal.textColor=primaryButton.hover.textColor=primaryButton.active.textColor=primaryButton.focused.textColor=new Color32(35,67,65,255);
-            }
-            Rect safe=Screen.safeArea;
-            float scale=Mathf.Min(safe.width/360f,safe.height/660f);
+            if(root==null)return;
+            Rect safe=Screen.safeArea;float scale=Mathf.Min(safe.width/360f,safe.height/660f);
             if(scale<=0)return;
-            var previous=GUI.matrix;
-            Fill(new Rect(0,0,Screen.width,Screen.height),Color.white,backdrop);
-            GUI.matrix=Matrix4x4.TRS(new Vector3(safe.x+(safe.width-360*scale)/2,Screen.height-safe.yMax+(safe.height-660*scale)/2,0),Quaternion.identity,new Vector3(scale,scale,1));
+            root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax+(safe.height-660*scale)/2));
+            root.localScale=new Vector3(scale,scale,1);
+            imageCursor=panelCursor=textCursor=buttonCursor=0;
+            float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
+            pageGroup.alpha=.84f+.16f*age;
             if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
             {
-                DrawMenu();GUI.matrix=previous;return;
+                DrawMenu();FinishFrame();return;
             }
-            Handle(Event.current);
-            if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);GUI.matrix=previous;return;}
-            GUI.Label(new Rect(18,9,125,36),"innest",heading);
+            if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
+            Label(new Rect(18,9,125,36),"innest",heading);
             Card(new Rect(20,54,320,99),Surface);
-            GUI.Label(new Rect(29,60,162,20),T("SCORE","СЧЁТ"),smallCaps);
-            GUI.Label(new Rect(28,78,164,62),game.Score.ToString("N0"),scoreStyle);
+            Label(new Rect(29,60,162,20),T("SCORE","СЧЁТ"),smallCaps);
+            Label(new Rect(28,78,164,62),game.Score.ToString("N0"),scoreStyle);
             Rounded(new Rect(199,66,1,74),Edge);
-            GUI.Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):T("BEST","РЕКОРД"),smallCaps);
-            GUI.Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":best.ToString("N0"),metric);
-            if(game.Combo>0)GUI.Label(new Rect(204,122,126,23),"×"+game.Combo,comboStyle);
+            Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):T("BEST","РЕКОРД"),smallCaps);
+            Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":best.ToString("N0"),metric);
+            if(game.Combo>0)Label(new Rect(204,122,126,23),"×"+game.Combo,comboStyle);
             Card(new Rect(12,166,336,336),new Color32(44,57,73,255));
             for(int i=0;i<Game.BoardSize;i++)
             {
@@ -691,21 +725,29 @@ namespace Within.Presentation
                 }
             }
             if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
-            if(over)GUI.Label(new Rect(0,503,360,24),T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
+            if(over)Label(new Rect(0,503,360,24),T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
                 if(!fromTray||source!=i)DrawPiece(game.Tray(i),Around(r.center,77*(0.6f+0.4f*appear)),appear);
             }
-            if(InLesson)GUI.Label(new Rect(0,620,360,26),LessonHint(),caption);
+            if(InLesson)Label(new Rect(0,620,360,26),LessonHint(),caption);
             LessonGuide();
             if(Held()!=null)DrawPiece(Held(),Around(pointer,77));
             
-            GUI.matrix=previous;
+            FinishFrame();
+        }
+        private void FinishFrame()
+        {
+            for(int i=imageCursor;i<images.Count;i++)images[i].gameObject.SetActive(false);
+            for(int i=panelCursor;i<panels.Count;i++)panels[i].gameObject.SetActive(false);
+            for(int i=textCursor;i<texts.Count;i++)texts[i].gameObject.SetActive(false);
         }
         private void OnDestroy()
         {
+            if(roundedSprite!=null)Destroy(roundedSprite);
+            if(roundedTexture!=null)Destroy(roundedTexture);
             if(panel!=null)Destroy(panel);
             if(backdrop!=null)Destroy(backdrop);
             if(tile!=null)Destroy(tile);
