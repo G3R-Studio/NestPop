@@ -192,7 +192,8 @@ namespace Within.Presentation
             var a=lesson==2?BoardRect(0):TrayRect(0);
             var b=BoardRect(LessonTarget(lesson));
             float pulse=.35f+.25f*Mathf.Sin(Time.unscaledTime*5);
-            Fill(a,new Color(.4f,.7f,1,pulse),panel);
+            if(lesson==2)Fill(a,new Color(.4f,.7f,1,pulse),panel);
+            else Fill(Around(a.center,76),new Color(.4f,.7f,1,pulse),glow);
             Fill(b,new Color(.35f,1,.75f,pulse),panel);
             if(source<0)
             {
@@ -451,13 +452,18 @@ namespace Within.Presentation
         {
             if(p==null)return;
             float side=Mathf.Min(r.width,r.height)*0.92f;
-            var rect=new Rect(r.center.x-side/2,r.center.y-side/2,side,side);
+            // Center the visible outer silhouette, not the transparent texture.
+            // Offset the entire stack together so all nested layers retain their common origin.
+            float outer=.25f+p.Outer*.24f;
+            float offset=p.Shape==Shape.Triangle?outer*.25f:
+                p.Shape==Shape.Star?outer*(1f-Mathf.Cos(Mathf.PI/5f))*.5f:0f;
+            var rect=new Rect(r.center.x-side/2,r.center.y-side/2+offset*side/2f,side,side);
             Color tint=Colors[p.Outer];tint.a=.045f*alpha;
             Fill(Around(rect.center,side*1.12f),tint,glow);
             for(int n=p.Outer;n>=p.Inner;n--)
             {
-                var shadow=rect;shadow.y+=2.5f;
-                Fill(shadow,new Color(0,0,0,.4f*alpha),sprites[(int)p.Shape,n]);
+                var shadow=rect;shadow.y+=1f;
+                Fill(shadow,new Color(0,0,0,.25f*alpha),sprites[(int)p.Shape,n]);
             }
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
@@ -687,10 +693,9 @@ namespace Within.Presentation
             }
             if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
             if(over)GUI.Label(new Rect(0,503,360,24),T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
-            Card(new Rect(12,522,336,101),new Color32(57,74,89,255));
             for(int i=0;i<Game.TraySize;i++)
             {
-                Rect r=TrayRect(i);Fill(r,Color.white,tile);
+                Rect r=TrayRect(i);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
                 if(!fromTray||source!=i)DrawPiece(game.Tray(i),Around(r.center,77*(0.6f+0.4f*appear)),appear);
             }
