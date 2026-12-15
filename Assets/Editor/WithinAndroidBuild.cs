@@ -80,7 +80,7 @@ namespace Within.Editor
             PrepareOutput(Output);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = scenes, locationPathName = Output, target = BuildTarget.Android,
-                options = BuildOptions.CompressWithLz4HC | BuildOptions.DetailedBuildReport
+                options = BuildOptions.DetailedBuildReport
             });
             if (report.summary.result == BuildResult.Cancelled)
             {

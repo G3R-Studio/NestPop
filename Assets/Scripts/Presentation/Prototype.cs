@@ -127,12 +127,8 @@ namespace Within.Presentation
         private float extraHeight;
         private static bool BackPressed()
         {
-#if ENABLE_INPUT_SYSTEM
-            var keyboard=UnityEngine.InputSystem.Keyboard.current;
-            return keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame;
-#else
             return Input.GetKeyDown(KeyCode.Escape);
-#endif
+
         }
         private void HandleBack()
         {
@@ -839,32 +835,28 @@ namespace Within.Presentation
             if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
             {
                 var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
-#if ENABLE_INPUT_SYSTEM
-                var input=es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();input.AssignDefaultActions();
-#else
                 es.AddComponent<StandaloneInputModule>();
-#endif
+
             }
         }
         private bool ReadPointer(out Vector2 screen,out bool down,out bool held,out bool up,out bool touch)
         {
             screen=Vector2.zero;down=held=up=touch=false;
-#if ENABLE_INPUT_SYSTEM
-            var ts=UnityEngine.InputSystem.Touchscreen.current;
-            if(ts!=null && (activeFinger>=0 || ts.primaryTouch.press.isPressed || ts.primaryTouch.press.wasReleasedThisFrame))
-            {
-                var p=ts.primaryTouch;screen=p.position.ReadValue();down=p.press.wasPressedThisFrame;held=p.press.isPressed;up=p.press.wasReleasedThisFrame&&p.phase.ReadValue()!=UnityEngine.InputSystem.TouchPhase.Canceled;touch=true;return true;
-            }
-            var m=UnityEngine.InputSystem.Mouse.current;
-            if(m==null)return false;
-            screen=m.position.ReadValue();down=m.leftButton.wasPressedThisFrame;held=m.leftButton.isPressed;up=m.leftButton.wasReleasedThisFrame;return true;
-#else
             if(Input.touchCount>0)
             {
-                var p=Input.GetTouch(0);screen=p.position;down=p.phase==TouchPhase.Began;up=p.phase==TouchPhase.Ended;held=!up&&p.phase!=TouchPhase.Canceled;touch=true;return true;
+                Touch p=Input.GetTouch(0);
+                if(activeFinger>=0)
+                {
+                    bool found=false;
+                    for(int i=0;i<Input.touchCount;i++)if(Input.GetTouch(i).fingerId==activeFinger){p=Input.GetTouch(i);found=true;break;}
+                    if(!found)return false;
+                }
+                screen=p.position;down=p.phase==TouchPhase.Began;up=p.phase==TouchPhase.Ended;
+                held=!up&&p.phase!=TouchPhase.Canceled;touch=true;return true;
             }
+            if(activeFinger>=0)return false;
             screen=Input.mousePosition;down=Input.GetMouseButtonDown(0);held=Input.GetMouseButton(0);up=Input.GetMouseButtonUp(0);return true;
-#endif
+
         }
         private Vector2 Logical(Vector2 screen)
         {
@@ -887,7 +879,7 @@ namespace Within.Presentation
                 // Finish only an animation that conflicts with the newly grabbed piece.
                 if(!fromTray && source==moveTarget && completed==null)moveTime=-10;
                 if(ReturningAt(fromTray,source))returning=null;
-                activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
