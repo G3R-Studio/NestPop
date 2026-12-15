@@ -94,7 +94,25 @@ public class CoreTests
         Assert.AreEqual(100,game.Score);
         Assert.IsNotNull(game.Board(5));
         Assert.IsNull(game.Tray(3));
-        Assert.IsTrue(game.Save().StartsWith("2;"));
+        Assert.IsTrue(game.Save().StartsWith("3;"));
+    }
+    [TestCase(0,3)]
+    [TestCase(499,3)]
+    [TestCase(500,4)]
+    [TestCase(1200,5)]
+    [TestCase(2200,6)]
+    public void ShapeUnlockThresholds(long score,int count)
+    {
+        Assert.AreEqual(count,SmartGenerator.AvailableShapes(score));
+        uint seed=7;
+        var tray=SmartGenerator.Generate(new Piece[Game.BoardSize],()=>{seed=unchecked(seed*1664525u+1013904223u);return seed;},score);
+        foreach(var p in tray)Assert.Less((int)p.Shape,count);
+    }
+    [TestCase(Shape.Star)]
+    [TestCase(Shape.Cross)]
+    public void NewShapesJoin(Shape shape)
+    {
+        Assert.IsTrue(Piece.Join(new Piece(shape,3,2),new Piece(shape,1,0)).Complete);
     }
     [TestCase(0,0)]
     [TestCase(499,0)]
