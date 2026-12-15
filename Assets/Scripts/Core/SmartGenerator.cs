@@ -88,7 +88,7 @@ namespace Within.Core
             return (lo,hi);
         }
         private static int Search(List<Piece> roots,Piece[] tray,int mask,int capacity,
-            Dictionary<ulong,int> memo,ref int budget)
+            Dictionary<(ulong,ulong),int> memo,ref int budget)
         {
             int used=0; for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
             int best=used*100 + (capacity-roots.Count)*4;
