@@ -91,7 +91,7 @@ public class CoreTests
         Assert.AreEqual(3,Game.TraySize);
         Assert.AreEqual(100,game.Score);
         Assert.IsNotNull(game.Board(5));
-        Assert.IsTrue(game.Save().StartsWith("7;"));
+        Assert.IsTrue(game.Save().StartsWith("8;"));
     }
     [TestCase(0,3)]
     [TestCase(499,3)]
@@ -455,5 +455,49 @@ public class CoreTests
         Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,early,ref budget));
         var late=SmartGenerator.Generate(board,()=>0u,3500,false,8,10);
         budget=12000;Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,late,ref budget));
+    }
+
+    [Test] public void DailyPuzzleHasDeterministicConstructiveSolution()
+    {
+        for(uint seed=1;seed<=100;seed++)
+        {
+            var g=Game.CreateDaily(seed);
+            Assert.AreEqual(g.Save(),Game.CreateDaily(seed).Save());
+            Assert.That(g.Occupied,Is.InRange(6,9));
+            Assert.IsTrue(g.IsDailyPuzzle);
+            // Follow construction witness: each next piece belongs to a root
+            // of its shape with a compatible adjacent layer. Use DFS over roots
+            // to verify the whole finite sequence rather than assume greedy joins.
+            Assert.IsTrue(SolveDaily(g,new System.Collections.Generic.HashSet<string>()), "Seed "+seed);
+        }
+    }
+    private static bool SolveDaily(Game game,System.Collections.Generic.HashSet<string> visited)
+    {
+        if(game.DailySolved)return true;
+        if(!visited.Add(game.Save()))return false;
+        int source=-1;
+        for(int i=0;i<Game.TraySize;i++)if(game.Tray(i)!=null){source=i;break;}
+        if(source<0)return false;
+        for(int j=0;j<Game.BoardSize;j++)
+        {
+            if(!Piece.CanJoin(game.Tray(source),game.Board(j)))continue;
+            Assert.IsTrue(Game.TryLoad(game.Save(),out var copy));
+            Assert.IsTrue(copy.Move(true,source,j));
+            if(SolveDaily(copy,visited))return true;
+        }
+        return false;
+    }
+    [Test] public void DailySupplyAndProgressSurviveSave()
+    {
+        var g=Game.CreateDaily(42);
+        int before=g.DailyRemaining;
+        int target=-1;
+        for(int i=0;i<Game.BoardSize;i++)if(Piece.CanJoin(g.Tray(0),g.Board(i))){target=i;break;}
+        Assert.GreaterOrEqual(target,0);
+        Assert.IsTrue(g.Move(true,0,target));
+        Assert.AreEqual(before-1,g.DailyRemaining);
+        Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
+        Assert.AreEqual(g.Save(),copy.Save());
+        Assert.AreEqual(g.DailyRemaining,copy.DailyRemaining);
     }
 }
