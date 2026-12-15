@@ -10,7 +10,7 @@ namespace Within.Core
         {
             // The risk roll now selects a skill challenge, never a forced loss.
             int shapes=AvailableShapes(score);
-            if(trapChance>0&&refillCount>=10&&score>=500&&next()%100<(uint)trapChance)
+            if(trapChance>0&&Array.TrueForAll(board,p=>p!=null)&&next()%100<(uint)trapChance)
             {
                 var challenge=FindPrecisionTray(board,next,shapes);
                 if(challenge!=null)return challenge;
@@ -114,12 +114,12 @@ namespace Within.Core
         }
 
         // Search all reachable states for a solvable tray with exactly one
-        // successful terminal board (up to interchangeable cells), and a
+        // successful assignment of tray pieces to actual cells, and a
         // genuine dead end after two placements. No result on budget exhaustion.
         public static Piece[] FindPrecisionTray(Piece[] board,Func<uint> next,int shapes)
         {
             int empty=0;foreach(var p in board)if(p==null)empty++;
-            if(empty>=Game.TraySize)return null;
+            if(empty!=0)return null;
             int budget=12000;
             for(int attempt=0;attempt<24&&budget>0;attempt++)
             {
@@ -131,74 +131,71 @@ namespace Within.Core
 
         public static bool IsPrecisionTray(Piece[] board,Piece[] tray,ref int budget)
         {
-            if(tray.Length!=Game.TraySize)return false;
+            if(tray.Length!=Game.TraySize||board.Length!=Game.BoardSize)return false;
             foreach(var p in tray)if(p==null)return false;
-            var roots=new List<Piece>(board.Length);
-            foreach(var p in board)if(p!=null)roots.Add(p);
-            var visited=new HashSet<(ulong,ulong,ulong)>();
-            var winning=new HashSet<(ulong,ulong,ulong)>();
-            bool deadAfterTwo=false;
-            bool complete=ExplorePrecision(roots,tray,0,board.Length,visited,winning,ref deadAfterTwo,ref budget);
-            return complete&&winning.Count==1&&deadAfterTwo;
+            foreach(var p in board)if(p==null)return false;
+            var visited=new HashSet<string>();
+            int[] targets={-1,-1,-1},winning={-1,-1,-1};
+            bool won=false,deadAfterTwo=false;
+            bool complete=ExplorePrecision((Piece[])board.Clone(),tray,0,targets,winning,
+                visited,ref won,ref deadAfterTwo,ref budget);
+            return complete&&won&&deadAfterTwo;
         }
 
-        private static bool ExplorePrecision(List<Piece> roots,Piece[] tray,int mask,int capacity,
-            HashSet<(ulong,ulong,ulong)> visited,HashSet<(ulong,ulong,ulong)> winning,
-            ref bool deadAfterTwo,ref int budget)
+        // Include actual cell coordinates, all board moves, and each tray
+        // piece's destination. Different orders with identical targets are OK.
+        // Revisiting a state with identical history is redundant.
+        private static bool ExplorePrecision(Piece[] board,Piece[] tray,int mask,int[] targets,
+            int[] winning,HashSet<string> visited,ref bool won,ref bool deadAfterTwo,ref int budget)
         {
-            var key=StateKey(roots,mask);
-            if(!visited.Add(key))return true;
+            if(mask==7)
+            {
+                if(!won){Array.Copy(targets,winning,3);won=true;return true;}
+                for(int i=0;i<3;i++)if(targets[i]!=winning[i])return false;
+                return true;
+            }
             if(budget<=0)return false;
+            var chars=new char[Game.BoardSize+4];
+            for(int i=0;i<board.Length;i++)
+            {
+                var p=board[i];
+                chars[i]=(char)(p==null?0:1+(int)p.Shape*10+p.Outer*(p.Outer+1)/2+p.Inner);
+            }
+            chars[Game.BoardSize]=(char)mask;
+            for(int i=0;i<3;i++)chars[Game.BoardSize+1+i]=(char)(targets[i]+1);
+            if(!visited.Add(new string(chars)))return true;
             budget--;
-            if(mask==(1<<tray.Length)-1)
-            {
-                winning.Add(key);
-                return winning.Count<=1;
-            }
             bool legal=false;
-            // Board moves that merely change cell coordinates do not affect
-            // reachability. All actual board merges must be considered.
-            for(int i=0;i<roots.Count;i++)
-            for(int j=i+1;j<roots.Count;j++)
+            for(int i=0;i<board.Length;i++)
             {
-                var a=roots[i];var b=roots[j];var merged=Piece.Join(a,b);
-                if(merged==null)continue;
-                legal=true;
-                roots.RemoveAt(j);roots.RemoveAt(i);
-                if(!merged.Complete)roots.Add(merged);
-                bool ok=ExplorePrecision(roots,tray,mask,capacity,visited,winning,ref deadAfterTwo,ref budget);
-                if(!merged.Complete)roots.RemoveAt(roots.Count-1);
-                roots.Insert(i,a);roots.Insert(j,b);
-                if(!ok)return false;
+                var source=board[i];if(source==null)continue;
+                for(int j=0;j<board.Length;j++)
+                {
+                    if(i==j)continue;
+                    var previous=board[j];
+                    var merged=previous==null?source:Piece.Join(source,previous);
+                    if(merged==null)continue;
+                    legal=true;board[i]=null;board[j]=merged.Complete?null:merged;
+                    bool ok=ExplorePrecision(board,tray,mask,targets,winning,visited,ref won,ref deadAfterTwo,ref budget);
+                    board[i]=source;board[j]=previous;
+                    if(!ok)return false;
+                }
             }
-            for(int i=0;i<tray.Length;i++)
+            for(int i=0;i<3;i++)
             {
                 if((mask&(1<<i))!=0)continue;
-                int nextMask=mask|(1<<i);
-                if(roots.Count<capacity)
+                for(int j=0;j<board.Length;j++)
                 {
-                    legal=true;roots.Add(tray[i]);
-                    bool ok=ExplorePrecision(roots,tray,nextMask,capacity,visited,winning,ref deadAfterTwo,ref budget);
-                    roots.RemoveAt(roots.Count-1);
-                    if(!ok)return false;
-                }
-                for(int j=0;j<roots.Count;j++)
-                {
-                    var previous=roots[j];var merged=Piece.Join(previous,tray[i]);
+                    var previous=board[j];
+                    var merged=previous==null?tray[i]:Piece.Join(tray[i],previous);
                     if(merged==null)continue;
-                    legal=true;roots.RemoveAt(j);
-                    if(!merged.Complete)roots.Add(merged);
-                    bool ok=ExplorePrecision(roots,tray,nextMask,capacity,visited,winning,ref deadAfterTwo,ref budget);
-                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
-                    roots.Insert(j,previous);
+                    legal=true;board[j]=merged.Complete?null:merged;targets[i]=j;
+                    bool ok=ExplorePrecision(board,tray,mask|(1<<i),targets,winning,visited,ref won,ref deadAfterTwo,ref budget);
+                    targets[i]=-1;board[j]=previous;
                     if(!ok)return false;
                 }
             }
-            if(!legal)
-            {
-                int used=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
-                if(used==2)deadAfterTwo=true;
-            }
+            if(!legal&&(mask==3||mask==5||mask==6))deadAfterTwo=true;
             return true;
         }
 

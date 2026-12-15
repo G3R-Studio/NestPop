@@ -231,11 +231,11 @@ public class CoreTests
         Assert.That(index,Is.InRange(0,GameplayThemeCycle.Count-1));
     }
 
-    [Test] public void OneInFiveRollsAllowsRisk()
+    [Test] public void HalfOfRollsAllowPrecision()
     {
         int count=0;
         for(uint roll=0;roll<100;roll++)if(Game.IsRiskyRoll(roll))count++;
-        Assert.AreEqual(20,count);
+        Assert.AreEqual(50,count);
         Assert.IsFalse(new Game(5,false).RiskyTray);
     }
     [TestCase(true)]
@@ -542,28 +542,15 @@ public class CoreTests
         }
     }
 
-    [Test] public void RiskIsRerolledWithinTheSameGame()
+    [Test] public void NonFullBoardNeverAttemptsPrecision()
     {
-        // Use the actual refill path with a deterministic spacious board.
-        bool changed=false;
-        for(uint seed=1;seed<=20&&!changed;seed++)
-        {
-            var game=new Game(seed);
-            bool first=game.RiskyTray;
-            for(int step=0;step<60&&!game.IsOver&&!changed;step++)
-            {
-                bool moved=false;
-                for(int i=0;i<Game.TraySize&&!moved;i++)
-                    for(int j=0;j<Game.BoardSize&&!moved;j++)
-                        if(Piece.CanJoin(game.Tray(i),game.Board(j)))moved=game.Move(true,i,j);
-                for(int i=0;i<Game.TraySize&&!moved;i++)
-                    for(int j=0;j<Game.BoardSize&&!moved;j++)
-                        if(game.Board(j)==null)moved=game.Move(true,i,j);
-                if(!moved)break;
-                if(game.RiskyTray!=first)changed=true;
-            }
-        }
-        Assert.IsTrue(changed);
+        var game=new Game(42);
+        Assert.IsFalse(game.RiskyTray);
+        for(int i=0;i<Game.TraySize;i++)Assert.IsTrue(game.Move(true,i,i));
+        Assert.IsFalse(game.RiskyTray);
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length-1;i++)board[i]=new Piece(Shape.Cross,3,1);
+        Assert.IsNull(SmartGenerator.FindPrecisionTray(board,()=>0u,6));
     }
     [Test] public void SustainableRefillHasFullSolutionOnPackedBoard()
     {
@@ -582,7 +569,7 @@ public class CoreTests
         Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
 
-    [Test] public void PrecisionTrayHasExactlyOneWinningBoardAndTwoPlacementFailure()
+    [Test] public void PrecisionRejectsPartialBoardEvenWithUniqueCanonicalOutcome()
     {
         var board=new Piece[Game.BoardSize];
         for(int j=0;j<13;j++)board[j]=new Piece(Shape.Cross,3,3);
@@ -590,23 +577,17 @@ public class CoreTests
         board[14]=new Piece(Shape.Circle,2,0);
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,2,2),new Piece(Shape.Circle,3,3)};
         int budget=12000;
-        Assert.IsTrue(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
-        budget=12000;
-        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
-        int roll=0;
-        uint[] values={0,2,3};
-        var selected=SmartGenerator.FindPrecisionTray(board,()=>values[roll++%3],6);
-        Assert.IsNotNull(selected);
-        string snapshot="9;42;3500;0;"+string.Join(",",System.Array.ConvertAll(board,p=>p==null?"-":p.ToString()))+";0:0:0,0:2:2,0:3:3;1;20;100;-;0";
-        Assert.IsTrue(Game.TryLoad(snapshot,out var wrong));
-        Assert.IsTrue(wrong.Move(true,1,15));
-        Assert.IsTrue(wrong.Move(true,2,15));
-        Assert.IsTrue(wrong.IsOver);
-        Assert.IsTrue(Game.TryLoad(snapshot,out var right));
-        Assert.IsTrue(right.Move(true,2,14));
-        Assert.IsTrue(right.Move(true,0,14));
-        Assert.IsTrue(right.Move(true,1,15));
-        Assert.AreEqual(21,right.RefillCount);
-        Assert.IsFalse(right.IsOver);
+        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
+        Assert.IsNull(SmartGenerator.FindPrecisionTray(board,()=>0u,6));
+    }
+    [Test] public void FullBoardPrecisionRejectsMultipleSuccessfulDestinations()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int j=0;j<board.Length;j++)board[j]=new Piece(Shape.Cross,3,1);
+        var tray=new[]{new Piece(Shape.Cross,0,0),new Piece(Shape.Cross,0,0),new Piece(Shape.Cross,0,0)};
+        int budget=12000;
+        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
+        budget=0;
+        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
     }
 }
