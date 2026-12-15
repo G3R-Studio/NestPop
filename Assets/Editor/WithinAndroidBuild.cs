@@ -62,16 +62,23 @@ namespace Within.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.useCustomKeystore = false;
-            PlayerSettings.Android.keystoreName = "";
-            PlayerSettings.Android.keyaliasName = "";
-            PlayerSettings.Android.keystorePass = "";
-            PlayerSettings.Android.keyaliasPass = "";
+            // Preserve the developer's locally configured release signing credentials.
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
-            Debug.Log("Nest Pop Android settings applied. Local installation signing.");
+            Debug.Log("Nest Pop Android settings applied. Existing signing configuration preserved.");
+        }
+
+        private static void ValidateReleaseSigning()
+        {
+            if (!PlayerSettings.Android.useCustomKeystore ||
+                string.IsNullOrWhiteSpace(PlayerSettings.Android.keystoreName) ||
+                string.IsNullOrWhiteSpace(PlayerSettings.Android.keyaliasName))
+                throw new BuildFailedException("Nest Pop: configure Custom Keystore and Key Alias in Player > Android > Publishing Settings before building.");
+            if (string.IsNullOrEmpty(PlayerSettings.Android.keystorePass) ||
+                string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass))
+                throw new BuildFailedException("Nest Pop: enter the keystore and key passwords in Publishing Settings. Passwords are not stored by this build script.");
         }
 
         private static void PrepareOutput(string path)
@@ -97,6 +104,7 @@ namespace Within.Editor
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android &&
                 !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new BuildFailedException("Could not switch to Android.");
+            ValidateReleaseSigning();
             Configure();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
