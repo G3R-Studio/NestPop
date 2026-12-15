@@ -161,7 +161,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient;
+        private Texture2D panel, glow, gear, menuGradient, closeIcon;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
@@ -220,7 +220,7 @@ namespace Within.Presentation
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
-            menuGradient=MakeMenuGradient();
+            menuGradient=MakeMenuGradient();closeIcon=MakeCloseIcon();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -579,6 +579,25 @@ namespace Within.Presentation
                 Fill(Around(p,24),new Color(1,1,1,.7f),glow);
                 Fill(Around(p,8),Color.white,panel);
             }
+        }
+        private static Texture2D MakeCloseIcon()
+        {
+            const int n=96;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            var a=new Vector2(23,23);var b=new Vector2(73,73);
+            var c=new Vector2(23,73);var d=new Vector2(73,23);
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                var p=new Vector2(x+.5f,y+.5f);
+                var ab=b-a;var cd=d-c;
+                float k=Mathf.Clamp01(Vector2.Dot(p-a,ab)/ab.sqrMagnitude);
+                float l=Mathf.Clamp01(Vector2.Dot(p-c,cd)/cd.sqrMagnitude);
+                float distance=Mathf.Min(Vector2.Distance(p,a+k*ab),Vector2.Distance(p,c+l*cd));
+                pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.Clamp01(8.5f-distance)));
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeMenuGradient()
         {
@@ -1424,11 +1443,12 @@ namespace Within.Presentation
             float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
             Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
             bool paused=page==Page.Play;
-            float height=paused?428:269,top=(660-height)*.5f;
+            float height=paused?386:227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
             Rounded(new Rect(24,top+5,312,height),new Color32(47,30,27,255),1f);
             Card(new Rect(24,top,312,height),Surface);
-            Label(new Rect(38,top+15,284,42),T("Settings","Настройки"),menuTitle);
+            Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
+            if(Action(new Rect(289,top+12,34,34),"",false,ButtonColor,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(62,top+72,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
             {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
@@ -1443,7 +1463,6 @@ namespace Within.Presentation
             if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
             if(paused&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
             if(paused&&Action(new Rect(55,top+325,250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
-            if(Action(new Rect(55,top+height-50,250,36),T("Back","Назад")))CloseSettings();
             drawingSettings=false;
         }
         private void DrawMenu()
@@ -1848,6 +1867,7 @@ namespace Within.Presentation
 
 
             if(menuGradient!=null)Destroy(menuGradient);
+            if(closeIcon!=null)Destroy(closeIcon);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
