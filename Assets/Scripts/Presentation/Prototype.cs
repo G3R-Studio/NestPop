@@ -1292,10 +1292,7 @@ namespace Within.Presentation
                 }
                 var face=new Rect(center.x+(i-2.5f)*step*scale-32*letterScale,
                     center.y+LogoLift[i]*scale-56*letterScale+lift,64*letterScale,112*letterScale);
-                // The second N sits inside the layered emblem, tying the
-                // nesting mechanic directly into the wordmark at every size.
-                if(i==2)StackMark(face.center+new Vector2(0,4*letterScale),68*letterScale,letterAlpha);
-                Color color=i==2?Ink:LogoColors[i];color.a=letterAlpha;
+                Color color=LogoColors[i];color.a=letterAlpha;
                 for(int depth=9;depth>=1;depth--)
                 {
                     var layer=face;layer.y+=depth*letterScale;layer.x+=depth*.23f*letterScale;
@@ -1344,7 +1341,7 @@ namespace Within.Presentation
                 if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear)){Settings();return;}
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
-                Fill(new Rect(164,246,32,32),new Color32(255,209,75,255),trophyIcon);
+                
                 Label(new Rect(0,282,360,20),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
@@ -1361,14 +1358,14 @@ namespace Within.Presentation
             {
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,156,312,166),Surface);
-                StackMark(new Vector2(61,177),26);
-                Label(new Rect(76,165,228,30),T("Puzzles","Головоломки"),heading);
+                
+                Label(new Rect(32,165,296,30),T("Puzzles","Головоломки"),heading);
                 Label(new Rect(32,199,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
                 Label(new Rect(32,229,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
                 if(Action(new Rect(42,265,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
                 Card(new Rect(24,344,312,150),Surface);
-                Fill(new Rect(49,356,24,24),new Color32(255,211,74,255),boltIcon);
-                Label(new Rect(76,354,228,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
+                
+                Label(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading);
                 Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
                 if(Action(new Rect(42,437,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
@@ -1449,8 +1446,8 @@ namespace Within.Presentation
                 string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,135,312,112),Surface);
-                Fill(new Rect(47,145,27,27),new Color32(255,209,75,255),trophyIcon);
-                Label(new Rect(78,143,246,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                
+                Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(24,169,312,65),Number(best),scoreStyle);
                 for(int i=0;i<labels.Length;i++)
                 {
