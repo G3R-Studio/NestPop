@@ -10,17 +10,32 @@ namespace Within.Core
         {
             var options = new List<(Piece[] tray, int value)>(12);
             var evaluations = new Dictionary<int,int>();
+            // Collect distinct, currently legal single-layer joins once per refill.
+            var compatible = new List<Piece>();
+            var seen = new bool[24];
             int level = Difficulty(score);
             int shapes = AvailableShapes(score);
             int occupied = 0;
-            foreach (var p in board) if (p != null) occupied++;
+            foreach (var p in board)
+            {
+                if(p==null)continue;
+                occupied++;
+                if((int)p.Shape>=shapes)continue;
+                for(int size=0;size<4;size++)
+                {
+                    if(size!=p.Inner-1&&size!=p.Outer+1)continue;
+                    int code=(int)p.Shape*4+size;
+                    if(seen[code])continue;
+                    seen[code]=true;compatible.Add(Piece.Cached(p.Shape,size,size));
+                }
+            }
             for (int attempt = 0; attempt < 12; attempt++)
             {
                 var candidate = new Piece[Game.TraySize];
                 for (int i = 0; i < candidate.Length; i++)
                 {
                     var existing = board[(int)(next() % (uint)board.Length)];
-                    if (existing != null && next() % 100 < (occupied >= 12 ? 40u : (uint)(30 - level * 5)))
+                    if (existing != null && (int)existing.Shape<shapes && next() % 100 < (occupied >= 12 ? 40u : (uint)(30 - level * 5)))
                     {
                         int size = existing.Inner > 0 && (existing.Outer == 3 || next()%2 == 0)
                             ? existing.Inner - 1 : existing.Outer + 1;
@@ -35,16 +50,26 @@ namespace Within.Core
                 {value=Evaluate(board,candidate);evaluations.Add(key,value);}
                 options.Add((candidate,value));
             }
-            return Choose(options, next, level);
+            // A refill should not end a run purely because all twelve random trays
+            // missed a compatible layer. Do not guarantee a full-tray solution.
+            bool anyLegal=false;
+            foreach(var option in options)if(option.value>=100){anyLegal=true;break;}
+            if(!anyLegal && occupied==board.Length && compatible.Count>0)
+            {
+                var candidate=(Piece[])options[0].tray.Clone();
+                candidate[(int)(next()%(uint)candidate.Length)]=compatible[(int)(next()%(uint)compatible.Count)];
+                options.Add((candidate,Evaluate(board,candidate)));
+            }
+            return Choose(options, next, level, occupied, board.Length);
         }
 
         public static int AvailableShapes(long score) => score < 500 ? 3 : score < 1200 ? 4 : score < 2200 ? 5 : 6;
 
         public static int Difficulty(long score) => score < 500 ? 0 : score < 1500 ? 1 : score < 3500 ? 2 : 3;
 
-        private static Piece[] Choose(List<(Piece[] tray,int value)> options, Func<uint> next, int level)
+        private static Piece[] Choose(List<(Piece[] tray,int value)> options, Func<uint> next, int level, int occupied, int capacity)
         {
-            options.Sort((a,b)=>a.value.CompareTo(b.value));
+            options.Sort((a,b)=>{int cmp=a.value.CompareTo(b.value);return cmp!=0?cmp:TrayKey(a.tray).CompareTo(TrayKey(b.tray));});
             var playable=options.FindAll(o=>o.value>=430);
             // Prefer a proven full-tray route when one is found. Choose from harder
             // candidates rather than maximizing free space on every refill.
@@ -52,7 +77,9 @@ namespace Within.Core
             int min=level==0 ? playable.Count/2 : 0;
             int max=level==0 ? playable.Count : level==1 ? Math.Max(1,(playable.Count*3+3)/4) : Math.Max(1,(playable.Count+1)/2);
             if(level==3)max=Math.Max(1,(playable.Count+3)/4);
-            // A full board still receives a proven route if available; no rescue bonus.
+            // Under pressure prefer the stronger half of proven routes; at lower
+            // occupancy retain the original score-based challenge.
+            if(occupied>=capacity-2){min=playable.Count/2;max=playable.Count;}
             return playable[min+(int)(next()%(uint)(max-min))].tray;
         }
 
