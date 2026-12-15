@@ -273,4 +273,29 @@ public class CoreTests
         var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
         Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),430);
     }
+
+    [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
+    {
+        Assert.IsTrue(Game.TryLoad("3;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0,1:0:0",out var g));
+        Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(10,g.Score);
+        Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
+        Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(30,g.Score);
+        Assert.IsTrue(g.Move(true,2,1));Assert.AreEqual(130,g.Score);
+        Assert.IsNull(g.Board(1));
+    }
+    [Test] public void RecoveryDrawCanCompleteFourStacks()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<8;i++)board[i]=new Piece(Shape.Cross,3,1);
+        var tray=SmartGenerator.Generate(board,()=>0u,3500,false);
+        foreach(var p in tray)Assert.IsTrue(Piece.CanJoin(board[0],p));
+        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),430);
+    }
+    [Test] public void AssistedOpeningOffersCompleteStack()
+    {
+        var tray=SmartGenerator.Generate(new Piece[Game.BoardSize],()=>0u,0,true);
+        var layers=new System.Collections.Generic.HashSet<int>();
+        foreach(var p in tray){Assert.AreEqual(tray[0].Shape,p.Shape);layers.Add(p.Outer);}
+        Assert.AreEqual(4,layers.Count);
+    }
 }
