@@ -94,7 +94,7 @@ public class CoreTests
         Assert.AreEqual(100,game.Score);
         Assert.IsNotNull(game.Board(5));
         Assert.IsNull(game.Tray(3));
-        Assert.IsTrue(game.Save().StartsWith("3;"));
+        Assert.IsTrue(game.Save().StartsWith("4;"));
     }
     [TestCase(0,3)]
     [TestCase(499,3)]
@@ -210,7 +210,7 @@ public class CoreTests
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
         // Deliberately adversarial random stream: always generates an incompatible diamond.
-        var tray=SmartGenerator.Generate(board,()=>60u,3500);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,true);
         Assert.IsFalse(System.Array.Exists(tray,p=>Piece.CanJoin(board[0],p)));
     }
     [Test] public void PressureRefillRemainsDeterministic()
@@ -247,5 +247,30 @@ public class CoreTests
         Assert.AreEqual(0,GameplayThemeCycle.Index(long.MaxValue,false));
         int index=GameplayThemeCycle.Index(long.MaxValue,true);
         Assert.That(index,Is.InRange(0,GameplayThemeCycle.Count-1));
+    }
+
+    [Test] public void OnlyOneInFiveSeedsAllowsRisk()
+    {
+        int count=0;
+        for(uint seed=1;seed<=100;seed++)if(Game.IsRiskySeed(seed))count++;
+        Assert.AreEqual(20,count);
+        Assert.IsFalse(new Game(5,false).RiskySession);
+    }
+    [TestCase(5u,true)]
+    [TestCase(6u,false)]
+    public void RiskProfileSurvivesSave(uint seed,bool risky)
+    {
+        var g=new Game(seed);
+        Assert.AreEqual(risky,g.RiskySession);
+        Assert.IsTrue(Game.TryLoad(g.Save(),out var restored));
+        Assert.AreEqual(risky,restored.RiskySession);
+        Assert.AreEqual(g.Save(),restored.Save());
+    }
+    [Test] public void NormalSessionConstructsPlayableFallback()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
+        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),430);
     }
 }
