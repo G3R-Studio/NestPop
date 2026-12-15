@@ -12,9 +12,9 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.9.5";
+        public const string Version = "0.9.6";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.9.5-beta.apk";
+        public const string Output = "Builds/Android/INNEST-0.9.6-beta.apk";
 
         [MenuItem("INNEST/Android/Apply Beta Settings")]
         public static void Configure()
@@ -23,7 +23,7 @@ namespace Within.Editor
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 14;
+            PlayerSettings.Android.bundleVersionCode = 15;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
@@ -38,11 +38,24 @@ namespace Within.Editor
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.Android.useCustomKeystore = false;
+            PlayerSettings.Android.keystoreName = "";
+            PlayerSettings.Android.keyaliasName = "";
+            PlayerSettings.Android.keystorePass = "";
+            PlayerSettings.Android.keyaliasPass = "";
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
             Debug.Log("INNEST Android Beta settings applied. Debug signing only; not a store release.");
+        }
+
+        private static void PrepareOutput(string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            // Never leave an older artifact at the expected output path after a failed build.
+            if(File.Exists(path))File.Delete(path);
+            string sizeReport=Path.ChangeExtension(path,"size-report.txt");
+            if(File.Exists(sizeReport))File.Delete(sizeReport);
         }
 
         [MenuItem("INNEST/Android/Build Beta APK")]
@@ -56,7 +69,7 @@ namespace Within.Editor
             Configure();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
-            Directory.CreateDirectory(Path.GetDirectoryName(Output));
+            PrepareOutput(Output);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = scenes, locationPathName = Output, target = BuildTarget.Android,
                 options = BuildOptions.CompressWithLz4HC | BuildOptions.DetailedBuildReport
@@ -89,8 +102,8 @@ namespace Within.Editor
             var scenes=EditorBuildSettings.scenes.Where(s=>s.enabled&&File.Exists(s.path)).Select(s=>s.path).ToArray();
             if(scenes.Length==0)throw new BuildFailedException("No enabled game scene.");
             Configure();
-            const string output="Builds/Android/INNEST-0.9.5-release-candidate.aab";
-            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            const string output="Builds/Android/INNEST-0.9.6-release-candidate.aab";
+            PrepareOutput(output);
             try
             {
                 PlayerSettings.Android.targetSdkVersion=(AndroidSdkVersions)36;
@@ -102,7 +115,7 @@ namespace Within.Editor
                 EditorUserBuildSettings.buildAppBundle=true;
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                     scenes=scenes,locationPathName=output,target=BuildTarget.Android,
-                    options=BuildOptions.CompressWithLz4HC|BuildOptions.CleanBuildCache|BuildOptions.DetailedBuildReport
+                    options=BuildOptions.CompressWithLz4HC|BuildOptions.DetailedBuildReport
                 });
                 if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Signed AAB build failed: "+report.summary.result);
                 WriteSizeReport(output);
@@ -128,7 +141,7 @@ namespace Within.Editor
         private static void WriteSizeReport(string path)
         {
             var report=new StringBuilder();
-            report.AppendLine("APK: "+Path.GetFileName(path));
+            report.AppendLine("Artifact: "+Path.GetFileName(path));
             report.AppendLine("File size (bytes): "+new FileInfo(path).Length);
             using(var file=File.OpenRead(path))
             using(var zip=new ZipArchive(file,ZipArchiveMode.Read))
@@ -143,7 +156,7 @@ namespace Within.Editor
             }
             string destination=Path.ChangeExtension(path,"size-report.txt");
             File.WriteAllText(destination,report.ToString());
-            Debug.Log("INNEST APK size report: "+Path.GetFullPath(destination));
+            Debug.Log("INNEST artifact size report: "+Path.GetFullPath(destination));
         }
     }
 }
