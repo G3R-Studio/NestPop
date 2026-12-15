@@ -16,6 +16,7 @@ namespace Within.Presentation
         private Mode mode;
         private string dailyDate;
         private int sprintMoves;
+        private bool sprintSession;
         private long dailyBest,sprintBest;
         private int dailyWins,sprintWins,theme;
         private RawImage backgroundImage;
@@ -138,6 +139,7 @@ namespace Within.Presentation
             stats.Save();PlayerPrefs.Save();
             dailyWins=PlayerPrefs.GetInt("innest.daily.wins",0);sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
             long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
+            sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
             theme=Mathf.Clamp(PlayerPrefs.GetInt("innest.theme",0),0,2);if(!ThemeUnlocked(theme))theme=0;
             brandMark=MakeBrandMark();
             BuildCanvas();ApplyTheme();
@@ -225,7 +227,7 @@ namespace Within.Presentation
         private void ApplyMusic()
         {
             if(musicSource==null)return;
-            if(music&&!appPaused){if(!musicSource.isPlaying)musicSource.Play();}
+            if(music&&!appPaused){if(!musicSource.isPlaying){musicSource.UnPause();if(!musicSource.isPlaying)musicSource.Play();}}
             else if(musicSource.isPlaying)musicSource.Pause();
         }
         private void Play(AudioClip clip)
@@ -260,6 +262,10 @@ namespace Within.Presentation
             {
                 PlayerPrefs.SetString("innest.sprint.best",sprintBest.ToString());
                 PlayerPrefs.SetInt("innest.sprint.wins",sprintWins);
+                sprintSession=!over;
+                PlayerPrefs.SetInt("innest.sprint.active",sprintSession?1:0);
+                PlayerPrefs.SetInt("innest.sprint.moves",sprintMoves);
+                PlayerPrefs.SetString("innest.sprint.save",game.Save());
             }
             PlayerPrefs.Save();
         }
@@ -276,7 +282,14 @@ namespace Within.Presentation
                     game=new Game(DailySeed(dailyDate));
                 over=game.IsOver;
             }
-            else{game=new Game(unchecked((uint)System.Environment.TickCount));sprintMoves=0;over=false;}
+            else
+            {
+                sprintMoves=PlayerPrefs.GetInt("innest.sprint.moves",0);
+                if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
+                    !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver)
+                {game=new Game(unchecked((uint)System.Environment.TickCount));sprintMoves=0;}
+                over=false;
+            }
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
             SaveChallenge();Navigate(over?Page.End:Page.Play);
@@ -315,6 +328,7 @@ namespace Within.Presentation
         private static int LessonTarget(int step)=>step==4?0:5;
         private void BeginTutorial()
         {
+            Persist();
             regularGame=game;regularOver=over;regularSession=hasSession;lessonReturn=page;
             LoadLesson(0);
         }
@@ -334,6 +348,7 @@ namespace Within.Presentation
             regularGame=null;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;
             if(finished){tutorialDone=true;PlayerPrefs.SetInt("innest.tutorial.v1",1);PlayerPrefs.Save();}
+            if(finished&&lessonReturn==Page.Home&&!hasSession){Restart();return;}
             Navigate(lessonReturn);
         }
         private string LessonHint()
@@ -525,7 +540,7 @@ namespace Within.Presentation
         private bool Legal(int i)
         {
             var p=Held();
-            return p!=null && i>=0 && (!InLesson||i==LessonTarget(lesson)) && (fromTray||i!=source) &&
+            return p!=null && i>=0 && i<Game.BoardSize && (!InLesson||i==LessonTarget(lesson)) && (fromTray||i!=source) &&
                 (game.Board(i)==null||Piece.CanJoin(p,game.Board(i)));
         }
         private void Drop(int i)
@@ -640,7 +655,7 @@ namespace Within.Presentation
             var ts=UnityEngine.InputSystem.Touchscreen.current;
             if(ts!=null && (activeFinger>=0 || ts.primaryTouch.press.isPressed || ts.primaryTouch.press.wasReleasedThisFrame))
             {
-                var p=ts.primaryTouch;screen=p.position.ReadValue();down=p.press.wasPressedThisFrame;held=p.press.isPressed;up=p.press.wasReleasedThisFrame;touch=true;return true;
+                var p=ts.primaryTouch;screen=p.position.ReadValue();down=p.press.wasPressedThisFrame;held=p.press.isPressed;up=p.press.wasReleasedThisFrame&&p.phase.ReadValue()!=UnityEngine.InputSystem.TouchPhase.Canceled;touch=true;return true;
             }
             var m=UnityEngine.InputSystem.Mouse.current;
             if(m==null)return false;
@@ -662,7 +677,8 @@ namespace Within.Presentation
         private void HandleCanvasInput()
         {
             if(page!=Page.Play||game==null||over||(InLesson&&moveTarget>=0))return;
-            if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))return;
+            if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))
+            {if(source>=0){BeginReturn();source=hover=activeFinger=-1;redraw=true;}return;}
             var pos=Logical(screen);
             if(down && source<0)
             {
@@ -940,14 +956,14 @@ namespace Within.Presentation
                 Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
                 if(Action(new Rect(40,418,280,48),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
-                {if(hasSession)Navigate(Page.Play);else if(!tutorialDone)BeginTutorial();else Restart();}
+                {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();}
                 if(hasSession&&Action(new Rect(40,474,135,43),T("New game","Новая игра")))NewRequest();
                 if(Action(new Rect(hasSession?185:40,474,hasSession?135:280,43),T("Modes","Режимы")))Navigate(Page.Modes);
                 if(Action(new Rect(40,525,135,43),T("Settings","Настройки")))Settings();
                 if(Action(new Rect(185,525,135,43),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
                 if(Action(new Rect(40,576,135,43),T("Awards","Достижения")))Navigate(Page.Achievements);
                 if(Action(new Rect(185,576,135,43),T("Themes","Темы")))Navigate(Page.Themes);
-                Label(new Rect(0,632,360,20),"G3R-STUDIO  /  ALPHA",smallCaps);
+                Label(new Rect(0,632,360,20),"G3R-STUDIO  /  BETA",smallCaps);
             }
             else if(page==Page.Modes)
             {
@@ -961,7 +977,7 @@ namespace Within.Presentation
                 Label(new Rect(32,354,296,30),T("Sprint","Спринт"),heading);
                 Label(new Rect(32,391,296,32),T("40 tray pieces • goal 500","40 фигур из лотка • цель 500"),caption);
                 Label(new Rect(32,421,296,25),T("BEST ","РЕКОРД ")+sprintBest.ToString("N0"),smallCaps);
-                if(Action(new Rect(42,464,276,43),T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
+                if(Action(new Rect(42,464,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
