@@ -16,12 +16,22 @@ namespace Within.Core
                 throw new ArgumentException("Invalid piece");
             Shape = shape; Outer = outer; Inner = inner;
         }
+        // Pieces are immutable; reuse canonical results in the lookahead search.
+        private static readonly Piece[,,] Cache=BuildCache();
+        private static Piece[,,] BuildCache()
+        {
+            var cache=new Piece[6,4,4];
+            for(int s=0;s<6;s++)for(int o=0;o<4;o++)for(int i=0;i<=o;i++)cache[s,o,i]=new Piece((Shape)s,o,i);
+            return cache;
+        }
+        internal static Piece Cached(Shape shape,int outer,int inner)=>Cache[(int)shape,outer,inner];
         public bool Complete => Outer == 3 && Inner == 0;
+        public static bool CanJoin(Piece a,Piece b)=>a!=null&&b!=null&&a.Shape==b.Shape&&(a.Inner==b.Outer+1||b.Inner==a.Outer+1);
         public static Piece Join(Piece a, Piece b)
         {
             if (a == null || b == null || a.Shape != b.Shape) return null;
-            if (a.Inner == b.Outer + 1) return new Piece(a.Shape, a.Outer, b.Inner);
-            if (b.Inner == a.Outer + 1) return new Piece(a.Shape, b.Outer, a.Inner);
+            if (a.Inner == b.Outer + 1) return Cached(a.Shape, a.Outer, b.Inner);
+            if (b.Inner == a.Outer + 1) return Cached(a.Shape, b.Outer, a.Inner);
             return null;
         }
         public override string ToString() => ((int)Shape) + ":" + Outer + ":" + Inner;
@@ -115,11 +125,12 @@ namespace Within.Core
         public bool IsOver => !Reachable(board, tray);
         private static bool Reachable(Piece[] b, Piece[] t)
         {
-            if (b.Any(p => p == null) && t.Any(p => p != null)) return true;
-            foreach(var p in t) foreach(var q in b) if(Piece.Join(p,q)!=null)return true;
+            bool hasTray=false;foreach(var p in t)if(p!=null){hasTray=true;break;}
+            if(hasTray)foreach(var p in b)if(p==null)return true;
+            foreach(var p in t) foreach(var q in b) if(Piece.CanJoin(p,q))return true;
             // Any legal board merge frees at least one slot for a tray piece.
             for(int i=0;i<b.Length;i++)for(int j=i+1;j<b.Length;j++)
-                if(Piece.Join(b[i],b[j])!=null)return true;
+                if(Piece.CanJoin(b[i],b[j]))return true;
             return false;
         }
     }
