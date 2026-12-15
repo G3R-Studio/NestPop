@@ -90,7 +90,7 @@ namespace Within.Presentation
         private bool returnTray;
         private Vector2 returnStart;
         private long scoreFrom,scoreTo;
-        private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f;
+        private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
         private AudioSource audioSource;
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
         private readonly AudioClip[] mergeClips=new AudioClip[6];
@@ -1193,8 +1193,28 @@ namespace Within.Presentation
             Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
             if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
-            DrawFxFragments(r.center,Colors[completed.Outer],burst,Mathf.Min(36,18+clearCombo*3),65*power,6,true);
+            DrawShapeBurst(completed.Shape,r.center,burst,power);
+            if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
             Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
+        }
+        private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
+        {
+            if(reducedEffects)return;
+            int count=shape==Shape.Circle?12:shape==Shape.Triangle?9:shape==Shape.Star?10:shape==Shape.Cross?12:8;
+            float travel=Ease(t),fade=(1-t)*(1-t);
+            for(int j=0;j<count;j++)
+            {
+                float angle=j*Mathf.PI*2/count-Mathf.PI*.5f;
+                Vector2 dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                float reach=(29+40*travel)*power*(.82f+.18f*(j%3));
+                Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
+                Color tint=Color.white;tint.a=fade*.9f;
+                float size=(24+4*(j%3))*(1-.65f*t);
+                Fill(Around(pos,size),tint,sprites[(int)shape,j%4]);
+                var tr=images[imageCursor-1].rectTransform;
+                tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
+                tr.localRotation=Quaternion.Euler(0,0,j*31+(j%2==0?1:-1)*t*100);
+            }
         }
         // All effects use the existing pooled UI graphics; no per-frame particle objects.
         private void DrawFxRing(Vector2 center,float radius,Color color,float alpha,int count)
@@ -1801,7 +1821,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+                (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;
@@ -1829,8 +1849,17 @@ namespace Within.Presentation
             DrawScoreFeedback(now);
             if(game.Combo>1)
             {
+                int tier=game.Combo>=15?3:game.Combo>=10?2:game.Combo>=5?1:0;
                 float wave=reducedEffects?0:Mathf.Sin(Mathf.PI*Mathf.Clamp01((now-comboCelebrateAt)/.65f));
-                Label(new Rect(0,142-3*wave,360,27),T("Combo ×","Комбо ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+9*wave),new Color32(255,216,99,255),true));
+                Color gold=new Color32(255,216,99,255);
+                if(tier>0&&!reducedEffects&&now-comboCelebrateAt<1.05f)
+                {
+                    float t=Mathf.Clamp01((now-comboCelebrateAt)/1.05f);
+                    Color halo=gold;halo.a=.28f*(1-t);
+                    Fill(new Rect(80,130,200,40),halo,glow);
+                    DrawFxFragments(new Vector2(180,151),gold,t,6+tier*4,75+tier*14,3+tier,false);
+                }
+                Label(new Rect(0,138-3*wave,360,31),T("Combo ×","Комбо ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+(9+tier*3)*wave),gold,true));
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
@@ -1845,7 +1874,17 @@ namespace Within.Presentation
                 if(legalHover)
                 {
                     var ghost=p!=null?Piece.Join(Held(),p):Held();
-                    DrawPiece(ghost,r,p!=null?.65f:.32f);
+                    if(ghost!=null&&ghost.Complete)
+                    {
+                        Color ready=new Color32(113,235,174,255);
+                        float pulse=reducedEffects?1f:.75f+.25f*Mathf.Sin(now*8f);
+                        Color halo=ready;halo.a=.28f*pulse;
+                        Fill(r,halo,panel);
+                        DrawPiece(ghost,r,.82f);
+                        DrawFxRing(r.center,32f,ready,.8f*pulse,16);
+                        Label(new Rect(r.x,r.y+r.height-19,r.width,18),T("Clear!","Сборка!"),TextStyle(12,Ink,true));
+                    }
+                    else DrawPiece(ghost,r,p!=null?.65f:.32f);
                 }
                 if(flash==i)
                 {
@@ -1857,8 +1896,12 @@ namespace Within.Presentation
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
-                float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
-                if((!fromTray||source!=i)&&!ReturningAt(true,i))DrawPiece(game.Tray(i),Around(r.center,77*(0.65f+.35f*Bounce(appear))),appear);
+                float appear=reducedEffects?1f:Mathf.Clamp01((now-trayTime-i*.06f)/TrayEnterDuration);
+                if((!fromTray||source!=i)&&!ReturningAt(true,i))
+                {
+                    Vector2 center=r.center+new Vector2(0,20*(1-Ease(appear)));
+                    DrawPiece(game.Tray(i),Around(center,77*(.60f+.40f*Bounce(appear))),Ease(appear));
+                }
             }
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
             LessonGuide();
