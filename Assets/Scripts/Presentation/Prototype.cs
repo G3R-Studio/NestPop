@@ -126,7 +126,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient, studioTile, badgeSquare;
+        private Texture2D panel, glow, gear, menuGradient, studioTile;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -177,7 +177,7 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();glow=MakeGlow();gear=MakeGear();
-            menuGradient=MakeMenuGradient();studioTile=MakeBadge(0);badgeSquare=MakeBadge(2);
+            menuGradient=MakeMenuGradient();studioTile=MakeBadge();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -493,16 +493,16 @@ namespace Within.Presentation
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         // Solid decorative badges are branding only, never used as playable pieces.
-        private static float BadgeDistance(Vector2 p,int kind)
+        private static float BadgeDistance(Vector2 p)
         {
             // Rounded square in local axes. Rotated 45 degrees for the stacked studio mark.
-            if(kind==0)p=new Vector2((p.x+p.y)*.70710678f,(p.y-p.x)*.70710678f);
-            float extent=kind==0?.62f:.86f;
-            float radius=kind==0?.19f:.24f;
+            p=new Vector2((p.x+p.y)*.70710678f,(p.y-p.x)*.70710678f);
+            const float extent=.62f;
+            const float radius=.19f;
             Vector2 q=new Vector2(Mathf.Abs(p.x),Mathf.Abs(p.y))-Vector2.one*(extent-radius);
             return new Vector2(Mathf.Max(q.x,0),Mathf.Max(q.y,0)).magnitude+Mathf.Min(Mathf.Max(q.x,q.y),0)-radius;
         }
-        private static Texture2D MakeBadge(int kind)
+        private static Texture2D MakeBadge()
         {
             const int n=256;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
@@ -512,12 +512,12 @@ namespace Within.Presentation
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 var p=new Vector2((x+.5f-n*.5f)/(n*.5f),(y+.5f-n*.5f)/(n*.5f));
-                float sd=BadgeDistance(p,kind);
+                float sd=BadgeDistance(p);
                 float d=-sd;
                 float alpha=Mathf.Clamp01(.5f+d*n*.5f);
                 if(alpha<=0)continue;
-                float nx=BadgeDistance(p+new Vector2(.008f,0),kind)-sd;
-                float ny=BadgeDistance(p+new Vector2(0,.008f),kind)-sd;
+                float nx=BadgeDistance(p+new Vector2(.008f,0))-sd;
+                float ny=BadgeDistance(p+new Vector2(0,.008f))-sd;
                 Vector2 normal=new Vector2(nx,ny).normalized;
                 float bevel=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(d/.17f));
                 float light=Vector2.Dot(normal,new Vector2(-.45f,.89f));
@@ -1107,6 +1107,18 @@ namespace Within.Presentation
             Label(new Rect(108,y+4,200,65),"innest",TextStyle(52,new Color32(28,78,151,255),true));
             Label(new Rect(108,y,200,65),"innest",TextStyle(52,Ink,true));
         }
+        private void DrawHomeWordmark()
+        {
+            // Aligned glyph silhouettes create a compact extrusion rather than a rectangular shadow.
+            var face=new Rect(12,117,336,132);
+            for(int depth=8;depth>=1;depth--)
+            {
+                var layer=face;layer.y+=depth;layer.x+=depth*.30f;
+                Color side=Color.Lerp(new Color32(27,65,147,255),new Color32(91,167,229,255),1-depth/8f);
+                Label(layer,"innest",TextStyle(100,side,true));
+            }
+            Label(face,"innest",TextStyle(100,new Color32(248,253,255,255),true));
+        }
         private void DrawMenu()
         {
             if(page==Page.Studio)
@@ -1144,14 +1156,8 @@ namespace Within.Presentation
             if(page==Page.Home)
             {
                 if(Action(new Rect(308,9,38,38),"",false,new Color32(65,132,226,255),17,gear)){Settings();return;}
-                BrandTitle(53);
-                Fill(new Rect(116,264,128,20),new Color(.02f,.15f,.45f,.18f),glow);
-                // One centered, symmetric emblem, with the same four layer colors as gameplay.
-                var emblemCenter=new Vector2(180,207);
-                Badge(Around(emblemCenter,148),badgeSquare,Colors[3]);
-                Badge(Around(emblemCenter,108),badgeSquare,Colors[2]);
-                Badge(Around(emblemCenter,68),badgeSquare,Colors[1]);
-                Badge(Around(emblemCenter,28),badgeSquare,Colors[0]);
+                // The wordmark is the only hero element on the home screen.
+                DrawHomeWordmark();
                 Label(new Rect(0,282,360,20),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
@@ -1341,7 +1347,7 @@ namespace Within.Presentation
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
             if(gear!=null)Destroy(gear);
-            if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);if(badgeSquare!=null)Destroy(badgeSquare);
+            if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
