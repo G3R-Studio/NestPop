@@ -91,9 +91,12 @@ namespace Within.Presentation
         private Vector2 returnStart;
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f;
-        private AudioSource audioSource;
+        private AudioSource audioSource,variationSource;
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
-        private readonly AudioClip[] mergeClips=new AudioClip[6];
+        private readonly AudioClip[,] mergeClips=new AudioClip[6,2];
+        private readonly AudioClip[] comboClips=new AudioClip[4];
+        private AudioClip themeClip,recordClip;
+        private System.Random audioRandom=new System.Random();
         private bool appPaused;
         private bool sound = true, vibration = true;
         private enum Page { Home, Play, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
@@ -363,16 +366,38 @@ namespace Within.Presentation
         private void BuildAudio()
         {
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
+            variationSource=gameObject.AddComponent<AudioSource>();variationSource.playOnAwake=false;variationSource.spatialBlend=0;
             pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);
             placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);
             returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);
             buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);
             clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);
-            for(int i=0;i<mergeClips.Length;i++)
-                mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
+            for(int i=0;i<6;i++)for(int layer=0;layer<2;layer++)
+            {
+                int root=NestNotes[i]+layer*5;
+                mergeClips[i,layer]=Sequence("Nest "+i+" layer "+layer,.30f,new[]{root,root+7},.055f,.10f);
+            }
+            for(int i=0;i<comboClips.Length;i++)
+            {
+                int root=60+i*2;
+                comboClips[i]=Sequence("Combo "+(i+2),.78f+i*.05f,new[]{root,root+4,root+7,root+12,root+16,root+19},.085f,.105f);
+            }
+            themeClip=Sequence("Theme",.95f,new[]{67,72,76,79,84},.14f,.085f);
+            recordClip=Sequence("Record",1.15f,new[]{60,67,72,76,79,84,88},.12f,.10f);
         }
         private void Play(AudioClip clip)
-        {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
+        {
+            if(!sound||appPaused||audioSource==null||clip==null)return;
+            // Small independent pitch changes only for everyday interactions.
+            // Use an independent source so concurrent one-shots keep their own pitch.
+            bool varied=clip==pickClip||clip==placeClip||clip==returnClip||clip==buttonClip;
+            if(varied&&variationSource!=null)
+            {
+                variationSource.pitch=1f+(float)(audioRandom.NextDouble()-.5)*.07f;
+                variationSource.PlayOneShot(clip);
+            }
+            else audioSource.PlayOneShot(clip);
+        }
         private static uint NewSessionSeed()
         {
             uint seed=System.BitConverter.ToUInt32(System.Guid.NewGuid().ToByteArray(),0);
@@ -477,6 +502,7 @@ namespace Within.Presentation
             if(target!=themeTarget)
             {
                 themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
+                if(page==Page.Play&&!InLesson&&!over&&target!=0)Play(themeClip);
             }
             if(now-themeChangedAt>=ThemeTransitionDuration)
             {
@@ -792,7 +818,10 @@ namespace Within.Presentation
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
-                Play(completed!=null?clearClip:before!=null?mergeClips[(int)result.Shape]:placeClip);
+                bool newRecord=!InLesson&&mode==Mode.Classic&&best>0&&game.Score>best&&!recordCelebrated;
+                if(newRecord)Play(recordClip);
+                else if(completed!=null)Play(game.Combo>1?comboClips[Mathf.Clamp(game.Combo-2,0,comboClips.Length-1)]:clearClip);
+                else Play(before!=null?mergeClips[(int)result.Shape,Mathf.Clamp(result.Outer-result.Inner-1,0,1)]:placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
@@ -1450,7 +1479,7 @@ namespace Within.Presentation
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
             if(Action(new Rect(289,top+12,34,34),"",false,ButtonColor,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(62,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
-            {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
+            {sound=!sound;if(!sound){audioSource.Stop();if(variationSource!=null)variationSource.Stop();}else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
             if(Action(new Rect(242,top+72,56,56),russian?"RU":"EN",false,ButtonColor,22))
@@ -1873,11 +1902,13 @@ namespace Within.Presentation
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
             if(audioSource!=null)audioSource.Stop();
-            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
+            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,themeClip,recordClip})if(clip!=null)Destroy(clip);
             foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
+            foreach(var clip in comboClips)if(clip!=null)Destroy(clip);
+            if(variationSource!=null)variationSource.Stop();
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused&&variationSource!=null)variationSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
     }
 }

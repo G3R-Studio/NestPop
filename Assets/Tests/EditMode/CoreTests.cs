@@ -195,7 +195,10 @@ public class CoreTests
                 Assert.AreEqual(0,GameplayThemeCycle.Index(sets,false,seed));
                 Assert.AreEqual(i+1,GameplayThemeCycle.Stage(sets));
             }
-            Assert.AreEqual(GameplayThemeCycle.Index(5,true,seed),GameplayThemeCycle.Index(90,true,seed));
+            Assert.AreNotEqual(GameplayThemeCycle.Index(80,true,seed),GameplayThemeCycle.Index(90,true,seed));
+            seen.Clear();
+            for(int i=0;i<9;i++)Assert.IsTrue(seen.Add(GameplayThemeCycle.Index(90+i*10,true,seed)));
+            Assert.AreNotEqual(GameplayThemeCycle.Index(170,true,seed),GameplayThemeCycle.Index(180,true,seed));
         }
     }
     [Test] public void InitialTrayDoesNotCountAsCompletedSet()
