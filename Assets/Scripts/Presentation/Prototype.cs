@@ -651,7 +651,17 @@ namespace Within.Presentation
             {
                 var p=new Vector2((x+.5f-n*.5f)/(n*.5f),(y+.5f-n*.5f)/(n*.5f));
                 float sd=points==null?p.magnitude-centerRadius:PolygonSdf(p,points,edges,inverse);
-                field[y*n+x]=size==0?-sd+rounding:half-Mathf.Abs(sd);
+                if(shape==Shape.Cross)
+                {
+                    // Homothetic plus silhouettes: every smaller layer fits the opening
+                    // of the next larger layer, including the reentrant corners.
+                    float ax=Mathf.Abs(p.x),ay=Mathf.Abs(p.y);
+                    float gauge=Mathf.Max(Mathf.Max(ax,ay),2*Mathf.Min(ax,ay));
+                    float inner=radius-.195f;
+                    field[y*n+x]=size==0?(radius-gauge)*.5f:
+                        Mathf.Min(radius-gauge,gauge-inner)*.5f;
+                }
+                else field[y*n+x]=size==0?-sd+rounding:half-Mathf.Abs(sd);
             }
             Color baseColor=Colors[size];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
@@ -1048,7 +1058,7 @@ namespace Within.Presentation
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
-        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null)
+        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false)
         {
             Color buttonFace=face??(primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor);
             if(page==Page.Home)
@@ -1077,7 +1087,7 @@ namespace Within.Presentation
             Place((RectTransform)button.transform,r);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
             drawOrder++;
-            if(clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;Play(buttonClip);return true;}
+            if(clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}
             return false;
         }
         private void NewRequest()
@@ -1245,7 +1255,7 @@ namespace Within.Presentation
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(returnPage==Page.Pause)
                 {
-                    if(Action(new Rect(45,375,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем")))
+                    if(Action(new Rect(45,375,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем"),silent:true))
                         SetAutomaticThemes(!automaticThemes);
                     Label(new Rect(45,418,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
                 }
