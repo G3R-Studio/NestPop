@@ -1407,6 +1407,7 @@ namespace Within.Presentation
                 TextStyle(32,Ink,true),t);
             Label(new Rect(18,225+rise,324,26),
                 mode==Mode.Daily&&game.DailySolved?T("Puzzle solved","Задача решена"):
+                mode==Mode.Daily&&game.PuzzleMistake?T("Wrong cell","Ошибка размещения"):
                 mode==Mode.Daily&&game.DailyRemaining==0?T("Pieces exhausted","Фигуры закончились"):
                 mode==Mode.Sprint&&sprintWon?T("Sprint completed","Спринт пройден")+" · "+sprintLevel:
                 mode==Mode.Sprint&&sprintSeconds<=0?T("Time is up","Время вышло"):

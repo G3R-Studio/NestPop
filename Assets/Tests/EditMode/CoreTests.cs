@@ -486,7 +486,7 @@ public class CoreTests
         Assert.IsNull(game);
     }
 
-    [Test] public void PuzzleStartingRootsAreFixedAndPlayerPiecesCanMove()
+    [Test] public void PuzzleAllBoardPiecesAreFixedAndEmptyPlacementLoses()
     {
         var g=Game.CreateDaily(42);
         int root=-1,empty=-1,other=-1;
@@ -499,12 +499,25 @@ public class CoreTests
         Assert.IsFalse(g.Move(false,root,empty));
         Assert.AreEqual(before,g.Save());
         Assert.IsTrue(g.Move(true,0,empty));
-        Assert.IsTrue(g.CanMoveBoard(empty));
-        Assert.IsTrue(g.Move(false,empty,other));
+        Assert.IsFalse(g.CanMoveBoard(empty));
+        Assert.IsTrue(g.PuzzleMistake);
+        Assert.IsTrue(g.IsOver);
+        Assert.IsFalse(g.Move(false,empty,other));
         Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
         Assert.AreEqual(g.Save(),copy.Save());
-        Assert.IsTrue(copy.IsFixed(root));
-        Assert.IsTrue(copy.CanMoveBoard(other));
+        Assert.IsTrue(copy.PuzzleMistake);
+        Assert.IsTrue(copy.IsOver);
+        Assert.IsFalse(copy.CanMoveBoard(empty));
+    }
+    [Test] public void ClassicAndSprintStillAllowBoardRelocation()
+    {
+        foreach(bool risk in new[]{true,false})
+        {
+            var g=new Game(42,risk);
+            Assert.IsTrue(g.Move(true,0,0));
+            Assert.IsTrue(g.CanMoveBoard(0));
+            Assert.IsTrue(g.Move(false,0,1));
+        }
     }
     [Test] public void PuzzleRootUnlocksOnlyAfterClear()
     {
