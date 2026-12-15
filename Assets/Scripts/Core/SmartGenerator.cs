@@ -12,9 +12,9 @@ namespace Within.Core
             foreach(var p in board)if(p!=null)occupied++;
             // Breathing room early, periodic recovery windows later. Risky runs
             // still have unassisted draws, but never during the opening or a recovery draw.
-            bool opening=score<200&&occupied<8;
-            bool recovery=occupied>=8&&next()%100<(risky?25u:55u);
-            uint rawChance=(uint)(15+level*20+(occupied>=12?15:0));
+            bool opening=score<200&&occupied<board.Length/2;
+            bool recovery=occupied>=board.Length/2&&next()%100<(risky?25u:55u);
+            uint rawChance=(uint)(15+level*20+(occupied>=board.Length*3/4?15:0));
             int attempts=risky&&!opening&&!recovery&&next()%100<rawChance?1:6;
             if((opening&&next()%100<60u)||recovery)
             {
@@ -112,30 +112,31 @@ namespace Within.Core
         {
             var roots = new List<Piece>();
             foreach(var p in board) if(p!=null)roots.Add(p);
-            var memo = new Dictionary<(ulong,ulong),int>();
+            var memo = new Dictionary<(ulong,ulong,ulong),int>();
             int budget = 800;
             return Search(roots,tray,0,board.Length,memo,ref budget);
         }
-        // 60 piece codes, 16 slots: two 64-bit words, no collisions.
-        private static (ulong,ulong) StateKey(List<Piece> roots,int mask)
+        // 60 piece codes, 25 slots: three 64-bit words, no collisions.
+        private static (ulong,ulong,ulong) StateKey(List<Piece> roots,int mask)
         {
-            Span<int> codes=stackalloc int[16];
+            Span<int> codes=stackalloc int[Game.BoardSize];
             int count=0;
             foreach(var p in roots)
             {
                 int code=1+(int)p.Shape*10+p.Outer*(p.Outer+1)/2+p.Inner;
                 int j=count++;
-                while(j>0 && codes[j-1]>code){codes[j]=codes[j-1];j--;}
+                while(j>0&&codes[j-1]>code){codes[j]=codes[j-1];j--;}
                 codes[j]=code;
             }
-            ulong lo=(ulong)mask,hi=0;
+            ulong lo=(ulong)mask,mid=0,hi=0;
             for(int i=0;i<count;i++)
                 if(i<8)lo|=(ulong)codes[i]<<(4+7*i);
-                else hi|=(ulong)codes[i]<<(7*(i-8));
-            return (lo,hi);
+                else if(i<17)mid|=(ulong)codes[i]<<(7*(i-8));
+                else hi|=(ulong)codes[i]<<(7*(i-17));
+            return (lo,mid,hi);
         }
         private static int Search(List<Piece> roots,Piece[] tray,int mask,int capacity,
-            Dictionary<(ulong,ulong),int> memo,ref int budget)
+            Dictionary<(ulong,ulong,ulong),int> memo,ref int budget)
         {
             int used=0; for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
             int best=used*100 + (capacity-roots.Count)*4;
