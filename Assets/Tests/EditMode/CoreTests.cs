@@ -180,28 +180,29 @@ public class CoreTests
 
     [Test] public void GameplayThemesShuffleWithoutAdjacentRepeats()
     {
+        long[] thresholds={15,35,60,90,125,165,205,245,285,325};
         for(uint seed=1;seed<=20;seed++)
         {
             var seen=new System.Collections.Generic.HashSet<int>();
-            Assert.AreEqual(0,GameplayThemeCycle.Index(499,true,seed));
-            for(int stage=1;stage<=9;stage++)
+            Assert.AreEqual(0,GameplayThemeCycle.Index(14,true,seed));
+            for(int i=0;i<9;i++)
             {
-                long score=stage*500L;
-                int index=GameplayThemeCycle.Index(score,true,seed);
+                long clears=thresholds[i];
+                int index=GameplayThemeCycle.Index(clears,true,seed);
                 Assert.That(index,Is.InRange(1,9));
                 Assert.IsTrue(seen.Add(index));
-                Assert.AreEqual(index,GameplayThemeCycle.Index(score+499,true,seed));
-                Assert.AreEqual(0,GameplayThemeCycle.Index(score,false,seed));
+                Assert.AreEqual(index,GameplayThemeCycle.Index(thresholds[i+1]-1,true,seed));
+                Assert.AreEqual(0,GameplayThemeCycle.Index(clears,false,seed));
+                Assert.AreEqual(i+1,GameplayThemeCycle.Stage(clears));
             }
-            Assert.AreEqual(GameplayThemeCycle.Index(500,true,seed),GameplayThemeCycle.Index(5000,true,seed));
+            Assert.AreEqual(GameplayThemeCycle.Index(15,true,seed),GameplayThemeCycle.Index(325,true,seed));
         }
     }
-    [Test] public void GameplayThemeSelectionHandlesScoreLimits()
+    [Test] public void GameplayThemeSelectionHandlesClearLimits()
     {
         Assert.AreEqual(0,GameplayThemeCycle.Index(-1,true));
         Assert.AreEqual(0,GameplayThemeCycle.Index(long.MaxValue,false));
-        int index=GameplayThemeCycle.Index(long.MaxValue,true);
-        Assert.That(index,Is.InRange(0,GameplayThemeCycle.Count-1));
+        Assert.That(GameplayThemeCycle.Index(long.MaxValue,true),Is.InRange(1,GameplayThemeCycle.Count-1));
     }
 
     [TestCase(true)]

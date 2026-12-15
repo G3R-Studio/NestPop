@@ -26,7 +26,21 @@ namespace Within.Presentation
         private bool sprintSession;
         private int dailyWins,sprintWins;
         private bool automaticThemes=true, reducedEffects, highContrast;
-        private long resetThemeStage=-1;
+        private int themeResetClears;
+        private string ThemeKey=>mode==Mode.Classic?"innest.theme.classic":mode==Mode.Daily?"innest.theme.puzzle":"innest.theme.sprint";
+        private int MatchClears=>mode==Mode.Classic?(stats!=null&&stats.active?stats.current.clears:0):challengeSummary.clears;
+        private void LoadThemeProgress(bool fresh)
+        {
+            themeResetClears=fresh?0:Mathf.Clamp(PlayerPrefs.GetInt(ThemeKey+".resetClears",0),0,MatchClears);
+            themeSeed=fresh?NewSessionSeed():unchecked((uint)PlayerPrefs.GetInt(ThemeKey+".seed",0));
+            if(themeSeed==0)themeSeed=NewSessionSeed();
+            SaveThemeProgress();
+        }
+        private void SaveThemeProgress()
+        {
+            PlayerPrefs.SetInt(ThemeKey+".resetClears",themeResetClears);
+            PlayerPrefs.SetInt(ThemeKey+".seed",unchecked((int)themeSeed));
+        }
         private MatchRecord challengeSummary=new MatchRecord();
         private readonly Queue<int> achievementQueue=new Queue<int>();
         private int achievementMask, activeAchievement=-1;
@@ -36,7 +50,7 @@ namespace Within.Presentation
         private int themeTarget;
         private uint themeSeed=1;
         private float themeChangedAt=-10;
-        private const float ThemeTransitionDuration=1.35f;
+        private const float ThemeTransitionDuration=1.65f;
         private GameplayPalette themeFrom,themeCurrent;
         private RawImage backgroundImage;
 
@@ -266,7 +280,8 @@ namespace Within.Presentation
             PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
             PlayerPrefs.DeleteKey("innest.fx.shake");
             highContrast=PlayerPrefs.GetInt("innest.highContrast",0)!=0;
-            resetThemeStage=PlayerPrefs.GetInt("innest.theme.resetStage",-1);
+            LoadThemeProgress(!hasSession);
+            PlayerPrefs.DeleteKey("innest.theme.resetStage");
             achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
             yield return StartCoroutine(PrewarmAchievements());
@@ -365,7 +380,7 @@ namespace Within.Presentation
         {
             if(mode!=Mode.Classic){StartChallenge(mode,true);return;}
             if(stats.active && game!=null)stats.Finish(game.Score,true);
-            stats.Start();checkpoint=0;resetThemeStage=-1;PlayerPrefs.SetInt("innest.theme.resetStage",-1);
+            stats.Start();checkpoint=0;LoadThemeProgress(true);
             game = new Game(NewSessionSeed());
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;recordCelebrated=false;
@@ -401,7 +416,7 @@ namespace Within.Presentation
         private void StartChallenge(Mode next,bool restart=false)
         {
             if(mode==Mode.Classic){Persist();classicGame=game;classicOver=over;classicSession=hasSession;}
-            mode=next;resetThemeStage=-1;bool freshRun=false;
+            mode=next;bool freshRun=false;
             if(next==Mode.Daily)
             {
                 puzzleLevel=dailyWins+1;
@@ -424,6 +439,7 @@ namespace Within.Presentation
             challengeSummary=new MatchRecord();
             if(!freshRun)
                 try{challengeSummary=JsonUtility.FromJson<MatchRecord>(PlayerPrefs.GetString(next==Mode.Daily?"innest.puzzle.summary":"innest.sprint.summary",""))??new MatchRecord();}catch(System.ArgumentException){}
+            LoadThemeProgress(freshRun);
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
             SaveChallenge();Navigate(over?Page.End:Page.Play);
@@ -434,15 +450,15 @@ namespace Within.Presentation
             if(mode!=Mode.Classic)
             {
                 game=classicGame;over=classicOver;hasSession=classicSession;classicGame=null;mode=Mode.Classic;
-                moveTarget=flash=-1;moveTime=-10;resetThemeStage=PlayerPrefs.GetInt("innest.theme.resetStage",-1);
+                moveTarget=flash=-1;moveTime=-10;LoadThemeProgress(!hasSession);
             }
             Navigate(Page.Home);
         }
         private int Clears=>stats.totalClears+(stats.active?stats.current.clears:0);
         private int DesiredGameplayTheme()
         {
-            return page==Page.Play&&!InLesson&&game!=null
-                ? (game.Score/GameplayThemeCycle.PointsPerTheme==resetThemeStage?0:GameplayThemeCycle.Index(game.Score,automaticThemes,themeSeed)):0;
+            return page==Page.Play&&!InLesson&&!over&&game!=null
+                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchClears-themeResetClears),automaticThemes,themeSeed):0;
         }
         private void SnapTheme()
         {
@@ -454,7 +470,8 @@ namespace Within.Presentation
         }
         private bool TickTheme(float now)
         {
-            int target=DesiredGameplayTheme();
+            int target=page==Page.Play&&over?themeTarget:DesiredGameplayTheme();
+            if(target!=themeTarget&&page==Page.Play&&(source>=0||now-moveTime<.85f))target=themeTarget;
             if(target!=themeTarget)
             {
                 themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
@@ -488,8 +505,8 @@ namespace Within.Presentation
         private void ResetCurrentTheme()
         {
             if(game==null)return;
-            resetThemeStage=game.Score/GameplayThemeCycle.PointsPerTheme;
-            if(mode==Mode.Classic)PlayerPrefs.SetInt("innest.theme.resetStage",(int)System.Math.Min(int.MaxValue,resetThemeStage));
+            themeResetClears=MatchClears;
+            SaveThemeProgress();
             PlayerPrefs.Save();SnapTheme();
         }
         private void SaveComfort()
@@ -1732,7 +1749,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+                (page==Page.Play&&(DesiredGameplayTheme()!=themeTarget||ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;

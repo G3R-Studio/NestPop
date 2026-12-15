@@ -3,11 +3,18 @@ namespace Within.Core
     // Independent cosmetic shuffle: never consumes the piece generator's random stream.
     public static class GameplayThemeCycle
     {
-        public const int PointsPerTheme=500, Count=10;
-        public static int Index(long score,bool automatic,uint seed=1)
+        public const int Count=10;
+        private static readonly int[] Thresholds={15,35,60,90,125};
+        public static long Stage(long clears)
         {
-            if(!automatic||score<PointsPerTheme)return 0;
-            long stage=score/PointsPerTheme;
+            for(int i=0;i<Thresholds.Length;i++)if(clears<Thresholds[i])return i;
+            return 5+(clears-125)/40;
+        }
+        public static int Index(long clears,bool automatic,uint seed=1)
+        {
+            if(!automatic)return 0;
+            long stage=Stage(clears);
+            if(stage==0)return 0;
             // Each run visits all nine non-default palettes in a seeded permutation.
             uint h=seed==0?1u:seed;
             h^=h>>16;h=unchecked(h*0x7feb352du);h^=h>>15;
