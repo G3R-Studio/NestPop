@@ -19,7 +19,7 @@ namespace Within.Editor
             {
                 float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1;
                 Color bg=Color.Lerp(new Color32(49,62,81,255),new Color32(56,83,91,255),(v+1)*.5f);
-                float d=(Mathf.Max(Mathf.Abs(u),Mathf.Abs(v))+.16f*Mathf.Min(Mathf.Abs(u),Mathf.Abs(v)))/.78f;
+                float d=(Mathf.Max(Mathf.Abs(u),Mathf.Abs(v)))/.78f;
                 for(int j=0;j<3;j++)
                 {
                     float edge=Mathf.Min(radii[j]-d,d-(radii[j]-.15f));
