@@ -119,7 +119,7 @@ namespace Within.Presentation
         private CanvasGroup pageGroup;
         private Font uiFont, mediumFont, boldFont, blackFont, fallbackFont;
         private enum FontWeight { Regular, Medium, Bold, Black }
-        private Texture2D raisedTexture,recessedTexture,buttonReflection,buttonLighting;
+        private Texture2D raisedTexture,recessedTexture,buttonReflection;
         private Sprite roundedSprite,raisedSprite,recessedSprite;
         private enum Relief { Flat, Raised, Recessed }
         private readonly List<RawImage> images=new List<RawImage>();
@@ -670,23 +670,6 @@ namespace Within.Presentation
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
-        private static Texture2D MakeButtonLighting()
-        {
-            const int n=64;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[n*n];
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float v=(y+.5f)/n;
-                float side=Mathf.SmoothStep(0f,1f,Mathf.Min(x+.5f,n-x-.5f)/8f);
-                float edge=Mathf.Clamp01(Mathf.Min(y+.5f,n-y-.5f)/3f);
-                float shade=v>.5f?(v-.5f)*.22f:(.5f-v)*.28f;
-                byte tone=v>.5f?(byte)255:(byte)0;
-                pixels[y*n+x]=new Color32(tone,tone,tone,(byte)Mathf.RoundToInt(255f*shade*side*edge));
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
-        }
         private static Texture2D MakeGlow()
         {
             const int n=96;
@@ -889,7 +872,7 @@ namespace Within.Presentation
             boldFont=Resources.Load<Font>("Fonts/Rubik-Bold")??uiFont;
             blackFont=Resources.Load<Font>("Fonts/Rubik-Black")??boldFont;
             raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);
-            buttonReflection=MakeButtonReflection();buttonLighting=MakeButtonLighting();
+            buttonReflection=MakeButtonReflection();
             roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
@@ -1303,7 +1286,6 @@ namespace Within.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.66f,buttonFace.g*.66f,buttonFace.b*.66f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            Fill(new Rect(r.x+3f,r.y+2f,r.width-6f,r.height-4f),Color.white,buttonLighting);
             float spec=Mathf.Clamp(r.height*.17f,5f,8f);
             Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
             if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
@@ -1903,7 +1885,7 @@ namespace Within.Presentation
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
-            if(buttonReflection!=null)Destroy(buttonReflection);if(buttonLighting!=null)Destroy(buttonLighting);
+            if(buttonReflection!=null)Destroy(buttonReflection);
 
 
             if(menuGradient!=null)Destroy(menuGradient);
