@@ -57,7 +57,7 @@ namespace Within.Presentation
         private bool appPaused;
         private bool sound = true, vibration = true;
         private bool learned;
-        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Themes }
+        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Themes, Splash }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -86,7 +86,7 @@ namespace Within.Presentation
 
         private string T(string en,string ru)=>russian?ru:en;
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, backdrop, tile, glow;
+        private Texture2D panel, backdrop, tile, glow, brandMark;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -130,11 +130,13 @@ namespace Within.Presentation
             dailyWins=PlayerPrefs.GetInt("innest.daily.wins",0);sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
             long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
             theme=Mathf.Clamp(PlayerPrefs.GetInt("innest.theme",0),0,2);if(!ThemeUnlocked(theme))theme=0;
+            brandMark=MakeBrandMark();
             BuildCanvas();ApplyTheme();
-            Navigate(Page.Home);
+            Navigate(Page.Splash);
         }
         private void Update()
         {
+            if(page==Page.Splash && Time.unscaledTime-pageEntered>=1.8f)Navigate(Page.Home);
             HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
@@ -353,6 +355,30 @@ namespace Within.Presentation
                 Fill(Around(p,24),new Color(1,1,1,.7f),glow);
                 Fill(Around(p,8),Color.white,panel);
             }
+        }
+        private static Texture2D MakeBrandMark()
+        {
+            const int n=256;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1;
+                float d=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v))+.16f*Mathf.Min(Mathf.Abs(u),Mathf.Abs(v));
+                Color col=Color.clear;
+                float[] radii={.82f,.57f,.32f};
+                for(int j=0;j<3;j++)
+                {
+                    float edge=Mathf.Min(radii[j]-d,d-(radii[j]-.15f));
+                    float alpha=Mathf.Clamp01(edge*n/2);
+                    if(alpha>0){col=Colors[3-j];col.a=alpha;}
+                }
+                float core=Mathf.Clamp01((.12f-d)*n/2);
+                if(core>0){col=Colors[0];col.a=core;}
+                pixels[y*n+x]=col;
+            }
+            t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakePanel()
         {
@@ -820,13 +846,22 @@ namespace Within.Presentation
         }
         private void DrawMenu()
         {
+            if(page==Page.Splash)
+            {
+                float t=Time.unscaledTime-pageEntered;
+                float opacity=Ease(t/.45f)*(1-Mathf.SmoothStep(0,1,(t-1.35f)/.45f));
+                Fill(Around(new Vector2(180,270),100),new Color(1,1,1,opacity),brandMark);
+                Label(new Rect(0,335,360,58),"G3R-STUDIO",TextStyle(30,Ink,true),opacity);
+                Label(new Rect(0,393,360,28),T("INDEPENDENT GAMES","НЕЗАВИСИМЫЕ ИГРЫ"),smallCaps,opacity);
+                return;
+            }
             DrawDecorations();
             Label(new Rect(0,25,360,50),"innest",wordmark);
             if(page==Page.Home)
             {
                 float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
                 Card(new Rect(98,89,164,164),new Color32(64,85,101,255));
-                DrawPiece(logo,Around(new Vector2(180,171),145*pulse));
+                Fill(Around(new Vector2(180,171),145*pulse),Color.white,brandMark);
                 Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
                 Card(new Rect(40,305,280,103),Surface);
                 Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
@@ -1021,6 +1056,7 @@ namespace Within.Presentation
         {
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(roundedTexture!=null)Destroy(roundedTexture);
+            if(brandMark!=null)Destroy(brandMark);
             if(panel!=null)Destroy(panel);
             if(backdrop!=null)Destroy(backdrop);
             if(tile!=null)Destroy(tile);
