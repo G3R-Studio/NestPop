@@ -1,21 +1,20 @@
-# WITHIN
+# INNEST
 
-G3R-Studio — самостоятельная бесконечная мобильная головоломка о вложении геометрических объектов.
+G3R-Studio — офлайн-головоломка о вложении геометрических фигур. Репозиторий исторически называется WITHIN.
 
-## Vision
-Вкладывай фигуры и целые конструкции друг в друга, освобождай пространство и улучшай рекорд. Без таймера, обязательного интернета и принудительного проигрыша.
+## Текущая версия: 0.9.6
 
-## Technology
-Unity 6, C#, Android/iOS, portrait, offline-first. Exact editor version will be pinned when the Unity project is initialized.
+Поле 4×4, три фигуры в лотке, шесть форм, очки за объединения, восстановительные комбинации и автоматическая смена тем. Классика, ежедневное испытание и спринт. Unity 6000.6.1f1, C#, Android ARM64, портретный режим. iOS пока не проверена.
 
-## Documentation
-- [Game design](Documentation/GDD.md)
-- [Architecture](Documentation/ARCHITECTURE.md)
-- [Roadmap](Documentation/ROADMAP.md)
+## Сборка
 
-## Status
-Pre-production. No playable Unity build yet.
+В Unity: INNEST > Android > Build Beta APK. Файл Builds/Android/INNEST-0.9.6-beta.apk. Version code 15. Подписанный AAB требует локальных параметров подписи (см. чеклист). Не хранить секреты в Git.
 
-## Current beta: 0.9.5
+## Документация
 
-4×4 board, three-piece tray, six shapes, partial merge scoring, seeded risk profiles and recovery draws. Android version code 14. See Documentation/DEVELOPMENT_PLAN.md and Documentation/RELEASE_CHECKLIST.md for pending verification.
+- [План разработки](Documentation/DEVELOPMENT_PLAN.md)
+- [Чеклист релиза](Documentation/RELEASE_CHECKLIST.md)
+- [Описание магазина](Documentation/STORE_LISTING.md)
+- [Проект политики конфиденциальности](Documentation/PRIVACY_POLICY_DRAFT.md)
+
+Статус: подготовка кандидата. Компиляция, тесты и сборка 0.9.6 ещё не подтверждены.
