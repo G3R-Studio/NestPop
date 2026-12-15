@@ -8,39 +8,44 @@ namespace Within.Core
     {
         public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false)
         {
-            int level=Difficulty(score),shapes=AvailableShapes(score),occupied=0;
+            int shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
-            // Breathing room early, periodic recovery windows later. Risky runs
-            // still have unassisted draws, but never during the opening or a recovery draw.
-            bool opening=score<200&&occupied<board.Length/2;
-            bool recovery=occupied>=board.Length/2&&next()%100<(risky?25u:55u);
-            uint rawChance=(uint)(15+level*20+(occupied>=board.Length*3/4?15:0));
-            int attempts=risky&&!opening&&!recovery&&next()%100<rawChance?1:6;
-            if((opening&&next()%100<60u)||recovery)
+            // One mutually exclusive draw policy. No guaranteed playable fallback.
+            // A random tray is never corrected based on the board.
+            var chances=DrawChances(score,occupied,board.Length,risky);
+            uint roll=next()%100;
+            if(roll<(uint)chances.recovery)
             {
                 var helpful=BuildRecovery(board,next,shapes);
                 if(helpful!=null)return helpful;
+                return RandomTray(next,shapes);
             }
-            Piece[] chosen=null;
-            int chosenValue=int.MaxValue;
-            for(int attempt=0;attempt<attempts;attempt++)
+            var first=RandomTray(next,shapes);
+            if(roll>=(uint)(chances.recovery+chances.guided))return first;
+            // Occasional mild assistance: compare at most two random trays.
+            var second=RandomTray(next,shapes);
+            int a=Evaluate(board,first),b=Evaluate(board,second);
+            return b>a?second:first;
+        }
+
+        public static (int recovery,int guided) DrawChances(long score,int occupied,int capacity,bool risky)
+        {
+            int level=Difficulty(score);
+            if(score<200&&occupied<capacity/2)return (risky?30:40,25);
+            int recovery=occupied>=capacity/2?Math.Max(3,(risky?7:14)-level*2):0;
+            int guided=Math.Max(5,(risky?20:30)-level*5);
+            return (recovery,guided);
+        }
+
+        private static Piece[] RandomTray(Func<uint> next,int shapes)
+        {
+            var tray=new Piece[Game.TraySize];
+            for(int i=0;i<tray.Length;i++)
             {
-                var candidate=new Piece[Game.TraySize];
-                for(int i=0;i<candidate.Length;i++)
-                {
-                    int n=(int)(next()%(uint)(shapes*4));
-                    candidate[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
-                }
-                if(attempts==1)return candidate;
-                int value=Evaluate(board,candidate);
-                // Prefer constrained but playable sets; if none exist, keep the first random draw.
-                if(chosen==null){chosen=candidate;chosenValue=value;}
-                if(value>=(Game.TraySize*100+30)&&(chosenValue<(Game.TraySize*100+30)||value<chosenValue))
-                {chosen=candidate;chosenValue=value;}
+                int n=(int)(next()%(uint)(shapes*4));
+                tray[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
             }
-            if(!risky&&chosenValue<(Game.TraySize*100+30))
-                return BuildRecovery(board,next,shapes)??chosen;
-            return chosen;
+            return tray;
         }
 
         // Build a concrete sequence on a scratch board. Favor finishing stacks,
