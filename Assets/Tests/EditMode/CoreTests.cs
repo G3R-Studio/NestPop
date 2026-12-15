@@ -84,15 +84,7 @@ public class CoreTests
         Assert.IsNull(restored);
     }
 
-    [Test] public void LegacyBoardMigrates()
-    {
-        Assert.IsTrue(Game.TryLoad("1;7;100;0;-,-,-,-,0:1:1,-,-,-,-;0:0:0,1:3:3,2:2:2",out var game));
-        Assert.AreEqual(16,Game.BoardSize);
-        Assert.AreEqual(3,Game.TraySize);
-        Assert.AreEqual(100,game.Score);
-        Assert.IsNotNull(game.Board(5));
-        Assert.IsTrue(game.Save().StartsWith("8;"));
-    }
+
     [TestCase(0,3)]
     [TestCase(499,3)]
     [TestCase(500,4)]
@@ -150,18 +142,18 @@ public class CoreTests
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
         b[0]="0:3:2";b[1]="0:1:0";
-        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0",out var g));
+        Assert.IsTrue(Game.TryLoad("8;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;0;-;0",out var g));
         Assert.IsFalse(g.IsOver);Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(100,g.Score);Assert.IsNull(g.Board(1));Assert.IsNull(g.Board(0));
     }
     [Test] public void FullBoardWithoutMergeIsOver()
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
-        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0",out var g));
+        Assert.IsTrue(Game.TryLoad("8;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;0;-;0",out var g));
         Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(true,0,0));Assert.AreEqual(before,g.Save());
     }
     [Test] public void ScoreSaturatesInsteadOfOverflowing()
     {
-        Assert.IsTrue(Game.TryLoad("3;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2,0:3:3",out var g));
+        Assert.IsTrue(Game.TryLoad("8;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(long.MaxValue,g.Score);Assert.AreEqual(int.MaxValue,g.Combo);
     }
     [Test] public void SnapshotIsIndependentOfCulture()
@@ -299,7 +291,7 @@ public class CoreTests
 
     [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
     {
-        Assert.IsTrue(Game.TryLoad("6;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0",out var g));
+        Assert.IsTrue(Game.TryLoad("8;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(30,g.Score);
@@ -322,22 +314,8 @@ public class CoreTests
         Assert.AreEqual(3,layers.Count);
     }
 
-    [Test] public void FourPieceSaveMigratesWithoutLosingExtraPiece()
-    {
-        var b=new string[16];for(int i=0;i<b.Length;i++)b[i]="-";
-        Assert.IsTrue(Game.TryLoad("4;42;100;0;"+string.Join(",",b)+";0:0:0,1:1:1,2:2:2,0:3:3;1",out var g));
-        Assert.AreEqual(100,g.Score);Assert.IsTrue(g.RiskySession);
-        Assert.AreEqual("0:3:3",g.Board(0).ToString());
-        Assert.AreEqual("2:2:2",g.Tray(2).ToString());
-    }
-    [Test] public void FiveByFiveSaveMigratesWhenPiecesFit()
-    {
-        var b=new string[25];for(int i=0;i<b.Length;i++)b[i]="-";
-        b[24]="0:3:3";b[6]="1:1:1";
-        Assert.IsTrue(Game.TryLoad("5;42;100;0;"+string.Join(",",b)+";0:0:0,1:1:1,2:2:2,-;0",out var g));
-        Assert.AreEqual("1:1:1",g.Board(5).ToString());
-        Assert.AreEqual("0:3:3",g.Board(0).ToString());
-    }
+
+
 
     [Test] public void InvalidMovesNeverChangeSnapshot()
     {
@@ -354,18 +332,13 @@ public class CoreTests
     {
         var board=new string[16];for(int i=0;i<board.Length;i++)board[i]="-";
         board[0]="0:3:1";board[1]="1:3:1";
-        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0",out var g));
+        Assert.IsTrue(Game.TryLoad("8;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(100,g.Score);
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(300,g.Score);Assert.AreEqual(2,g.Combo);
         Assert.IsTrue(g.Move(true,2,2));Assert.AreEqual(0,g.Combo);
     }
 
-    [Test] public void OverfilledLegacyBoardIsRejectedWithoutTruncation()
-    {
-        var board=new string[25];for(int i=0;i<board.Length;i++)board[i]="0:3:3";
-        Assert.IsFalse(Game.TryLoad("5;42;100;0;"+string.Join(",",board)+";0:0:0,1:1:1,2:2:2,-;0",out var g));
-        Assert.IsNull(g);
-    }
+
 
     [TestCase(1u)]
     [TestCase(5u)]
@@ -499,5 +472,17 @@ public class CoreTests
         Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
         Assert.AreEqual(g.Save(),copy.Save());
         Assert.AreEqual(g.DailyRemaining,copy.DailyRemaining);
+    }
+    [TestCase("1")]
+    [TestCase("3")]
+    [TestCase("4")]
+    [TestCase("5")]
+    [TestCase("6")]
+    [TestCase("7")]
+    public void OlderSnapshotVersionsAreRejected(string version)
+    {
+        string current=new Game(42).Save();
+        Assert.IsFalse(Game.TryLoad(version+current.Substring(current.IndexOf(';')),out var game));
+        Assert.IsNull(game);
     }
 }

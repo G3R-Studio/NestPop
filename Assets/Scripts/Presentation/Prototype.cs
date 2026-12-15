@@ -246,7 +246,7 @@ namespace Within.Presentation
             dailyWins=PlayerPrefs.GetInt("innest.daily.wins",0);sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
             long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
-            sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1&&PlayerPrefs.GetInt("innest.sprint.format",0)==1;
+            sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
             automaticThemes=PlayerPrefs.GetInt("innest.autoThemes",1)!=0;
             bootProgress=1;bootReady=true;
             yield return null;
@@ -369,7 +369,6 @@ namespace Within.Presentation
                 sprintSession=!over;
                 PlayerPrefs.SetInt("innest.sprint.active",sprintSession?1:0);
                 PlayerPrefs.SetInt("innest.sprint.moves",sprintMoves);
-                PlayerPrefs.SetInt("innest.sprint.format",1);
                 PlayerPrefs.SetInt("innest.sprint.level",sprintWon?Mathf.Min(sprintLevel+1,1000000):sprintLevel);
                 PlayerPrefs.SetFloat("innest.sprint.seconds",sprintSeconds);
                 PlayerPrefs.SetString("innest.sprint.save",game.Save());
@@ -467,11 +466,11 @@ namespace Within.Presentation
         }
         // Fixed scenarios use the same validated snapshot and move rules as normal play.
         private static readonly string[] LessonBoards={
-            "-,-,-,-,-,-,-,-,-",
-            "-,-,-,-,0:1:1,-,-,-,-",
-            "1:3:2,-,-,-,1:1:0,-,-,-,-",
-            "-,-,-,-,2:3:1,-,-,-,-",
-            "0:3:1,1:2:2,2:3:2,1:0:0,2:1:1,0:2:2,2:0:0,1:3:3,0:1:1"
+            "-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-",
+            "-,-,-,-,-,0:1:1,-,-,-,-,-,-,-,-,-,-",
+            "1:3:2,-,-,-,-,1:1:0,-,-,-,-,-,-,-,-,-,-",
+            "-,-,-,-,-,2:3:1,-,-,-,-,-,-,-,-,-,-",
+            "0:3:1,1:2:2,2:3:2,3:1:1,1:0:0,2:1:1,0:2:2,4:2:2,2:0:0,1:3:3,0:1:1,5:1:1,4:2:2,5:3:3,3:0:0,4:0:0"
         };
         private static readonly string[] LessonTrays={
             "0:3:3,1:2:2,2:1:1",
@@ -490,8 +489,7 @@ namespace Within.Presentation
         private void LoadLesson(int step)
         {
             string board=LessonBoards[step];
-            if(step==4)board="0:3:1,1:2:2,2:3:2,3:1:1,1:0:0,2:1:1,0:2:2,4:2:2,2:0:0,1:3:3,0:1:1,5:1:1,4:2:2,5:3:3,3:0:0,4:0:0";
-            string snapshot=step==4?"3;7;0;0;"+board+";"+LessonTrays[step]+",-":"1;7;0;0;"+board+";"+LessonTrays[step];
+            string snapshot="8;7;0;0;"+board+";"+LessonTrays[step]+";0;0;0;-;0";
             if(!Game.TryLoad(snapshot,out var demo)){EndTutorial(false);return;}
             lesson=step;game=demo;over=false;source=hover=flash=moveTarget=-1;
             moving=completed=destinationBefore=null;moveTime=-10;

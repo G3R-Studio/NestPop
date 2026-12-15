@@ -113,60 +113,30 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                bool puzzleFormat=f[0]=="8";
-                bool latest=puzzleFormat||f[0]=="7";
-                bool current=latest||f[0]=="4"||f[0]=="5"||f[0]=="6";
-                if(current?f.Length!=(puzzleFormat?11:latest?9:7):(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
-                if(current&&f[6]!="0"&&f[6]!="1")return false;
+                if(f.Length!=11||f[0]!="8"||(f[6]!="0"&&f[6]!="1"))return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
-                restored.RiskySession=current&&f[6]=="1";
-                if(latest)
-                {
-                    restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
-                    restored.trapChance=int.Parse(f[8],CultureInfo.InvariantCulture);
-                    if(restored.refillCount<0||(restored.trapChance!=0&&restored.trapChance!=4&&restored.trapChance!=8))return false;
-                }
-                // Old saves lack a session policy; leave deliberate traps disabled for them.
+                restored.RiskySession=f[6]=="1";
+                restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
+                restored.trapChance=int.Parse(f[8],CultureInfo.InvariantCulture);
+                if(restored.refillCount<0||(restored.trapChance!=0&&restored.trapChance!=4&&restored.trapChance!=8))return false;
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
-                bool legacy=f[0]=="1";
-                int width=legacy?3:f[0]=="5"?5:4;
-                int oldTray=legacy||f[0]=="6"||latest?3:4;
-                if(b.Length!=width*width||t.Length!=oldTray)return false;
-                var overflow=new List<Piece>();
-                for(int i=0;i<b.Length;i++)
-                {
-                    var p=Decode(b[i]);
-                    int row=i/width,col=i%width;
-                    if(row<BoardWidth&&col<BoardWidth)restored.board[row*BoardWidth+col]=p;
-                    else if(p!=null)overflow.Add(p);
-                }
-                int slot=0;
-                for(int i=0;i<t.Length;i++)
+                if(b.Length!=BoardSize||t.Length!=TraySize)return false;
+                for(int i=0;i<BoardSize;i++)restored.board[i]=Decode(b[i]);
+                for(int i=0;i<TraySize;i++)
                 {
                     var p=Decode(t[i]);
                     if(p!=null&&p.Outer!=p.Inner)return false;
-                    if(oldTray==TraySize)restored.tray[i]=p;
-                    else if(p!=null)
-                    {
-                        if(slot<TraySize)restored.tray[slot++]=p;
-                        else overflow.Add(p);
-                    }
+                    restored.tray[i]=p;
                 }
-                foreach(var p in overflow)
-                {
-                    int empty=Array.IndexOf(restored.board,null);
-                    if(empty<0)return false; // cannot shrink without losing pieces
-                    restored.board[empty]=p;
-                }
-                if(puzzleFormat&&f[9]!="-")
+                if(f[9]!="-")
                 {
                     restored.dailySupply=f[9].Split(',').Select(Decode).ToArray();
                     restored.dailyCursor=int.Parse(f[10],CultureInfo.InvariantCulture);
                     if(restored.dailySupply.Length>36||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
                     if(restored.tray.All(p=>p==null)&&restored.dailyCursor!=restored.dailySupply.Length)return false;
                 }
-                else if(restored.tray.All(p=>p==null))return false;
+                else if(f[10]!="0"||restored.tray.All(p=>p==null))return false;
                 game=restored;return true;
             }
             catch(FormatException){return false;}
