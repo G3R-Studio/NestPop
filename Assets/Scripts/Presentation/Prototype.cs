@@ -37,7 +37,6 @@ namespace Within.Presentation
         
         private float checkpoint;
         private float saveDue=-1;
-        private float bootProgress;
         private bool bootReady;
         
         private int activeFinger=-1;
@@ -144,10 +143,10 @@ namespace Within.Presentation
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, glow, gear, menuGradient;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
-        private TypeStyle smallCaps, comboStyle;
+        private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
-        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Edge=new Color32(162,112,92,255), Accent=new Color32(113,235,174,255);
+        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Accent=new Color32(113,235,174,255);
         private static readonly Color ButtonColor=new Color32(112,75,64,255);
         private struct GameplayPalette
         {
@@ -227,24 +226,21 @@ namespace Within.Presentation
             for(int n=0;n<4;n++)
             {
                 sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
-                bootProgress=.70f*(n+1)/24f;
                 yield return null;
             }
             while(Time.unscaledTime-pageEntered<.85f||appPaused)yield return null;
             Navigate(Page.Splash);
             yield return null;
-            int loaded=4;
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
                 if(s==(int)Shape.Square)continue;
                 sprites[s,n]=MakeShape((Shape)s,n);
-                loaded++;bootProgress=.70f*loaded/24f;
                 yield return null;
             }
             yield return null;
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
-            BuildAudio();bootProgress=.85f;yield return null;
+            BuildAudio();yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
@@ -259,7 +255,7 @@ namespace Within.Presentation
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
             automaticThemes=PlayerPrefs.GetInt("innest.autoThemes",1)!=0;
-            bootProgress=1;bootReady=true;
+            bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
             Navigate(Page.Home);
@@ -808,7 +804,7 @@ namespace Within.Presentation
             dragObject.SetActive(false);
             heading=TextStyle(22,Ink,true);metric=TextStyle(26,Accent,FontWeight.Medium);
             scoreStyle=TextStyle(44,Ink,FontWeight.Black);smallCaps=TextStyle(11,Muted,FontWeight.Medium);
-            comboStyle=TextStyle(14,new Color32(255,215,100,255),FontWeight.Medium);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
+            caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
             if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
             {
                 var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
