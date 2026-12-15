@@ -89,7 +89,8 @@ namespace Within.Presentation
         private float canvasScale=1;
         private RectTransform root;
         private CanvasGroup pageGroup;
-        private Font uiFont;
+        private Font uiFont, mediumFont, boldFont, blackFont, fallbackFont;
+        private enum FontWeight { Regular, Medium, Bold, Black }
         private Texture2D raisedTexture,recessedTexture;
         private Sprite roundedSprite,raisedSprite,recessedSprite;
         private enum Relief { Flat, Raised, Recessed }
@@ -138,7 +139,7 @@ namespace Within.Presentation
         private Texture2D panel, glow, gear, menuGradient, studioTile;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps, comboStyle;
-        private struct TypeStyle { public int size; public Color color; public bool bold; }
+        private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
         private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Edge=new Color32(162,112,92,255), Accent=new Color32(113,235,174,255);
         private static readonly Color ButtonColor=new Color32(112,75,64,255);
@@ -807,7 +808,11 @@ namespace Within.Presentation
             obj.transform.SetParent(transform,false);
             canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;canvas.pixelPerfect=false;
             var scaler=obj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
-            uiFont=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            fallbackFont=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            uiFont=Resources.Load<Font>("Fonts/Rubik-Regular")??fallbackFont;
+            mediumFont=Resources.Load<Font>("Fonts/Rubik-Medium")??uiFont;
+            boldFont=Resources.Load<Font>("Fonts/Rubik-Bold")??uiFont;
+            blackFont=Resources.Load<Font>("Fonts/Rubik-Black")??boldFont;
             raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);
             roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
@@ -831,9 +836,9 @@ namespace Within.Presentation
                 layer.SetActive(false);
             }
             dragObject.SetActive(false);
-            heading=TextStyle(22,Ink,true);metric=TextStyle(26,Accent,true);
-            scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
-            comboStyle=TextStyle(14,new Color32(255,215,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
+            heading=TextStyle(22,Ink,true);metric=TextStyle(26,Accent,FontWeight.Medium);
+            scoreStyle=TextStyle(44,Ink,FontWeight.Black);smallCaps=TextStyle(11,Muted,FontWeight.Medium);
+            comboStyle=TextStyle(14,new Color32(255,215,100,255),FontWeight.Medium);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
             if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
             {
                 var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
@@ -968,7 +973,7 @@ namespace Within.Presentation
             var pos=new Vector2((Mathf.Round(origin.x+r.x*pixelScale)-origin.x)/pixelScale,
                 (Mathf.Round(origin.y-VisualY(r.y)*pixelScale)-origin.y)/pixelScale);
             if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
-            if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
+            var font=ResolveFont(style,value);if(g.font!=font)g.font=font;if(g.text!=value)g.text=value;
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
             // Supersample small UI glyphs and keep large glyphs within a practical atlas size.
             float density=Mathf.Max(1,canvasScale)*1.5f;
@@ -979,7 +984,7 @@ namespace Within.Presentation
             var textSize=new Vector2(r.width*density,r.height*density);
             if(g.rectTransform.sizeDelta!=textSize)g.rectTransform.sizeDelta=textSize;
             if(g.fontSize!=physicalSize)g.fontSize=physicalSize;
-            var fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
+            var fontStyle=ResolveFontStyle(font,style);if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
             if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
             if(!g.resizeTextForBestFit)g.resizeTextForBestFit=true;
 
@@ -993,10 +998,11 @@ namespace Within.Presentation
         {
             if(icon==null){Label(r,value,style);return;}
             float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,240f/Mathf.Max(1,style.size));
+            var font=ResolveFont(style,value);
             var settings=new TextGenerationSettings
             {
-                font=uiFont,fontSize=Mathf.CeilToInt(style.size*density),
-                fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal,
+                font=font,fontSize=Mathf.CeilToInt(style.size*density),
+                fontStyle=ResolveFontStyle(font,style),
                 scaleFactor=1,lineSpacing=1,richText=false,
                 horizontalOverflow=HorizontalWrapMode.Overflow,
                 verticalOverflow=VerticalWrapMode.Overflow,
@@ -1069,7 +1075,7 @@ namespace Within.Presentation
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            Label(new Rect(14,77,332,73),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*pulse),tint,true));
+            Label(new Rect(14,77,332,73),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black));
             if(age>=0&&age<.85f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/.85f);
@@ -1126,7 +1132,18 @@ namespace Within.Presentation
             }
             Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
-        private TypeStyle TextStyle(int size,Color color,bool bold=false)=>new TypeStyle{size=size,color=color,bold=bold};
+        private TypeStyle TextStyle(int size,Color color,bool bold=false)=>TextStyle(size,color,bold?FontWeight.Bold:FontWeight.Regular);
+        private TypeStyle TextStyle(int size,Color color,FontWeight weight)=>new TypeStyle{size=size,color=color,weight=weight};
+        private Font ResolveFont(TypeStyle style,string value)
+        {
+            Font font=style.weight==FontWeight.Black?blackFont:style.weight==FontWeight.Bold?boldFont:style.weight==FontWeight.Medium?mediumFont:uiFont;
+            // Keep unsupported symbols (such as the achievement checkmark) visible.
+            foreach(char glyph in value)
+                if(!char.IsControl(glyph)&&!char.IsWhiteSpace(glyph)&&!font.HasCharacter(glyph)&&fallbackFont.HasCharacter(glyph))return fallbackFont;
+            return font;
+        }
+        private FontStyle ResolveFontStyle(Font font,TypeStyle style)=>
+            font==fallbackFont&&(style.weight==FontWeight.Bold||style.weight==FontWeight.Black)?FontStyle.Bold:FontStyle.Normal;
         private void Navigate(Page next)
         {
             redraw=true;
@@ -1219,7 +1236,7 @@ namespace Within.Presentation
         private static readonly float[] LogoLift={5,0,-5,-5,0,5};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
         {
-            Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(78*scale)),color,true));
+            Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black));
             var tr=texts[textCursor-1].rectTransform;
             tr.pivot=new Vector2(.5f,.5f);
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
@@ -1230,7 +1247,8 @@ namespace Within.Presentation
         {
             // Original six-letter wordmark: individually posed, extruded glyphs.
             const string name="INNEST";
-            const float step=49;
+            // Optical spacing compensates for the narrow I in Rubik Black.
+            float[] offsets={-129,-90,-36,18,70,121};
             for(int i=0;i<name.Length;i++)
             {
                 float letterScale=scale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
@@ -1244,7 +1262,7 @@ namespace Within.Presentation
                     lift=42*(1-Ease(enter))-38*Ease(exit);
                     tilt+=(i%2==0?1:-1)*24*(1-Ease(enter))+12*exit;
                 }
-                var face=new Rect(center.x+(i-2.5f)*step*scale-32*letterScale,
+                var face=new Rect(center.x+offsets[i]*scale-32*letterScale,
                     center.y+LogoLift[i]*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
                 for(int depth=9;depth>=1;depth--)
@@ -1259,9 +1277,10 @@ namespace Within.Presentation
                     float angle=tilt*Mathf.Deg2Rad;
                     float x=5*letterScale,y=-49*letterScale;
                     var crown=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
-                    for(int depth=4;depth>=1;depth--)
+                    for(int depth=7;depth>=1;depth--)
                     {
-                        Fill(Around(crown+new Vector2(depth*.23f,depth)*letterScale,31*letterScale),new Color(.58f,.39f,.08f,letterAlpha),crownIcon);
+                        Color goldSide=Color.Lerp(new Color(.43f,.25f,.045f,letterAlpha),new Color(.83f,.56f,.12f,letterAlpha),1-depth/7f);
+                        Fill(Around(crown+new Vector2(depth*.23f,depth)*letterScale,31*letterScale),goldSide,crownIcon);
                         images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt);
                     }
                     Fill(Around(crown,31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
@@ -1272,7 +1291,7 @@ namespace Within.Presentation
                 if(i==5&&sparkleIcon!=null)
                 {
                     float angle=tilt*Mathf.Deg2Rad;
-                    float x=26*letterScale,y=26*letterScale;
+                    float x=24*letterScale,y=29*letterScale;
                     var tip=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
                     for(int depth=4;depth>=1;depth--)
                     {
@@ -1325,7 +1344,7 @@ namespace Within.Presentation
                 DrawHomeWordmark();
                 
                 IconLabel(new Rect(24,272,312,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps,trophyIcon,24);
-                Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
+                Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,new Color32(19,181,149,255),21)){Navigate(Page.Modes);return;}
@@ -1464,7 +1483,7 @@ namespace Within.Presentation
                 mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("Move limit reached","Лимит ходов исчерпан"):
                 T("No moves left","Больше нет доступных ходов"),TextStyle(15,Muted),t);
             Rounded(new Rect(32,270+rise,296,156),new Color(.19f,.11f,.12f,.42f*t),1f);
-            Label(new Rect(40,290+rise,280,85),Number(game.Score),TextStyle(53,Ink,true),t);
+            Label(new Rect(40,290+rise,280,85),Number(game.Score),TextStyle(53,Ink,FontWeight.Black),t);
             if(mode==Mode.Sprint)
                 Label(new Rect(40,382+rise,280,30),T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal),TextStyle(20,Muted,true),t);
             else
@@ -1513,7 +1532,7 @@ namespace Within.Presentation
                 IconLabel(new Rect(14,9,116,20),T("BEST","РЕКОРД"),smallCaps,trophyIcon,18,4);
             else
                 Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("TIME LEFT","ВРЕМЯ"):T("PIECES LEFT","ОСТАЛОСЬ"),smallCaps);
-            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?SprintClock:mode==Mode.Daily?game.DailyRemaining.ToString():Number(best),TextStyle(23,mode==Mode.Sprint&&sprintSeconds<=15?new Color32(255,111,111,255):themeCurrent.accent,true));
+            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?SprintClock:mode==Mode.Daily?game.DailyRemaining.ToString():Number(best),TextStyle(23,mode==Mode.Sprint&&sprintSeconds<=15?new Color32(255,111,111,255):themeCurrent.accent,FontWeight.Medium));
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Puzzle","Задача")+" "+puzzleLevel:T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
             if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
             if(mode==Mode.Sprint)Label(new Rect(120,39,174,20),T("Goal ","Цель ")+Number(SprintGoal)+" · "+(SprintLimit-sprintMoves)+T(" left"," ост."),TextStyle(12,Muted));
