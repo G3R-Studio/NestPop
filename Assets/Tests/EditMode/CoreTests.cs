@@ -273,7 +273,7 @@ public class CoreTests
 
     [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
     {
-        Assert.IsTrue(Game.TryLoad("3;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0,1:0:0",out var g));
+        Assert.IsTrue(Game.TryLoad("6;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(30,g.Score);
