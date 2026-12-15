@@ -1278,7 +1278,7 @@ namespace Within.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false)
         {
-            Color buttonFace=face??(primary?Accent:ButtonColor);
+            Color buttonFace=face??(primary?Accent:drawingSettings&&page==Page.Play?GameplaySettingsButtonColor():ButtonColor);
             // One raised button style across every page, including compact icon buttons.
             float depth=Mathf.Clamp(r.height*.055f,2f,3f);
             Rounded(new Rect(r.x,r.y+depth+1f,r.width,r.height),
@@ -1456,6 +1456,7 @@ namespace Within.Presentation
                 }
             }
         }
+        private Color GameplaySettingsButtonColor()=>Color.Lerp(themeCurrent.cell,themeCurrent.background,.42f);
         private void DrawSettingsPopup()
         {
             drawingSettings=true;settingsFirstButton=buttonCursor;
@@ -1465,15 +1466,18 @@ namespace Within.Presentation
             bool paused=page==Page.Play;
             float height=paused?386:227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
-            Rounded(new Rect(24,top+5,312,height),new Color32(47,30,27,255),1f);
-            Card(new Rect(24,top,312,height),Surface);
+            Color popupFace=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
+            Color popupShadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
+            Color popupButton=paused?GameplaySettingsButtonColor():ButtonColor;
+            Rounded(new Rect(24,top+5,312,height),popupShadow,1f);
+            Card(new Rect(24,top,312,height),popupFace);
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
-            if(Action(new Rect(289,top+12,34,34),"",false,ButtonColor,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
+            if(Action(new Rect(289,top+12,34,34),"",false,popupButton,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(62,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
             {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
-            if(Action(new Rect(242,top+72,56,56),russian?"RU":"EN",false,ButtonColor,22))
+            if(Action(new Rect(242,top+72,56,56),russian?"RU":"EN",false,popupButton,22))
             {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
             Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
             Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
@@ -1811,7 +1815,7 @@ namespace Within.Presentation
             {
                 DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
             }
-            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,InLesson?ButtonColor:Color.Lerp(themeCurrent.cell,themeCurrent.background,.42f),17,InLesson?null:gear)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
+            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,InLesson?ButtonColor:GameplaySettingsButtonColor(),17,InLesson?null:gear)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
             if(!InLesson&&mode==Mode.Classic)
                 IconLabel(new Rect(14,9,116,20),T("BEST","РЕКОРД"),smallCaps,trophyIcon,18,4);
             else
