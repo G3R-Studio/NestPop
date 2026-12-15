@@ -847,7 +847,7 @@ namespace Within.Presentation
                 Card(new Rect(24,156,312,166),Surface);
                 Label(new Rect(32,165,296,30),T("Daily challenge","Испытание дня"),heading);
                 Label(new Rect(32,199,296,32),Today+"  UTC",smallCaps);
-                Label(new Rect(32,229,296,28),T("Same seed • goal 500","Общий seed • цель 500"),caption);
+                Label(new Rect(32,229,296,28),T("Same start • goal 500","Общий старт • цель 500"),caption);
                 if(Action(new Rect(42,265,276,43),T("Play daily","Играть"),true))StartChallenge(Mode.Daily);
                 Card(new Rect(24,344,312,178),Surface);
                 Label(new Rect(32,354,296,30),T("Sprint","Спринт"),heading);
@@ -944,7 +944,7 @@ namespace Within.Presentation
             {
                 Card(new Rect(24,125,312,440),new Color32(54,68,85,255));
                 Label(new Rect(0,145,360,55),mode==Mode.Classic?T("Game over","Игра окончена"):T("Challenge ended","Испытание окончено"),menuTitle);
-                Label(new Rect(0,225,360,30),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps);
+                Label(new Rect(0,225,360,30),mode==Mode.Classic?T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"):game.Score>=500?T("GOAL REACHED","ЦЕЛЬ ДОСТИГНУТА"):T("GOAL NOT REACHED","ЦЕЛЬ НЕ ДОСТИГНУТА"),smallCaps);
                 Label(new Rect(0,255,360,65),game.Score.ToString("N0"),scoreStyle);
                 Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+(mode==Mode.Daily?dailyBest:mode==Mode.Sprint?sprintBest:best).ToString("N0"),caption);
                 if(Action(new Rect(45,420,270,54),T("Play again","Играть снова"),true))Restart();
@@ -995,7 +995,7 @@ namespace Within.Presentation
                 }
             }
             if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
-            if(over)Label(new Rect(0,503,360,24),T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
+            if(over)Label(new Rect(0,503,360,24),mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("LIMIT REACHED","ЛИМИТ ИСЧЕРПАН"):T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
