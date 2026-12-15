@@ -523,4 +523,39 @@ public class CoreTests
         Assert.IsFalse(g.CanMove(false,0,0));
         Assert.IsFalse(g.Move(false,0,0));
     }
+
+    [Test] public void SpaciousBoardDoesNotBiasRandomDrawTowardExistingStacks()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int j=0;j<8;j++)board[j]=new Piece(Shape.Cross,3,1);
+        foreach(SmartGenerator.TrayDifficulty level in System.Enum.GetValues(typeof(SmartGenerator.TrayDifficulty)))
+        {
+            var tray=SmartGenerator.GenerateForDifficulty(board,()=>0u,6,level);
+            foreach(var p in tray)
+            {
+                Assert.AreEqual(Shape.Circle,p.Shape);
+                Assert.AreEqual(0,p.Inner);
+                Assert.IsFalse(Piece.CanJoin(p,board[0]));
+            }
+        }
+    }
+    [Test] public void ClassicCanReachFullBoardWithoutForcedAssistance()
+    {
+        int reached=0;
+        for(uint seed=1;seed<=20;seed++)
+        {
+            var g=new Game(seed);
+            for(int step=0;step<90&&!g.IsOver;step++)
+            {
+                bool moved=false;
+                // Deliberately consume space first to exercise pressure.
+                for(int i=0;i<Game.TraySize&&!moved;i++)
+                    for(int j=0;j<Game.BoardSize&&!moved;j++)
+                        if(g.Board(j)==null&&g.CanMove(true,i,j))moved=g.Move(true,i,j);
+                if(g.Occupied==Game.BoardSize){reached++;break;}
+                if(!moved)break;
+            }
+        }
+        Assert.AreEqual(20,reached);
+    }
 }

@@ -27,37 +27,63 @@ namespace Within.Core
 
         public static Piece[] GenerateForDifficulty(Piece[] board,Func<uint> next,int shapes,TrayDifficulty target)
         {
-            // A constructive solution is always available on a valid board.
-            // Keep a known playable fallback even when all searches time out.
-            var fallback=BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6);
-            if(fallback==null)throw new InvalidOperationException("Invalid board: no recovery sequence");
-            if(board.Length-CountOccupied(board)>=3&&target==TrayDifficulty.Free)
-                return RandomTray(next,shapes);
+            int free=board.Length-CountOccupied(board);
+            // Do not generate recovery pieces while there is room for a raw
+            // random tray. On a spacious board every tray is playable.
+            if(free>=3)return RandomTray(next,shapes);
+
             int budget=6000;
-            Piece[] best=null;
-            int bestDistance=int.MaxValue,bestSpace=-1;
+            Piece[] best=null,knownPlayable=null;
+            int bestDistance=int.MaxValue;
             var seen=new HashSet<int>();
-            for(int attempt=0;attempt<12&&budget>0;attempt++)
+            for(int attempt=0;attempt<24&&budget>0;attempt++)
             {
-                var candidate=attempt==0?fallback:RandomTray(next,shapes);
+                // Raw candidates first. Under pressure, mix in a single
+                // compatible layer rather than completing entire stacks.
+                var candidate=RandomTray(next,shapes);
+                if(attempt%3==2)AddCompatibleLayer(board,candidate,next,shapes);
                 int[] ids=new int[candidate.Length];
                 for(int i=0;i<ids.Length;i++)ids[i]=(int)candidate[i].Shape*4+candidate[i].Inner;
                 Array.Sort(ids);
                 int key=ids[0]*576+ids[1]*24+ids[2];
                 if(!seen.Add(key))continue;
-                var analysis=AnalyzeTray(board,candidate,ref budget);
+                // Give each candidate a separate cap; one complex state
+                // must not exhaust the entire refill budget.
+                int allowance=Math.Min(500,budget),remaining=allowance;
+                var analysis=AnalyzeTray(board,candidate,ref remaining);
+                budget-=allowance-remaining;
+                // Reaching a terminal state proves solvability even if the
+                // full classification could not be completed.
+                if(analysis.MaxPlaced==Game.TraySize&&knownPlayable==null)
+                    knownPlayable=candidate;
                 if(!analysis.Complete||analysis.WinningFirstMoves==0)continue;
                 var level=Classify(analysis);
-                // Only fall back towards easier draws, never unexpectedly harder.
                 if((int)level>(int)target)continue;
                 int distance=(int)target-(int)level;
-                if(distance<bestDistance||(distance==bestDistance&&analysis.BestFreeCells>bestSpace))
-                {
-                    best=candidate;bestDistance=distance;bestSpace=analysis.BestFreeCells;
-                }
+                // Keep the first equally suitable random candidate. Never
+                // rank candidates by how much space they clear.
+                if(distance<bestDistance){best=candidate;bestDistance=distance;}
                 if(distance==0)return candidate;
             }
-            return best??fallback;
+            if(best!=null)return best;
+            if(knownPlayable!=null)return knownPlayable;
+            // Last resort only: construct a legal sequence, preferring
+            // empty cells and non-clearing joins instead of automatic clears.
+            return BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6)
+                ??throw new InvalidOperationException("Invalid board: no recovery sequence");
+        }
+
+        private static void AddCompatibleLayer(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
+        {
+            var options=new List<Piece>(shapes*4);
+            for(int s=0;s<shapes;s++)
+            for(int n=0;n<4;n++)
+            {
+                var part=Piece.Cached((Shape)s,n,n);
+                foreach(var root in board)
+                    if(Piece.CanJoin(root,part)){options.Add(part);break;}
+            }
+            if(options.Count>0)tray[(int)(next()%(uint)tray.Length)]=options[(int)(next()%(uint)options.Count)];
         }
 
         private static int CountOccupied(Piece[] board)
@@ -174,8 +200,8 @@ namespace Within.Core
             return tray;
         }
 
-        // Build a concrete sequence on a scratch board. Favor finishing stacks,
-        // then growing stacks; when empty, offer three compatible layers of one shape.
+        // Construct a legal sequence only when random search fails. Avoid clearing
+        // stacks unless necessary to guarantee a playable tray.
         private static Piece[] BuildRecovery(Piece[] board,Func<uint> next,int shapes)
         {
             var roots=new List<Piece>();
@@ -183,47 +209,39 @@ namespace Within.Core
             var result=new Piece[Game.TraySize];
             for(int i=0;i<result.Length;i++)
             {
-                // Existing board merges can also create the path to a clear.
-                bool merged=true;
-                while(merged)
+                // If a free cell exists, consume it with an unconditioned draw.
+                if(roots.Count<board.Length)
                 {
-                    merged=false;
-                    for(int x=0;x<roots.Count&&!merged;x++)
-                    for(int y=x+1;y<roots.Count&&!merged;y++)
-                    {
-                        var join=Piece.Join(roots[x],roots[y]);
-                        if(join==null)continue;
-                        roots.RemoveAt(y);roots.RemoveAt(x);
-                        if(!join.Complete)roots.Add(join);
-                        merged=true;
-                    }
-                }
-                int best=-1,bestLayers=-1;
-                int start=(int)(next()%(uint)Math.Max(1,roots.Count));
-                for(int j=0;j<roots.Count;j++)
-                {
-                    int k=(start+j)%roots.Count;
-                    var root=roots[k];
-                    int layers=root.Outer-root.Inner+1;
-                    if((int)root.Shape<shapes&&layers>bestLayers)
-                    {best=k;bestLayers=layers;}
-                }
-                if(best>=0)
-                {
-                    var root=roots[best];
-                    int size=root.Inner>0?root.Inner-1:root.Outer+1;
-                    var part=Piece.Cached(root.Shape,size,size);
-                    var join=Piece.Join(root,part);
-                    result[i]=part;roots.RemoveAt(best);
-                    if(!join.Complete)roots.Add(join);
-                }
-                else
-                {
-                    if(roots.Count>=board.Length)return null;
                     int n=(int)(next()%(uint)(shapes*4));
                     result[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
-                    roots.Add(result[i]);
+                    roots.Add(result[i]);continue;
                 }
+                // On a full board pick a legal extension, preferring a partial
+                // merge. A clear is used only when no partial join is possible.
+                var partial=new List<(int index,Piece part)>();
+                var clears=new List<(int index,Piece part)>();
+                for(int j=0;j<roots.Count;j++)
+                {
+                    var root=roots[j];
+                    if((int)root.Shape>=shapes)continue;
+                    if(root.Inner>0)
+                    {
+                        var part=Piece.Cached(root.Shape,root.Inner-1,root.Inner-1);
+                        (Piece.Join(root,part).Complete?clears:partial).Add((j,part));
+                    }
+                    if(root.Outer<3)
+                    {
+                        var part=Piece.Cached(root.Shape,root.Outer+1,root.Outer+1);
+                        (Piece.Join(root,part).Complete?clears:partial).Add((j,part));
+                    }
+                }
+                var choices=partial.Count>0?partial:clears;
+                if(choices.Count==0)return null;
+                var choice=choices[(int)(next()%(uint)choices.Count)];
+                var joined=Piece.Join(roots[choice.index],choice.part);
+                result[i]=choice.part;
+                roots.RemoveAt(choice.index);
+                if(!joined.Complete)roots.Add(joined);
             }
             // Shuffle display order so the solution isn't given away.
             for(int i=result.Length-1;i>0;i--)
