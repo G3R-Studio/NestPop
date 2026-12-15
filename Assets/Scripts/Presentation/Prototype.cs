@@ -119,7 +119,7 @@ namespace Within.Presentation
         private CanvasGroup pageGroup;
         private Font uiFont, mediumFont, boldFont, blackFont, fallbackFont;
         private enum FontWeight { Regular, Medium, Bold, Black }
-        private Texture2D raisedTexture,recessedTexture,buttonShine;
+        private Texture2D raisedTexture,recessedTexture;
         private Sprite roundedSprite,raisedSprite,recessedSprite;
         private enum Relief { Flat, Raised, Recessed }
         private readonly List<RawImage> images=new List<RawImage>();
@@ -647,37 +647,11 @@ namespace Within.Presentation
                     else light=0;
                     float edge=Mathf.Clamp01(1-distance/5f);
                     value=.94f+edge*(relief*light*.22f-.055f);
-                    if(relief>0)
-                    {
-                        value-=.18f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
-                        // Soft upper sheen and a narrow inner highlight, masked by the rounded silhouette.
-                        float upper=Mathf.SmoothStep(0f,1f,Mathf.Clamp01((py+5f)/33f));
-                        float rim=Mathf.Exp(-Mathf.Pow((distance-2.4f)/1.8f,2))*Mathf.Clamp01(light);
-                        value=Mathf.Lerp(value,1f,upper*.65f+rim*.25f);
-                        value-=.055f*Mathf.Clamp01(-py/32f)*(1f-edge);
-                    }
+                    if(relief>0)value-=.18f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
             t.SetPixels(pixels); t.Apply(); return t;
-        }
-        private static Texture2D MakeButtonShine()
-        {
-            const int w=128,h=64;
-            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[w*h];
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                float u=(x+.5f)/w,v=(y+.5f)/h;
-                float side=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(Mathf.Min(u,1f-u)*12f));
-                float fade=Mathf.SmoothStep(0f,1f,v);
-                float rim=Mathf.Exp(-Mathf.Pow((v-.86f)/.075f,2));
-                float topFade=Mathf.Clamp01((1f-v)*18f);
-                float alpha=side*topFade*(.30f*fade+.19f*rim);
-                pixels[y*w+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(alpha*255f));
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeGlow()
         {
@@ -773,13 +747,6 @@ namespace Within.Presentation
                 Color col=baseColor*(.79f+.23f*bevel+.12f*y/n);
                 col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.48f);
                 col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.37f+edge*Mathf.Max(0,light)*.42f));
-                // Broad diagonal reflection, kept inside each individual colored layer.
-                float u=(x+.5f)/n*2f-1f,v=(y+.5f)/n*2f-1f;
-                float localRadius=Mathf.Max(.12f,radius);
-                float reflection=(v+.28f*u)/localRadius;
-                float sheen=Mathf.Exp(-Mathf.Pow((reflection-.58f)/.32f,2));
-                float interior=Mathf.Clamp01(d/.022f);
-                col=Color.Lerp(col,Color.white,sheen*interior*.26f);
                 col.a=alpha;pixels[i]=col;
             }
             t.SetPixels32(pixels);t.Apply(true,true);return t;
@@ -887,7 +854,7 @@ namespace Within.Presentation
             mediumFont=Resources.Load<Font>("Fonts/Rubik-Medium")??uiFont;
             boldFont=Resources.Load<Font>("Fonts/Rubik-Bold")??uiFont;
             blackFont=Resources.Load<Font>("Fonts/Rubik-Black")??boldFont;
-            raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);buttonShine=MakeButtonShine();
+            raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);
             roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
@@ -1299,11 +1266,6 @@ namespace Within.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.48f,buttonFace.g*.48f,buttonFace.b*.48f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            // Separate untinted reflection: unlike the sliced bevel, this spans
-            // the entire upper face and adds actual white light to dark colors.
-            float inset=Mathf.Clamp(r.height*.12f,3f,6f);
-            Fill(new Rect(r.x+inset,r.y+1.5f,r.width-inset*2,r.height*.36f),
-                new Color(1f,1f,1f,primary?1f:.85f),buttonShine);
             if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
@@ -1901,7 +1863,6 @@ namespace Within.Presentation
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
-            if(buttonShine!=null)Destroy(buttonShine);
 
 
             if(menuGradient!=null)Destroy(menuGradient);
