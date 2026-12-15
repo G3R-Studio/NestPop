@@ -114,7 +114,8 @@ namespace Within.Core
             var origin = fromTray ? tray : board;
             if (source < 0 || source >= origin.Length || target < 0 || target >= BoardSize ||
                 (!fromTray && source == target) || origin[source] == null) return false;
-            var result = board[target] == null ? origin[source] : Piece.Join(origin[source], board[target]);
+            bool joining=board[target]!=null;
+            var result = !joining ? origin[source] : Piece.Join(origin[source], board[target]);
             if (result == null) return false;
             origin[source] = null;
             board[target] = result.Complete ? null : result;
@@ -124,7 +125,14 @@ namespace Within.Core
                 long gain = 100L * Combo;
                 Score = Score > long.MaxValue - gain ? long.MaxValue : Score + gain;
             }
-            else Combo = 0;
+            else
+            {
+                Combo=0;
+                // Reward irreversible layer merges, not moving an existing piece.
+                // The third layer brings a stack one step from clearing.
+                long gain=joining?(result.Outer-result.Inner+1==3?20L:10L):0L;
+                Score=Score>long.MaxValue-gain?long.MaxValue:Score+gain;
+            }
             if (fromTray && tray.All(p => p == null)) Refill();
             return true;
         }
