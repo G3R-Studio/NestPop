@@ -497,8 +497,10 @@ namespace Within.Presentation
         }
         private GUIStyle TextStyle(int size,Color color,bool bold=false)
         {
-            var s=new GUIStyle(GUI.skin.label){fontSize=size,alignment=TextAnchor.MiddleCenter,fontStyle=bold?FontStyle.Bold:FontStyle.Normal};
-            s.normal.textColor=color;return s;
+            var s=new GUIStyle(GUIStyle.none){fontSize=size,alignment=TextAnchor.MiddleCenter,fontStyle=bold?FontStyle.Bold:FontStyle.Normal,font=GUI.skin.label.font};
+            foreach(var state in new[]{s.normal,s.hover,s.active,s.focused,s.onNormal,s.onHover,s.onActive,s.onFocused})
+            {state.textColor=color;state.background=null;state.scaledBackgrounds=new Texture2D[0];}
+            return s;
         }
         private void Navigate(Page next)
         {
@@ -675,7 +677,7 @@ namespace Within.Presentation
                 if(hover==i && Legal(i)){Rounded(r,Accent);Rounded(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(64,110,109,255));}
                 var p=game.Board(i);
                 if(p==null)Fill(new Rect(r.center.x-2,r.center.y-2,4,4),new Color32(123,143,155,255),panel);
-                else if(i!=moveTarget||Time.unscaledTime-moveTime>=0.20f) DrawPiece(p,r,!fromTray&&source==i?0.25f:1f);
+                else if((fromTray||source!=i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=0.20f)) DrawPiece(p,r);
                 if(hover==i && Legal(i)&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
                 if(flash==i)
                 {
@@ -690,11 +692,11 @@ namespace Within.Presentation
             {
                 Rect r=TrayRect(i);Fill(r,Color.white,tile);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
-                DrawPiece(game.Tray(i),Around(r.center,77*(0.6f+0.4f*appear)),(fromTray&&source==i?0.25f:1f)*appear);
+                if(!fromTray||source!=i)DrawPiece(game.Tray(i),Around(r.center,77*(0.6f+0.4f*appear)),appear);
             }
             if(InLesson)GUI.Label(new Rect(0,620,360,26),LessonHint(),caption);
             LessonGuide();
-            if(Held()!=null)DrawPiece(Held(),Around(pointer,77),0.9f);
+            if(Held()!=null)DrawPiece(Held(),Around(pointer,77));
             
             GUI.matrix=previous;
         }
