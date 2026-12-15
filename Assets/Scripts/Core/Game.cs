@@ -44,17 +44,19 @@ namespace Within.Core
         private readonly Piece[] board = new Piece[BoardSize];
         private readonly Piece[] tray = new Piece[TraySize];
         private uint rng;
+        public bool RiskySession { get; private set; }
+        public static bool IsRiskySeed(uint seed)=>seed!=0&&seed%5u==0;
         public long Score { get; private set; }
         public int Combo { get; private set; }
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
-        public Game(uint seed) { rng = seed == 0 ? 1u : seed; Refill(); }
+        public Game(uint seed,bool allowRisk=true) { rng = seed == 0 ? 1u : seed; RiskySession=allowRisk&&IsRiskySeed(rng); Refill(); }
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            return string.Join(";", new[]{"3",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            return string.Join(";", new[]{"4",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode))});
+                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0"});
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
         private static Piece Decode(string s)
@@ -74,8 +76,11 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                if(f.Length!=6||(f[0]!="1"&&f[0]!="3"))return false;
+                bool current=f[0]=="4";
+                if(current?f.Length!=7:(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
+                if(current&&f[6]!="0"&&f[6]!="1")return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
+                restored.RiskySession=current&&f[6]=="1";
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
                 bool legacy=f[0]=="1";
@@ -101,7 +106,7 @@ namespace Within.Core
         }
         private void Refill()
         {
-            var next = SmartGenerator.Generate(board, Next, Score);
+            var next = SmartGenerator.Generate(board, Next, Score,RiskySession);
             Array.Copy(next, tray, TraySize);
         }
         public bool Move(bool fromTray, int source, int target)
