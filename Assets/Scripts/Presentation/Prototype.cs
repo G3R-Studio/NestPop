@@ -1881,8 +1881,6 @@ namespace Within.Presentation
                         Color halo=ready;halo.a=.28f*pulse;
                         Fill(r,halo,panel);
                         DrawPiece(ghost,r,.82f);
-                        DrawFxRing(r.center,32f,ready,.8f*pulse,16);
-                        Label(new Rect(r.x,r.y+r.height-19,r.width,18),T("Clear!","Сборка!"),TextStyle(12,Ink,true));
                     }
                     else DrawPiece(ghost,r,p!=null?.65f:.32f);
                 }
