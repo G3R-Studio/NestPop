@@ -1,15 +1,15 @@
-# INNEST — release candidate checklist (0.9.5)
+# INNEST — release candidate checklist (0.9.6)
 
 ## Android signing and build (Windows)
 1. Keep the upload keystore outside the Git repository. Create it using Unity Player Settings > Publishing Settings > Keystore Manager if needed. Back it up securely. Do not send passwords in chat, commit files, or store secrets in scripts.
 2. Install Android API 36 SDK and Android Build Support for Unity 6000.6.1f1.
 3. Launch Unity directly from a local PowerShell session with process-only environment variables: INNEST_KEYSTORE (absolute path), INNEST_KEYSTORE_PASSWORD, INNEST_KEY_ALIAS, INNEST_KEY_PASSWORD. Enter passwords interactively, never as literal shell commands in history.
-4. Use INNEST > Android > Build Signed Release AAB. Debug APK remains available separately. The signed candidate is Builds/Android/INNEST-0.9.5-release-candidate.aab. Version code 14; increase for every subsequent uploaded release.
+4. Use INNEST > Android > Build Signed Release AAB. Debug APK remains available separately. Archive any previous output you need before rebuilding: the script deletes the previous artifact at the target path. A cancelled or failed build is not a valid new release. The signed candidate is Builds/Android/INNEST-0.9.6-release-candidate.aab. Version code 15; increase for every subsequent uploaded release.
 5. Inspect AAB signature, manifest, ABI, target SDK 36, permissions, native library 16 KB page alignment, bundletool validation and installation of generated APKs. Keep mapping and native symbols privately for crash investigation.
 6. Upload to internal testing in Play Console; use Play App Signing. Debug-signed APK may need uninstall before installing a differently signed version. Preserve data first if needed.
 
 ## Publication gates
-- Run all 34 EditMode tests and real Android smoke tests, including resume, daily/sprint, audio, haptics, two languages, safe area and sustained play.
+- Run the complete current EditMode suite and real Android smoke tests, including resume, daily/sprint, audio, haptics, two languages, safe area and sustained play.
 - Verify actual binary and engine/SDK network/data behavior; complete Data safety form truthfully, not from assumptions. Verify backup behavior and permissions.
 - Complete and host the privacy policy at a public URL; add in-app access before release.
 - Verify publisher identity/contact and trademark availability for INNEST in intended territories; no clearance is claimed.
