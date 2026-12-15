@@ -25,7 +25,7 @@ namespace Within.Presentation
         private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));return (s/60).ToString("00")+":"+(s%60).ToString("00");} }
         private bool sprintSession;
         private int dailyWins,sprintWins;
-        private bool automaticThemes=true, reducedEffects, highContrast;
+        private bool automaticThemes=true, reducedEffects;
         private int themeResetSets;
         private string ThemeKey=>mode==Mode.Classic?"innest.theme.classic":mode==Mode.Daily?"innest.theme.puzzle":"innest.theme.sprint";
         private int MatchSets=>game==null?0:game.CompletedTraySets;
@@ -162,7 +162,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient;
+        private Texture2D panel, glow, gear, menuGradient, russianFlag, englishFlag;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
@@ -222,6 +222,7 @@ namespace Within.Presentation
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=MakeMenuGradient();
+            russianFlag=MakeLanguageFlag(true);englishFlag=MakeLanguageFlag(false);
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -281,7 +282,7 @@ namespace Within.Presentation
             if(PlayerPrefs.GetInt("innest.fx.shake",1)==0)reducedEffects=true;
             PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
             PlayerPrefs.DeleteKey("innest.fx.shake");
-            highContrast=PlayerPrefs.GetInt("innest.highContrast",0)!=0;
+            PlayerPrefs.DeleteKey("innest.highContrast");
             LoadThemeProgress(!hasSession);
             PlayerPrefs.DeleteKey("innest.theme.resetStage");
             achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
@@ -465,7 +466,7 @@ namespace Within.Presentation
         private void SnapTheme()
         {
             themeTarget=DesiredGameplayTheme();
-            themeCurrent=themeFrom=ComfortPalette(GameplayPalettes[themeTarget]);
+            themeCurrent=themeFrom=GameplayPalettes[themeTarget];
             themeChangedAt=-10;
             RefreshBackground();
             redraw=true;
@@ -480,13 +481,13 @@ namespace Within.Presentation
             }
             if(now-themeChangedAt>=ThemeTransitionDuration)
             {
-                themeCurrent=ComfortPalette(GameplayPalettes[themeTarget]);
+                themeCurrent=GameplayPalettes[themeTarget];
                 RefreshBackground();
                 return false;
             }
             float t=Mathf.Clamp01(((now-themeChangedAt)/ThemeTransitionDuration-.20f)/.58f);
             t=t*t*(3-2*t);
-            themeCurrent=GameplayPalette.Blend(themeFrom,ComfortPalette(GameplayPalettes[themeTarget]),t);
+            themeCurrent=GameplayPalette.Blend(themeFrom,GameplayPalettes[themeTarget],t);
             RefreshBackground();
             return true;
         }
@@ -499,11 +500,6 @@ namespace Within.Presentation
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
         }
-        private GameplayPalette ComfortPalette(GameplayPalette p)
-        {
-            if(highContrast){p.board=Color.Lerp(p.board,Color.black,.62f);p.cell=Color.Lerp(p.cell,Color.white,.18f);p.accent=Color.Lerp(p.accent,Color.white,.65f);}
-            return p;
-        }
         private void ResetCurrentTheme()
         {
             if(game==null)return;
@@ -514,7 +510,6 @@ namespace Within.Presentation
         private void SaveComfort()
         {
             PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
-            PlayerPrefs.SetInt("innest.highContrast",highContrast?1:0);
             PlayerPrefs.Save();SnapTheme();
         }
 
@@ -585,6 +580,31 @@ namespace Within.Presentation
                 Fill(Around(p,24),new Color(1,1,1,.7f),glow);
                 Fill(Around(p,8),Color.white,panel);
             }
+        }
+        private static Texture2D MakeLanguageFlag(bool ru)
+        {
+            const int w=120,h=80;
+            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[w*h];
+            Color32 white=new Color32(255,255,255,255),blue=new Color32(1,33,105,255),red=new Color32(200,16,46,255);
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                float u=(x+.5f)/w,v=(y+.5f)/h;
+                Color32 col;
+                if(ru)col=v>=2f/3f?white:v>=1f/3f?new Color32(0,57,166,255):new Color32(213,43,30,255);
+                else
+                {
+                    float d1=Mathf.Abs(v-u),d2=Mathf.Abs(v-(1-u));
+                    col=blue;
+                    if(d1<.10f||d2<.10f)col=white;
+                    if(d1<.037f||d2<.037f)col=red;
+                    if(Mathf.Abs(u-.5f)<.135f||Mathf.Abs(v-.5f)<.20f)col=white;
+                    if(Mathf.Abs(u-.5f)<.08f||Mathf.Abs(v-.5f)<.12f)col=red;
+                }
+                pixels[y*w+x]=col;
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeMenuGradient()
         {
@@ -1255,7 +1275,12 @@ namespace Within.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.48f,buttonFace.g*.48f,buttonFace.b*.48f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),Ink,icon);
+            if(icon!=null)
+            {
+                float size=Mathf.Min(r.width,r.height)*.68f;
+                if(icon==russianFlag||icon==englishFlag)Fill(new Rect(r.center.x-size*.5f,r.center.y-size/3f,size,size*2f/3f),Ink,icon);
+                else Fill(Around(r.center,size),Ink,icon);
+            }
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1428,28 +1453,23 @@ namespace Within.Presentation
             float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
             Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*.5f,width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
             bool paused=page==Page.Pause;
-            float height=paused?495:445,top=(660-height)*.5f;
+            float height=paused?322:269,top=(660-height)*.5f;
             Rounded(new Rect(24,top+5,312,height),new Color32(47,30,27,255),1f);
-            Card(new Rect(24,top,312,height),new Color32(89,60,54,255));
-                Label(new Rect(38,top+15,284,42),T("Settings","Настройки"),menuTitle);
-                if(Action(new Rect(113,top+72,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
-                {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(191,top+72,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
-                {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
-                Label(new Rect(94,top+132,94,23),T("Sound","Звук"),caption);
-                Label(new Rect(172,top+132,94,23),T("Vibration","Вибрация"),caption);
-                if(Action(new Rect(55,top+174,250,42),T("Language: English","Язык: Русский")))
-                {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(55,top+227,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
-                {reducedEffects=!reducedEffects;SaveComfort();}
-                if(Action(new Rect(55,top+280,250,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
-                {highContrast=!highContrast;SaveComfort();}
-                var previewPalette=ComfortPalette(GameplayPalettes[0]);
-                Rounded(new Rect(55,top+331,88,36),previewPalette.board,1f,Relief.Recessed);
-                for(int i=0;i<3;i++)Rounded(new Rect(59+i*27,top+336,24,26),previewPalette.cell,1f,Relief.Recessed);
-                Label(new Rect(148,top+331,157,36),T("Cell visibility","Видимость клеток"),caption);
-                if(page==Page.Pause&&Action(new Rect(55,top+381,250,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
-                if(Action(new Rect(55,top+height-60,250,42),T("Close","Закрыть")))CloseSettings();
+            Card(new Rect(24,top,312,height),Surface);
+            Label(new Rect(38,top+15,284,42),T("Settings","Настройки"),menuTitle);
+            if(Action(new Rect(62,top+72,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
+            {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
+            if(Action(new Rect(152,top+72,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
+            {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
+            if(Action(new Rect(242,top+72,56,56),"",false,ButtonColor,icon:russian?russianFlag:englishFlag))
+            {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
+            Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
+            Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
+            Label(new Rect(226,top+132,88,23),T("Language","Язык"),caption);
+            if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
+            {reducedEffects=!reducedEffects;SaveComfort();}
+            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
+            if(Action(new Rect(55,top+height-50,250,36),T("Close","Закрыть")))CloseSettings();
             drawingSettings=false;
         }
         private void DrawMenu()
@@ -1862,6 +1882,7 @@ namespace Within.Presentation
 
 
             if(menuGradient!=null)Destroy(menuGradient);
+            if(russianFlag!=null)Destroy(russianFlag);if(englishFlag!=null)Destroy(englishFlag);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
