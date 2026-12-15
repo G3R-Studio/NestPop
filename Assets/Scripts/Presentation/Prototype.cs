@@ -127,7 +127,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, backdrop, tile, glow, brandMark;
+        private Texture2D panel, backdrop, tile, glow, brandMark, glass, glassButton, glassBoard;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -148,6 +148,7 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
+            glass=MakeGlass(256,96,0);glassButton=MakeGlass(192,48,1);glassBoard=MakeGlass(256,256,2);
             for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
             BuildCanvas();Navigate(Page.Splash);
             StartCoroutine(InitializeGame());
@@ -509,27 +510,57 @@ namespace Within.Presentation
             }
             t.SetPixels(p);t.Apply(false,true);return t;
         }
+        // Baked optical glass: translucent body, refracted edge, top reflection and lower depth.
+        // Generated once, no framebuffer capture or expensive blur pass during play.
+        private static Texture2D MakeGlass(int w,int h,int kind)
+        {
+            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[w*h];
+            float radius=kind==2?22:kind==1?13:18;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                float u=(x+.5f)/w,v=(y+.5f)/h;
+                float qx=Mathf.Abs(x+.5f-w*.5f)-(w*.5f-radius-2);
+                float qy=Mathf.Abs(y+.5f-h*.5f)-(h*.5f-radius-2);
+                float d=radius-Mathf.Sqrt(Mathf.Max(qx,0)*Mathf.Max(qx,0)+Mathf.Max(qy,0)*Mathf.Max(qy,0))-Mathf.Min(Mathf.Max(qx,qy),0);
+                float mask=Mathf.Clamp01(d+.5f);
+                float rim=Mathf.Exp(-Mathf.Pow((d-1.6f)/1.4f,2));
+                float bevel=Mathf.Exp(-Mathf.Max(0,d)/7);
+                float reflection=Mathf.Exp(-Mathf.Pow((v-.93f)/.14f,2));
+                float bloom=Mathf.Exp(-((u-.16f)*(u-.16f)*8+(v-.75f)*(v-.75f)*8));
+                Color col=Color.Lerp(new Color(.22f,.39f,.79f),new Color(.44f,.83f,.95f),v);
+                col=Color.Lerp(col,new Color(.83f,.69f,1),Mathf.Pow(u,3)*.52f);
+                if(kind==2)col=Color.Lerp(col,new Color(.72f,.91f,1),.54f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.88f+bevel*.35f+reflection*.25f+bloom*.22f));
+                col.a=mask*Mathf.Clamp01((kind==2?.43f:.62f)+rim*.35f+bevel*.15f+reflection*.12f);
+                pixels[y*w+x]=col;
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
+        }
         private static Texture2D MakeTile()
         {
-            const int n=128;
+            const int n=192;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;
-            t.filterMode=FilterMode.Bilinear;
-            var p=new Color[n*n];
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
-                float dx=Mathf.Max(Mathf.Abs(x+.5f-n/2f)-46,0);
-                float dy=Mathf.Max(Mathf.Abs(y+.5f-n/2f)-46,0);
-                float d=18-Mathf.Sqrt(dx*dx+dy*dy);
-                float a=Mathf.Clamp01(d);
-                float edge=Mathf.Exp(-Mathf.Max(0,d)*.45f);
-                float top=y/(float)n;
-                float rim=Mathf.Exp(-Mathf.Max(0,d-1)*.55f);
-                Color ice=Color.Lerp(new Color32(179,208,244,255),new Color32(226,251,255,255),top);
-                ice=Color.Lerp(ice,Color.white,rim*.85f);ice.a=a*.94f;
-                p[y*n+x]=ice;
+                float u=(x+.5f)/n,v=(y+.5f)/n;
+                float dx=Mathf.Max(Mathf.Abs(x+.5f-n*.5f)-69,0);
+                float dy=Mathf.Max(Mathf.Abs(y+.5f-n*.5f)-69,0);
+                float d=25-Mathf.Sqrt(dx*dx+dy*dy);
+                float mask=Mathf.Clamp01(d+.5f);
+                float rim=Mathf.Exp(-Mathf.Pow((d-1.8f)/1.5f,2));
+                float bevel=Mathf.Exp(-Mathf.Max(0,d)/8);
+                float shine=Mathf.Exp(-((u-.18f)*(u-.18f)*6+(v-.85f)*(v-.85f)*16));
+                Color col=Color.Lerp(new Color(.63f,.73f,.98f),new Color(.73f,.96f,1),v);
+                col=Color.Lerp(col,new Color(.85f,.74f,1),Mathf.Pow(1-u,3)*.24f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.92f+bevel*.36f+shine*.28f));
+                col.a=mask*Mathf.Clamp01(.73f+rim*.27f+bevel*.16f);
+                pixels[y*n+x]=col;
             }
-            t.SetPixels(p);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static float Distance(Shape s,float x,float y)
         {
@@ -586,10 +617,11 @@ namespace Within.Presentation
                 Vector2 normal=new Vector2(nx,ny).normalized;
                 if(size>0 && d<(outer+inner)*.5f)normal=-normal;
                 float directional=Vector2.Dot(normal,new Vector2(-.6f,.8f));
-                float light=.79f+.20f*(py+1)*.5f+(1-bevel)*directional*.26f;
+                float light=.78f+.28f*(py+1)*.5f+(1-bevel)*directional*.35f;
                 c=new Color(c.r*light,c.g*light,c.b*light,a);
                 float spec=Mathf.Pow(Mathf.Max(0,1-Mathf.Abs(py-.35f)*1.8f-Mathf.Abs(px+.25f)*.65f),5)*.10f;
-                c=Color.Lerp(c,new Color(1,1,1,a),spec+Mathf.Max(0,directional)*(1-bevel)*.32f);
+                float rim=Mathf.Exp(-Mathf.Pow((edge-.012f)/.009f,2));
+                c=Color.Lerp(c,new Color(1,1,1,a),Mathf.Clamp01(spec+rim*.62f+Mathf.Max(0,directional)*(1-bevel)*.45f));
                 pixels[y*n+x]=c;
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
@@ -964,9 +996,7 @@ namespace Within.Presentation
         private bool Action(Rect r,string label,bool primary=false)
         {
             var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(39,70,147,75));
-            Rounded(r,Edge);
-            Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?new Color32(42,199,196,255):Surface);
-            Rounded(new Rect(r.x+9,r.y+2,r.width-18,2),new Color(1,1,1,.25f));
+            Fill(r,primary?new Color(.52f,1f,.88f,1):Color.white,glassButton);
             Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(14,65,95,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -999,9 +1029,7 @@ namespace Within.Presentation
         {
             var shadow=r;shadow.y+=4;
             Rounded(shadow,new Color32(39,70,147,65));
-            Rounded(r,Edge);
-            Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),color);
-            Rounded(new Rect(r.x+12,r.y+2,r.width-24,2),new Color(1,1,1,.20f));
+            Fill(r,Color.white,r.height>=r.width*.65f?glassBoard:glass);
         }
         private void DrawGameplayDecorations()
         {
@@ -1278,6 +1306,7 @@ namespace Within.Presentation
             if(backdrop!=null)Destroy(backdrop);
             if(tile!=null)Destroy(tile);
             if(glow!=null)Destroy(glow);
+            if(glass!=null)Destroy(glass);if(glassButton!=null)Destroy(glassButton);if(glassBoard!=null)Destroy(glassBoard);
             foreach(var t in sprites)if(t!=null)Destroy(t);
             if(audioSource!=null)audioSource.Stop();if(musicSource!=null)musicSource.Stop();
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
