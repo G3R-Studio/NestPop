@@ -11,7 +11,7 @@ namespace Within.Editor
     public static class WithinAndroidBuild
     {
         public const string Version = "0.2.0";
-        public const string PackageId = "com.g3rstudio.within";
+        public const string PackageId = "com.g3rstudio.innest";
         public const string Output = "Builds/Android/INNEST-0.2.0-alpha.apk";
 
         [MenuItem("INNEST/Android/Apply Alpha Settings")]
