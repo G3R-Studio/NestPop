@@ -682,8 +682,7 @@ namespace Within.Presentation
                 
                 if(hover==i && Legal(i)){Rounded(r,Accent);Rounded(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(64,110,109,255));}
                 var p=game.Board(i);
-                if(p==null)Fill(new Rect(r.center.x-2,r.center.y-2,4,4),new Color32(123,143,155,255),panel);
-                else if((fromTray||source!=i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=0.20f)) DrawPiece(p,r);
+                if(p!=null && (fromTray||source!=i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=0.20f)) DrawPiece(p,r);
                 if(hover==i && Legal(i)&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
                 if(flash==i)
                 {
