@@ -126,7 +126,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient, studioTile, heroStar;
+        private Texture2D panel, glow, gear, menuGradient, studioTile, heroStar, badgeSquare;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -177,7 +177,7 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();glow=MakeGlow();gear=MakeGear();
-            menuGradient=MakeMenuGradient();studioTile=MakeBadge(false);heroStar=MakeBadge(true);
+            menuGradient=MakeMenuGradient();studioTile=MakeBadge(0);heroStar=MakeBadge(1);badgeSquare=MakeBadge(2);
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -493,31 +493,45 @@ namespace Within.Presentation
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         // Solid decorative badges are branding only, never used as playable pieces.
-        private static Texture2D MakeBadge(bool star)
+        private static float BadgeDistance(Vector2 p,int kind,Vector2[] pts,Vector2[] edges,float[] inv)
+        {
+            if(kind==1)return PolygonSdf(p,pts,edges,inv)-.17f;
+            // Rounded square in local axes. Rotated 45 degrees for the stacked studio mark.
+            if(kind==0)p=new Vector2((p.x+p.y)*.70710678f,(p.y-p.x)*.70710678f);
+            float extent=kind==0?.62f:.86f;
+            float radius=kind==0?.19f:.24f;
+            Vector2 q=new Vector2(Mathf.Abs(p.x),Mathf.Abs(p.y))-Vector2.one*(extent-radius);
+            return new Vector2(Mathf.Max(q.x,0),Mathf.Max(q.y,0)).magnitude+Mathf.Min(Mathf.Max(q.x,q.y),0)-radius;
+        }
+        private static Texture2D MakeBadge(int kind)
         {
             const int n=256;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
             t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
             var pixels=new Color32[n*n];
-            var pts=ShapePolygon(star?Shape.Star:Shape.Diamond);
+            var pts=ShapePolygon(Shape.Star);
             var edges=new Vector2[pts.Length];var inv=new float[pts.Length];
-            for(int i=0;i<pts.Length;i++)pts[i]*=.83f;
+            for(int i=0;i<pts.Length;i++)pts[i]*=.71f;
             for(int i=0,j=pts.Length-1;i<pts.Length;j=i++)
             {edges[i]=pts[i]-pts[j];inv[i]=1f/edges[i].sqrMagnitude;}
+            // Height-field shading: curved bevel, broad satin face and a soft directional highlight.
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
                 var p=new Vector2((x+.5f-n*.5f)/(n*.5f),(y+.5f-n*.5f)/(n*.5f));
-                float sd=PolygonSdf(p,pts,edges,inv);
-                float d=.09f-sd;
+                float sd=BadgeDistance(p,kind,pts,edges,inv);
+                float d=-sd;
                 float alpha=Mathf.Clamp01(.5f+d*n*.5f);
                 if(alpha<=0)continue;
-                float nx=PolygonSdf(p+new Vector2(.008f,0),pts,edges,inv)-sd;
-                float ny=PolygonSdf(p+new Vector2(0,.008f),pts,edges,inv)-sd;
-                float light=Vector2.Dot(new Vector2(nx,ny).normalized,new Vector2(-.45f,.89f));
-                float bevel=Mathf.Clamp01(d/.14f);
-                float value=.91f+.08f*p.y+(1-bevel)*(.18f*light-.08f);
-                Color col=new Color(value,value,value,alpha);
-                pixels[y*n+x]=col;
+                float nx=BadgeDistance(p+new Vector2(.008f,0),kind,pts,edges,inv)-sd;
+                float ny=BadgeDistance(p+new Vector2(0,.008f),kind,pts,edges,inv)-sd;
+                Vector2 normal=new Vector2(nx,ny).normalized;
+                float bevel=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(d/.17f));
+                float light=Vector2.Dot(normal,new Vector2(-.45f,.89f));
+                float value=.97f+.06f*p.y+bevel*(.12f*light-.08f);
+                float gloss=Mathf.Exp(-Mathf.Pow((d-.047f)/.035f,2))*Mathf.Max(0,light);
+                // Baked grayscale texture retains a clean saturated tint without black outlines.
+                value=Mathf.Clamp01(value+gloss*.10f);
+                pixels[y*n+x]=new Color(value,value,value,alpha);
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
@@ -1083,15 +1097,15 @@ namespace Within.Presentation
         }
         private void Badge(Rect r,Texture texture,Color color,float alpha=1)
         {
-            Color shadow=new Color(color.r*.45f,color.g*.45f,color.b*.45f,alpha);
-            Fill(new Rect(r.x,r.y+4,r.width,r.height),shadow,texture);
+            Color shadow=new Color(color.r*.73f,color.g*.73f,color.b*.73f,alpha);
+            Fill(new Rect(r.x,r.y+r.height*.045f,r.width,r.height),shadow,texture);
             color.a=alpha;Fill(r,color,texture);
         }
         private void StackMark(Vector2 center,float size,float alpha=1)
         {
-            Badge(Around(center+new Vector2(0,size*.22f),size),studioTile,new Color32(39,199,251,255),alpha);
-            Badge(Around(center+new Vector2(0,size*.10f),size*.92f),studioTile,new Color32(246,74,160,255),alpha);
-            Badge(Around(center,size*.84f),studioTile,new Color32(255,208,40,255),alpha);
+            Badge(Around(center+new Vector2(0,size*.25f),size),studioTile,new Color32(38,205,255,255),alpha);
+            Badge(Around(center+new Vector2(0,size*.125f),size*.94f),studioTile,new Color32(255,85,176,255),alpha);
+            Badge(Around(center,size*.88f),studioTile,new Color32(255,218,49,255),alpha);
         }
         private void BrandTitle(float y)
         {
@@ -1106,6 +1120,7 @@ namespace Within.Presentation
                 float t=Time.unscaledTime-pageEntered;
                 float alpha=Ease(t/.20f);
                 StackMark(new Vector2(180,237),156,alpha);
+                Label(new Rect(122,192,116,100),"G",TextStyle(76,new Color32(218,175,35,255),true),alpha);
                 Label(new Rect(122,189,116,100),"G",TextStyle(76,Ink,true),alpha);
                 Label(new Rect(0,352,360,80),"G3R",TextStyle(76,Ink,true),alpha);
                 Label(new Rect(0,426,360,36),"S T U D I O",TextStyle(23,Ink,true),alpha);
@@ -1139,8 +1154,8 @@ namespace Within.Presentation
                 Fill(new Rect(116,264,128,26),new Color(.02f,.15f,.45f,.28f),glow);
                 Badge(Around(new Vector2(180,208),148),heroStar,new Color32(255,207,36,255));
                 Badge(Around(new Vector2(180,210),105),studioTile,new Color32(244,80,170,255));
-                Rounded(new Rect(156,186,48,48),new Color32(28,169,235,255),.8f,Relief.Raised);
-                Rounded(new Rect(170,200,20,20),Ink,1.5f,Relief.Raised);
+                Badge(Around(new Vector2(180,208),56),badgeSquare,new Color32(40,196,250,255));
+                Badge(Around(new Vector2(180,208),27),badgeSquare,Ink);
                 Label(new Rect(0,282,360,20),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,true));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),false,new Color32(248,155,27,255),25))
@@ -1330,7 +1345,7 @@ namespace Within.Presentation
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
             if(gear!=null)Destroy(gear);
-            if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);if(heroStar!=null)Destroy(heroStar);
+            if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);if(heroStar!=null)Destroy(heroStar);if(badgeSquare!=null)Destroy(badgeSquare);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
