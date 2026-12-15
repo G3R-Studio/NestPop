@@ -905,7 +905,7 @@ namespace Within.Presentation
         private void Label(Rect r,string value,TypeStyle style,float alpha=1)
         {
             var g=Pool(texts,ref textCursor);
-            var tr=g.rectTransform;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
+            var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
             var pos=new Vector2(r.x,-VisualY(r.y));if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
             if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
@@ -1107,17 +1107,37 @@ namespace Within.Presentation
             Label(new Rect(108,y+4,200,65),"innest",TextStyle(52,new Color32(28,78,151,255),true));
             Label(new Rect(108,y,200,65),"innest",TextStyle(52,Ink,true));
         }
+        private static readonly Color32[] LogoColors={
+            new Color32(255,199,43,255),new Color32(57,207,250,255),
+            new Color32(255,107,153,255),new Color32(255,178,52,255),
+            new Color32(107,232,174,255),new Color32(179,136,255,255)};
+        private static readonly float[] LogoTilt={-8,3,-3,4,-3,8};
+        private static readonly float[] LogoLift={5,0,-5,-5,0,5};
+        private void LogoGlyph(Rect rect,string glyph,Color color,float tilt)
+        {
+            Label(rect,glyph,TextStyle(78,color,true));
+            var tr=texts[textCursor-1].rectTransform;
+            tr.pivot=new Vector2(.5f,.5f);
+            tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
+            tr.localRotation=Quaternion.Euler(0,0,tilt);
+        }
         private void DrawHomeWordmark()
         {
-            // Aligned glyph silhouettes create a compact extrusion rather than a rectangular shadow.
-            var face=new Rect(12,117,336,132);
-            for(int depth=8;depth>=1;depth--)
+            // Original six-letter wordmark: individually posed, extruded glyphs.
+            const string name="INNEST";
+            const float step=49;
+            for(int i=0;i<name.Length;i++)
             {
-                var layer=face;layer.y+=depth;layer.x+=depth*.30f;
-                Color side=Color.Lerp(new Color32(27,65,147,255),new Color32(91,167,229,255),1-depth/8f);
-                Label(layer,"innest",TextStyle(100,side,true));
+                var face=new Rect(180+(i-2.5f)*step-32,124+LogoLift[i],64,112);
+                Color color=LogoColors[i];
+                for(int depth=9;depth>=1;depth--)
+                {
+                    var layer=face;layer.y+=depth;layer.x+=depth*.23f;
+                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/9f);side.a=1;
+                    LogoGlyph(layer,name[i].ToString(),side,LogoTilt[i]);
+                }
+                LogoGlyph(face,name[i].ToString(),color,LogoTilt[i]);
             }
-            Label(face,"innest",TextStyle(100,new Color32(248,253,255,255),true));
         }
         private void DrawMenu()
         {
