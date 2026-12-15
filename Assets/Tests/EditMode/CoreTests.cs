@@ -223,4 +223,25 @@ public class CoreTests
         for(int i=0;i<first.Length;i++)Assert.AreEqual(first[i].ToString(),second[i].ToString());
         Assert.IsTrue(System.Array.Exists(first,p=>Piece.CanJoin(board[0],p)));
     }
+
+    [TestCase(0L,0)]
+    [TestCase(499L,0)]
+    [TestCase(500L,1)]
+    [TestCase(999L,1)]
+    [TestCase(1000L,2)]
+    [TestCase(4500L,9)]
+    [TestCase(5000L,0)]
+    [TestCase(5500L,1)]
+    public void GameplayThemesFollowScoreAndCycle(long score,int expected)
+    {
+        Assert.AreEqual(expected,GameplayThemeCycle.Index(score,true));
+        Assert.AreEqual(0,GameplayThemeCycle.Index(score,false));
+    }
+    [Test] public void GameplayThemeSelectionHandlesScoreLimits()
+    {
+        Assert.AreEqual(0,GameplayThemeCycle.Index(-1,true));
+        Assert.AreEqual(0,GameplayThemeCycle.Index(long.MaxValue,false));
+        int index=GameplayThemeCycle.Index(long.MaxValue,true);
+        Assert.That(index,Is.InRange(0,GameplayThemeCycle.Count-1));
+    }
 }
