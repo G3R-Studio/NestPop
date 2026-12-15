@@ -25,7 +25,7 @@ namespace Within.Presentation
         private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));return (s/60).ToString("00")+":"+(s%60).ToString("00");} }
         private bool sprintSession;
         private int dailyWins,sprintWins;
-        private bool automaticThemes=true, reducedEffects;
+        private bool reducedEffects;
         private int themeResetSets;
         private string ThemeKey=>mode==Mode.Classic?"innest.theme.classic":mode==Mode.Daily?"innest.theme.puzzle":"innest.theme.sprint";
         private int MatchSets=>game==null?0:game.CompletedTraySets;
@@ -170,9 +170,9 @@ namespace Within.Presentation
         private static readonly Color ButtonColor=new Color32(112,75,64,255);
         private struct GameplayPalette
         {
-            public Color background,board,cell,button,accent;
-            public GameplayPalette(uint bg,uint b,uint c,uint btn,uint a)
-            {background=Rgb(bg);board=Rgb(b);cell=Rgb(c);button=Rgb(btn);accent=Rgb(a);}
+            public Color background,board,cell,accent;
+            public GameplayPalette(uint bg,uint b,uint c,uint a)
+            {background=Rgb(bg);board=Rgb(b);cell=Rgb(c);accent=Rgb(a);}
             private static Color Rgb(uint hex)=>new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
             public static GameplayPalette Blend(GameplayPalette a,GameplayPalette b,float t)
             {
@@ -180,22 +180,21 @@ namespace Within.Presentation
                     background=Color.Lerp(a.background,b.background,t),
                     board=Color.Lerp(a.board,b.board,t),
                     cell=Color.Lerp(a.cell,b.cell,t),
-                    button=Color.Lerp(a.button,b.button,t),
                     accent=Color.Lerp(a.accent,b.accent,t)};
             }
         }
         // Piece colors encode layer size and never change with a theme.
         private static readonly GameplayPalette[] GameplayPalettes={
-            new GameplayPalette(0x806052,0x392824,0x543D35,0x65463B,0xFFE0AE), // Lagoon
-            new GameplayPalette(0x397B76,0x153F40,0x265554,0x28615D,0xB9F5D0), // Jade
-            new GameplayPalette(0x73548E,0x36274D,0x4C3964,0x594475,0xE4C4FF), // Orchid
-            new GameplayPalette(0x986047,0x4A2C2B,0x65403A,0x794634,0xFFD59B), // Sunset
-            new GameplayPalette(0x3E778F,0x193C51,0x2D536A,0x315D77,0xB0F0FF), // Glacier
-            new GameplayPalette(0x755B47,0x362B27,0x504036,0x5E4837,0xFFE0A7), // Dune
-            new GameplayPalette(0x805270,0x3D263F,0x57374F,0x68435C,0xFFC9E5), // Berry
-            new GameplayPalette(0x4C7554,0x203D2D,0x35513B,0x365D40,0xD6F4A8), // Forest
-            new GameplayPalette(0x535A9B,0x24294D,0x393F67,0x40487F,0xC6D5FF), // Twilight
-            new GameplayPalette(0x8B5860,0x442C39,0x5C3C48,0x70434E,0xFFCFBD)  // Coral
+            new GameplayPalette(0x806052,0x392824,0x543D35,0xFFE0AE), // Lagoon
+            new GameplayPalette(0x397B76,0x153F40,0x265554,0xB9F5D0), // Jade
+            new GameplayPalette(0x73548E,0x36274D,0x4C3964,0xE4C4FF), // Orchid
+            new GameplayPalette(0x986047,0x4A2C2B,0x65403A,0xFFD59B), // Sunset
+            new GameplayPalette(0x3E778F,0x193C51,0x2D536A,0xB0F0FF), // Glacier
+            new GameplayPalette(0x755B47,0x362B27,0x504036,0xFFE0A7), // Dune
+            new GameplayPalette(0x805270,0x3D263F,0x57374F,0xFFC9E5), // Berry
+            new GameplayPalette(0x4C7554,0x203D2D,0x35513B,0xD6F4A8), // Forest
+            new GameplayPalette(0x535A9B,0x24294D,0x393F67,0xC6D5FF), // Twilight
+            new GameplayPalette(0x8B5860,0x442C39,0x5C3C48,0xFFCFBD)  // Coral
         };
         private static readonly Color[] Colors = {
             new Color32(64,225,164,255), new Color32(255,193,52,255),
@@ -274,7 +273,6 @@ namespace Within.Presentation
             PlayerPrefs.DeleteKey("innest.sprint.best");
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
-            automaticThemes=true;
             reducedEffects=PlayerPrefs.GetInt("innest.fx.reduced",0)!=0;
             // Migrate the old separate shake preference into the unified effects mode.
             if(PlayerPrefs.GetInt("innest.fx.shake",1)==0)reducedEffects=true;
@@ -460,7 +458,7 @@ namespace Within.Presentation
         private int DesiredGameplayTheme()
         {
             return page==Page.Play&&!InLesson&&!over&&game!=null
-                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchSets-themeResetSets),automaticThemes,themeSeed):0;
+                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchSets-themeResetSets),true,themeSeed):0;
         }
         private void SnapTheme()
         {
