@@ -1255,7 +1255,17 @@ namespace Within.Presentation
                 }
                 LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
                 if(i==2&&crownIcon!=null)Fill(Around(new Vector2(face.center.x+5*letterScale,face.center.y-49*letterScale),31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
-                if(i==5)AccentIcon(Around(new Vector2(face.center.x+16*letterScale,face.center.y-42*letterScale),28*letterScale),sparkleIcon,letterAlpha);
+                // Anchor a small golden finishing spark to the upper-right
+                // tip of T. Rotate the offset with the glyph, including during
+                // the animated wordmark transition, rather than floating it.
+                if(i==5&&sparkleIcon!=null)
+                {
+                    float angle=tilt*Mathf.Deg2Rad;
+                    float x=17*letterScale,y=-34*letterScale;
+                    var tip=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
+                    AccentIcon(Around(tip,21*letterScale),sparkleIcon,letterAlpha);
+                    images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-12);
+                }
             }
         }
         private void DrawMenu()
@@ -1483,7 +1493,10 @@ namespace Within.Presentation
                 DrawMenu();FinishFrame();return;
             }
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
-            Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("TIME LEFT","ВРЕМЯ"):mode==Mode.Daily?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
+            if(!InLesson&&mode==Mode.Classic)
+                IconLabel(new Rect(14,9,116,20),T("BEST","РЕКОРД"),smallCaps,trophyIcon,18,4);
+            else
+                Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("TIME LEFT","ВРЕМЯ"):T("PIECES LEFT","ОСТАЛОСЬ"),smallCaps);
             Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?SprintClock:mode==Mode.Daily?game.DailyRemaining.ToString():Number(best),TextStyle(23,mode==Mode.Sprint&&sprintSeconds<=15?new Color32(255,111,111,255):themeCurrent.accent,true));
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Puzzle","Задача")+" "+puzzleLevel:T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
             if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
