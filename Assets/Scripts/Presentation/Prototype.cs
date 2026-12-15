@@ -96,7 +96,7 @@ namespace Within.Presentation
         private readonly AudioClip[] mergeClips=new AudioClip[6];
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, Pause, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
+        private enum Page { Home, Play, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
         private Page page=Page.Home, confirmReturn=Page.Home;
         private bool settingsOpen, drawingSettings;
         private int settingsFirstButton=int.MaxValue;
@@ -153,8 +153,7 @@ namespace Within.Presentation
             if(settingsOpen){CloseSettings();return;}
             switch(page)
             {
-                case Page.Play: if(InLesson)EndTutorial(false);else{Persist();Navigate(Page.Pause);}break;
-                case Page.Pause:Navigate(Page.Play);break;
+                case Page.Play: if(InLesson)EndTutorial(false);else if(!over)Settings();break;
                 case Page.ConfirmNew:Navigate(confirmReturn);break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
@@ -299,6 +298,7 @@ namespace Within.Presentation
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
             if(BackPressed()){HandleBack();return;}
+            if(settingsOpen||appPaused)return;
             if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused)
             {
                 int previous=Mathf.CeilToInt(sprintSeconds);
@@ -473,7 +473,7 @@ namespace Within.Presentation
         private bool TickTheme(float now)
         {
             int target=page==Page.Play&&over?themeTarget:DesiredGameplayTheme();
-            if(target!=themeTarget&&page==Page.Play&&(source>=0||now-moveTime<.85f))target=themeTarget;
+            if(target!=themeTarget&&page==Page.Play&&(settingsOpen||source>=0||now-moveTime<.85f))target=themeTarget;
             if(target!=themeTarget)
             {
                 themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
@@ -897,7 +897,7 @@ namespace Within.Presentation
         }
         private void HandleCanvasInput()
         {
-            if(page!=Page.Play||game==null||over||(InLesson&&moveTarget>=0))return;
+            if(settingsOpen||page!=Page.Play||game==null||over||(InLesson&&moveTarget>=0))return;
             if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))
             {if(source>=0){BeginReturn();source=hover=activeFinger=-1;redraw=true;}return;}
             var pos=Logical(screen);
@@ -927,7 +927,7 @@ namespace Within.Presentation
         }
         private void UpdateDragOverlay()
         {
-            var p=page==Page.Play?Held():null;
+            var p=page==Page.Play&&!settingsOpen?Held():null;
             if(p==null)
             {
                 if(dragRoot.gameObject.activeSelf)dragRoot.gameObject.SetActive(false);
@@ -1283,6 +1283,8 @@ namespace Within.Presentation
         }
         private void Settings()
         {
+            if(settingsOpen)return;
+            if(page==Page.Play){source=hover=activeFinger=-1;returning=null;trailCount=0;Persist();}
             settingsOpen=true;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
             foreach(var button in uiButtons)button.interactable=false;
         }
@@ -1420,9 +1422,10 @@ namespace Within.Presentation
             drawingSettings=true;settingsFirstButton=buttonCursor;
             // Cover the complete display, including safe-area margins.
             float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
-            Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*.5f,width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
-            bool paused=page==Page.Pause;
-            float height=paused?322:269,top=(660-height)*.5f;
+            Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
+            bool paused=page==Page.Play;
+            float height=paused?428:269,top=(660-height)*.5f;
+            if(paused)top+=extraHeight*.30f;
             Rounded(new Rect(24,top+5,312,height),new Color32(47,30,27,255),1f);
             Card(new Rect(24,top,312,height),Surface);
             Label(new Rect(38,top+15,284,42),T("Settings","Настройки"),menuTitle);
@@ -1438,7 +1441,9 @@ namespace Within.Presentation
             if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
             {reducedEffects=!reducedEffects;SaveComfort();}
             if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
-            if(Action(new Rect(55,top+height-50,250,36),T("Close","Закрыть")))CloseSettings();
+            if(paused&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+325,250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
+            if(Action(new Rect(55,top+height-50,250,36),T("Back","Назад")))CloseSettings();
             drawingSettings=false;
         }
         private void DrawMenu()
@@ -1521,14 +1526,6 @@ namespace Within.Presentation
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
                 if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),">")){achievementPage++;redraw=true;}
                 if(BackButton())Navigate(Page.Home);
-            }
-            else if(page==Page.Pause)
-            {
-                Label(new Rect(0,150,360,60),T("Paused","Пауза"),menuTitle);
-                if(Action(new Rect(45,260,270,54),T("Resume","Продолжить"),true))Navigate(Page.Play);
-                if(Action(new Rect(45,324,270,54),T("Restart","Начать заново")))NewRequest();
-                if(Action(new Rect(45,388,270,54),T("Settings","Настройки")))Settings();
-                if(Action(new Rect(45,452,270,54),T("Main menu","Главное меню")))ExitToHome();
             }
             else if(page==Page.ConfirmNew)
             {
@@ -1758,7 +1755,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&(DesiredGameplayTheme()!=themeTarget||ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+                (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;
@@ -1774,7 +1771,7 @@ namespace Within.Presentation
             {
                 DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
             }
-            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
+            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
             if(!InLesson&&mode==Mode.Classic)
                 IconLabel(new Rect(14,9,116,20),T("BEST","РЕКОРД"),smallCaps,trophyIcon,18,4);
             else
@@ -1831,7 +1828,7 @@ namespace Within.Presentation
             }
             DrawAchievementToast(now);
             // Drag is rendered independently above the board.
-            
+            if(settingsOpen)DrawSettingsPopup();
             FinishFrame();
         }
         private void FinishFrame()
@@ -1860,6 +1857,6 @@ namespace Within.Presentation
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
     }
 }
