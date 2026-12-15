@@ -12,18 +12,18 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.8.0";
+        public const string Version = "0.9.0";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.8.0-alpha.apk";
+        public const string Output = "Builds/Android/INNEST-0.9.0-beta.apk";
 
-        [MenuItem("INNEST/Android/Apply Alpha Settings")]
+        [MenuItem("INNEST/Android/Apply Beta Settings")]
         public static void Configure()
         {
             PlayerSettings.companyName = "G3R-Studio";
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 8;
+            PlayerSettings.Android.bundleVersionCode = 9;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
@@ -38,10 +38,10 @@ namespace Within.Editor
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
-            Debug.Log("INNEST Android Alpha settings applied. Debug signing only; not a store release.");
+            Debug.Log("INNEST Android Beta settings applied. Debug signing only; not a store release.");
         }
 
-        [MenuItem("INNEST/Android/Build Alpha APK")]
+        [MenuItem("INNEST/Android/Build Beta APK")]
         public static void Build()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
