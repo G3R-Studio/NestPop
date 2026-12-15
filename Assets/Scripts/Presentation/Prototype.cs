@@ -31,7 +31,6 @@ namespace Within.Presentation
         private float checkpoint;
         private float saveDue=-1;
         private float bootProgress;
-        private int bootStage;
         private bool bootReady;
         
         private int activeFinger=-1;
@@ -63,7 +62,7 @@ namespace Within.Presentation
         private bool music=true;
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Splash }
+        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -129,7 +128,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, brandMark;
+        private Texture2D panel, glow, gear;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -179,17 +178,23 @@ namespace Within.Presentation
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
-            panel=MakePanel();glow=MakeGlow();
-            for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
-            BuildCanvas();Navigate(Page.Splash);
+            panel=MakePanel();glow=MakeGlow();gear=MakeGear();
+            BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
         private System.Collections.IEnumerator InitializeGame()
         {
-            // Present the lightweight loader before generating the remaining resources.
+            // Render the studio wordmark first; prepare its four loader sprites across frames.
             yield return null;
-            bootStage=0;
-            brandMark=MakeBrandMark();yield return null;
+            for(int n=0;n<4;n++)
+            {
+                sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
+                bootProgress=.70f*(n+1)/24f;
+                yield return null;
+            }
+            while(Time.unscaledTime-pageEntered<.85f||appPaused)yield return null;
+            Navigate(Page.Splash);
+            yield return null;
             int loaded=4;
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
@@ -198,11 +203,11 @@ namespace Within.Presentation
                 loaded++;bootProgress=.70f*loaded/24f;
                 yield return null;
             }
-            bootStage=1;yield return null;
+            yield return null;
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
             music=PlayerPrefs.GetInt("innest.music",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
-            BuildAudio();bootProgress=.85f;bootStage=2;yield return null;
+            BuildAudio();bootProgress=.85f;yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
@@ -224,7 +229,7 @@ namespace Within.Presentation
         private void Update()
         {
             if(saveDue>=0&&Time.unscaledTime>=saveDue)FlushSave();
-            if(page==Page.Splash)return;
+            if(page==Page.Studio||page==Page.Splash)return;
             if(BackPressed()){HandleBack();return;}
             HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
@@ -495,29 +500,23 @@ namespace Within.Presentation
                 Fill(Around(p,8),Color.white,panel);
             }
         }
-        private static Texture2D MakeBrandMark()
+        private static Texture2D MakeGear()
         {
-            const int n=256;
+            const int n=96;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
             t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color[n*n];
-            float[] radii={.82f,.57f,.32f};
+            var pixels=new Color32[n*n];
             for(int y=0;y<n;y++)for(int x=0;x<n;x++)
             {
-                float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1;
-                float d=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v));
-                Color col=Color.clear;
-                for(int j=0;j<3;j++)
-                {
-                    float edge=Mathf.Min(radii[j]-d,d-(radii[j]-.15f));
-                    float alpha=Mathf.Clamp01(edge*n/2);
-                    if(alpha>0){col=Colors[3-j];col.a=alpha;}
-                }
-                float core=Mathf.Clamp01((.12f-d)*n/2);
-                if(core>0){col=Colors[0];col.a=core;}
-                pixels[y*n+x]=col;
+                float u=(x+.5f-n*.5f)/(n*.5f),v=(y+.5f-n*.5f)/(n*.5f);
+                float radius=Mathf.Sqrt(u*u+v*v);
+                float angle=Mathf.Atan2(v,u);
+                float tooth=Mathf.Abs(Mathf.Cos(angle*4));
+                float outer=.68f+.19f*Mathf.SmoothStep(0,1,Mathf.Clamp01((tooth-.72f)/.22f));
+                float mask=Mathf.Clamp01((outer-radius)*n*.5f+.5f)*Mathf.Clamp01((radius-.33f)*n*.5f+.5f);
+                pixels[y*n+x]=new Color(1,1,1,mask);
             }
-            t.SetPixels(pixels);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakePanel(int relief=0)
         {
@@ -542,8 +541,8 @@ namespace Within.Presentation
                         light=Vector2.Dot(new Vector2(dx*Mathf.Sign(px),dy*Mathf.Sign(py)).normalized,new Vector2(-.35f,.94f));
                     else light=0;
                     float edge=Mathf.Clamp01(1-distance/5f);
-                    value=.91f+edge*(relief*light*.17f-.04f);
-                    if(relief>0)value-=.12f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
+                    value=.94f+edge*(relief*light*.22f-.055f);
+                    if(relief>0)value-=.18f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
@@ -627,12 +626,12 @@ namespace Within.Presentation
                 float dy=field[Mathf.Min(n-1,y+1)*n+x]-field[Mathf.Max(0,y-1)*n+x];
                 var normal=new Vector2(-dx,-dy).normalized;
                 float light=Vector2.Dot(normal,new Vector2(-.55f,.83f));
-                float edge=Mathf.Exp(-Mathf.Max(0,d)/.025f);
+                float edge=Mathf.Exp(-Mathf.Max(0,d)/.034f);
                 float bevel=Mathf.Clamp01(d/Mathf.Max(.035f,half*.8f));
                 float gloss=Mathf.Exp(-Mathf.Pow((d-.014f)/.009f,2))*Mathf.Clamp01(.35f+.65f*light);
-                Color col=baseColor*(.76f+.24f*bevel+.16f*y/n);
-                col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.36f);
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.48f+edge*Mathf.Max(0,light)*.34f));
+                Color col=baseColor*(.79f+.23f*bevel+.12f*y/n);
+                col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.48f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.37f+edge*Mathf.Max(0,light)*.42f));
                 col.a=alpha;pixels[i]=col;
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
@@ -833,7 +832,7 @@ namespace Within.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
             Vector2 center=new Vector2(0,-offset*side/2);
             int k=0;
-            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down*2,side,new Color(.12f,.18f,.40f,.25f));
+            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down*2.5f,side,new Color(.10f,.15f,.25f,.40f));
             for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center,side,Color.white);
             for(;k<dragImages.Length;k++)dragImages[k].gameObject.SetActive(false);
         }
@@ -907,8 +906,8 @@ namespace Within.Presentation
             var rect=new Rect(r.center.x-side/2,r.center.y-side/2+offset*side/2f,side,side);
             for(int n=p.Outer;n>=p.Inner;n--)
             {
-                var shadow=rect;shadow.y+=2f;
-                Fill(shadow,new Color(.12f,.18f,.40f,.25f*alpha),sprites[(int)p.Shape,n]);
+                var shadow=rect;shadow.y+=2.5f;
+                Fill(shadow,new Color(.10f,.15f,.25f,.40f*alpha),sprites[(int)p.Shape,n]);
             }
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
@@ -1006,10 +1005,11 @@ namespace Within.Presentation
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
-        private bool Action(Rect r,string label,bool primary=false)
+        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null)
         {
-            Rounded(r,primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor,1.3f,Relief.Raised);
-            Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(22,58,56,255):Ink,true));
+            Rounded(r,face??(primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor),1.3f,Relief.Raised);
+            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),Ink,icon);
+            else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
             if(id==uiButtons.Count)
@@ -1041,50 +1041,71 @@ namespace Within.Presentation
         {
             Rounded(r,color,1.1f,Relief.Raised);
         }
+        private void DrawNestedMark(Vector2 center,float size,float angle=0,float spread=0)
+        {
+            // A single recognizable concentric INNEST emblem, not a polyomino.
+            for(int n=3;n>=0;n--)
+            {
+                float rotation=angle+(3-n)*spread;
+                Fill(Around(center,size),Color.white,sprites[(int)Shape.Square,n]);
+                var tr=images[imageCursor-1].rectTransform;
+                tr.pivot=new Vector2(.5f,.5f);
+                tr.anchoredPosition=new Vector2(center.x,-VisualY(center.y));
+                tr.localRotation=Quaternion.Euler(0,0,rotation);
+            }
+        }
         private void DrawMenu()
         {
+            if(page==Page.Studio)
+            {
+                // Studio identity is independent from the game's logo and has no controls.
+                float t=Time.unscaledTime-pageEntered;
+                float alpha=Ease(t/.20f);
+                Label(new Rect(0,262,360,87),"G3R",TextStyle(76,Ink,true),alpha);
+                Rounded(new Rect(155,353,50,4),new Color(Accent.r,Accent.g,Accent.b,alpha));
+                Label(new Rect(0,365,360,42),"S T U D I O",TextStyle(20,Ink,true),alpha);
+                return;
+            }
             if(page==Page.Splash)
             {
                 float t=Time.unscaledTime-pageEntered;
-                Label(new Rect(0,112,360,68),"innest",wordmark);
-                Label(new Rect(0,180,360,28),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
-                var center=new Vector2(180,326);
-                // Each ring has its own rotation; the central layer breathes.
-                for(int n=3;n>=0;n--)
+                Label(new Rect(0,103,360,83),"innest",TextStyle(62,Ink,true));
+                // Quarter-turns with a brief settling beat; inner rings trail the rotation.
+                float turns=t/0.85f;
+                float phase=turns-Mathf.Floor(turns);
+                float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
+                float spread=8*Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.68f));
+                var center=new Vector2(180,318-5*Mathf.Sin(phase*Mathf.PI));
+                DrawNestedMark(center,108,turn,spread);
+                Label(new Rect(0,415,360,32),T("Loading","Загрузка"),TextStyle(17,Ink,true));
+                for(int i=0;i<3;i++)
                 {
-                    float scale=n==0?1+.10f*Mathf.Sin(t*5):1;
-                    Fill(Around(center,142*scale),Color.white,sprites[(int)Shape.Square,n]);
-                    var tr=images[imageCursor-1].rectTransform;
-                    tr.pivot=new Vector2(.5f,.5f);
-                    tr.anchoredPosition=new Vector2(center.x,-VisualY(center.y));
-                    tr.localRotation=Quaternion.Euler(0,0,n==0?0:t*(n==3?-28:n==2?42:-60));
+                    float pulse=.35f+.65f*Mathf.Max(0,Mathf.Cos(t*7-i*1.7f));
+                    Rounded(Around(new Vector2(166+i*14,455),6),new Color(1,1,1,pulse));
                 }
-                Rounded(new Rect(82,435,196,5),Edge);
-                if(bootProgress>0)Rounded(new Rect(82,435,196*bootProgress,5),Accent);
-                string status=bootReady?T("Ready","Готово"):bootStage==0?T("Preparing shapes","Подготовка фигур"):bootStage==1?T("Preparing sound","Подготовка звука"):T("Restoring progress","Восстановление прогресса");
-                Label(new Rect(0,452,360,32),status+(bootReady?"":"…"),caption);
-                Label(new Rect(0,486,360,25),Mathf.RoundToInt(bootProgress*100)+"%",smallCaps);
-                Label(new Rect(0,616,360,28),"G3R-STUDIO",smallCaps);
+                // Show a compact actual progress bar, not verbose diagnostics.
+                Rounded(new Rect(130,477,100,4),Surface);
+                if(bootProgress>0)Rounded(new Rect(130,477,100*bootProgress,4),Accent);
+                return;
+            }
+            if(page==Page.Home)
+            {
+                if(Action(new Rect(298,14,42,42),"",false,null,17,gear)){Settings();return;}
+                DrawNestedMark(new Vector2(180,145),112);
+                Label(new Rect(0,207,360,73),"innest",TextStyle(58,Ink,true));
+                Label(new Rect(0,298,360,23),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                Label(new Rect(0,321,360,54),Number(best),TextStyle(37,Accent,true));
+                if(Action(new Rect(42,393,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,24))
+                {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
+                if(Action(new Rect(42,467,276,54),T("Game modes","Режимы игры"),false,new Color32(92,75,151,255),20)){Navigate(Page.Modes);return;}
+                if(hasSession&&Action(new Rect(42,532,276,36),T("New game","Новая игра"))){NewRequest();return;}
+                if(Action(new Rect(42,581,134,40),T("Statistics","Статистика"),false,null,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
+                if(Action(new Rect(184,581,134,40),T("Achievements","Достижения"),false,null,14)){Navigate(Page.Achievements);return;}
+                Label(new Rect(0,635,360,18),"G3R STUDIO",smallCaps);
                 return;
             }
             Label(new Rect(0,25,360,50),"innest",wordmark);
-            if(page==Page.Home)
-            {
-                float pulse=1+.025f*Mathf.Sin(Time.unscaledTime*2);
-                Fill(Around(new Vector2(180,171),145*pulse),Color.white,brandMark);
-                Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
-                Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                Label(new Rect(0,340,360,62),Number(best),scoreStyle);
-                if(Action(new Rect(40,418,280,48),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
-                {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();}
-                if(hasSession&&Action(new Rect(40,474,135,43),T("New game","Новая игра")))NewRequest();
-                if(Action(new Rect(hasSession?185:40,474,hasSession?135:280,43),T("Modes","Режимы")))Navigate(Page.Modes);
-                if(Action(new Rect(40,525,135,43),T("Settings","Настройки")))Settings();
-                if(Action(new Rect(185,525,135,43),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
-                if(Action(new Rect(40,576,280,43),T("Achievements","Достижения")))Navigate(Page.Achievements);
-                Label(new Rect(0,632,360,20),"G3R-STUDIO  /  BETA",smallCaps);
-            }
-            else if(page==Page.Modes)
+            if(page==Page.Modes)
             {
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,156,312,166),Surface);
@@ -1195,9 +1216,9 @@ namespace Within.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Splash||
+            bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
-            bool menuTick=(page==Page.Home||page==Page.Modes)&&now>=nextMenuFrame;
+            bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
@@ -1212,9 +1233,9 @@ namespace Within.Presentation
             {
                 DrawMenu();FinishFrame();return;
             }
-            if(Action(new Rect(298,12,42,38),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
+            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
             Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(20,themeCurrent.accent,true));
+            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(23,themeCurrent.accent,true));
             Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",TextStyle(20,Ink,true));
             Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
@@ -1263,7 +1284,7 @@ namespace Within.Presentation
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
-            if(brandMark!=null)Destroy(brandMark);
+            if(gear!=null)Destroy(gear);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
