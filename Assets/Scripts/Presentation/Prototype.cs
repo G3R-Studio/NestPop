@@ -8,13 +8,14 @@ namespace Within.Presentation
     {
         private Game game;
         private PlayerStatistics stats;
-        private Vector2 historyScroll;
+        
         private float checkpoint;
-        private float transitionStart=-10f;
+        
         private int activeFinger=-1;
         private Vector2 touchOffset;
         
         private Piece logo;
+        private Piece decorHex,decorDiamond,decorCircle,decorPentagon;
         private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
         private bool fromTray, over;
@@ -65,6 +66,8 @@ namespace Within.Presentation
             long.TryParse(PlayerPrefs.GetString("within.best","0"),out best);
             stats=PlayerStatistics.Load();
             logo=new Piece(Shape.Square,3,1);
+            decorHex=new Piece(Shape.Hexagon,3,3);decorDiamond=new Piece(Shape.Diamond,2,2);
+            decorCircle=new Piece(Shape.Circle,3,2);decorPentagon=new Piece(Shape.Pentagon,3,3);
             panel = MakePanel();
             backdrop=MakeBackdrop(); tile=MakeTile(); glow=MakeGlow();
             for(int s=0;s<8;s++) for(int n=0;n<4;n++)
@@ -223,8 +226,8 @@ namespace Within.Presentation
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
                 float u=x/(float)(w-1),v=y/(float)(h-1);
-                float halo=Mathf.Exp(-((u-.5f)*(u-.5f)*5+(v-.75f)*(v-.75f)*9));
-                float grain=((x*73+y*151)%17)/17f*.004f;
+                
+                
                 float wave=.5f+.5f*Mathf.Sin(u*4+v*5);
                 Color baseColor=Color.Lerp(new Color(.83f,.90f,1f),new Color(1f,.86f,.91f),wave);
                 float spot=Mathf.Exp(-((u-.15f)*(u-.15f)+(v-.23f)*(v-.23f))*19);
@@ -271,7 +274,7 @@ namespace Within.Presentation
         {
             if(s==Shape.Circle) return Mathf.Sqrt(x*x+y*y);
             if(s==Shape.Diamond)return Mathf.Abs(x)+Mathf.Abs(y);
-            if(s==Shape.Capsule){float dx=Mathf.Max(0,Mathf.Abs(x)-.30f*Mathf.Abs(y));return Mathf.Sqrt(dx*dx+2.25f*y*y);}
+            if(s==Shape.Capsule){float a=Mathf.Abs(x),b=Mathf.Abs(y);if(a<=.45f*b/.55f)return b/.55f;return (a*a+b*b)/Mathf.Max(.00001f,.45f*a+Mathf.Sqrt(.2025f*a*a+.10f*(a*a+b*b)));}
             if(s==Shape.Hexagon||s==Shape.Pentagon||s==Shape.Octagon)
             {
                 int sides=s==Shape.Hexagon?6:s==Shape.Pentagon?5:8;
@@ -490,7 +493,7 @@ namespace Within.Presentation
         }
         private void Navigate(Page next)
         {
-            source=hover=-1; activeFinger=-1; page=next; transitionStart=Time.unscaledTime;
+            source=hover=-1; activeFinger=-1; page=next;
         }
         // Draw rounded buttons in one pass, without texture slicing.
         private void Rounded(Rect r,Color color)
@@ -514,8 +517,18 @@ namespace Within.Presentation
         }
         private void Settings()
         {returnPage=page;Navigate(Page.Settings);}
+        private void DrawDecorations()
+        {
+            // Quiet floating motifs stay behind interactive content.
+            float t=Time.unscaledTime;
+            DrawPiece(decorHex,Around(new Vector2(18,115+6*Mathf.Sin(t)),64),.19f);
+            DrawPiece(decorDiamond,Around(new Vector2(342,210+5*Mathf.Cos(t)),76),.20f);
+            DrawPiece(decorCircle,Around(new Vector2(19,565+5*Mathf.Cos(t)),82),.16f);
+            DrawPiece(decorPentagon,Around(new Vector2(340,625+5*Mathf.Sin(t)),70),.18f);
+        }
         private void DrawMenu()
         {
+            DrawDecorations();
             GUI.Label(new Rect(0,35,360,45),"I N N E S T",heading);
             if(page==Page.Home)
             {
@@ -528,7 +541,7 @@ namespace Within.Presentation
                 {if(hasSession)Navigate(Page.Play);else if(!tutorialDone)BeginTutorial();else Restart();}
                 if(hasSession&&Action(new Rect(45,494,270,48),T("New game","Новая игра")))NewRequest();
                 if(Action(new Rect(45,hasSession?552:494,270,42),T("Settings","Настройки")))Settings();
-                if(Action(new Rect(45,hasSession?602:544,270,42),T("Statistics","Статистика"))){statsReturn=Page.Home;historyScroll=Vector2.zero;Navigate(Page.Statistics);}
+                if(Action(new Rect(45,hasSession?602:544,270,42),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
             }
             else if(page==Page.Settings)
             {
@@ -583,11 +596,6 @@ namespace Within.Presentation
                 if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))Navigate(Page.Home);
             }
         }
-        private void DrawTransition()
-        {
-            float a=1-Mathf.Clamp01((Time.unscaledTime-transitionStart)/.20f);
-            if(a>0)Fill(new Rect(0,0,360,660),new Color(.035f,.052f,.085f,a*.85f),Texture2D.whiteTexture);
-        }
         private void OnGUI()
         {
             if(heading==null)
@@ -622,7 +630,7 @@ namespace Within.Presentation
             Rounded(new Rect(112,46,136,24),new Color32(225,213,250,255));
             GUI.Label(new Rect(112,46,136,24),InLesson?T("LESSON ","УРОК ")+(lesson+1)+"/5":T("BEST  ","РЕКОРД  ")+best.ToString("N0"),smallCaps);
             GUI.Label(new Rect(0,69,360,58),game.Score.ToString("N0"),scoreStyle);
-            GUI.Label(new Rect(0,130,360,24),game.Combo>0?T("COMBO x","КОМБО x")+game.Combo:T("NEST  /  COMPLETE  /  CLEAR","ВЛОЖИ  /  СОБЕРИ  /  ОЧИСТИ"),game.Combo>0?comboStyle:smallCaps);
+            if(game.Combo>0)GUI.Label(new Rect(0,130,360,24),T("COMBO x","КОМБО x")+game.Combo,comboStyle);
             Rounded(new Rect(12,166,336,336),new Color32(107,83,173,90));
             for(int i=0;i<Game.BoardSize;i++)
             {
