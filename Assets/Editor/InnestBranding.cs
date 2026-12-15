@@ -57,7 +57,7 @@ namespace Within.Editor
             if(adaptive.Length==0)throw new BuildFailedException("No Android adaptive icon slots available.");
             PlayerSettings.SplashScreen.show=false;
             PlayerSettings.SplashScreen.showUnityLogo=false;
-            PlayerSettings.SplashScreen.backgroundColor=new Color32(49,62,81,255);
+            PlayerSettings.SplashScreen.backgroundColor=new Color32(66,105,167,255);
             // Remove only the obsolete generated menu copy from the previous revision.
             const string runtimePath="Assets/Resources/INNEST-Menu-Icon.png";
             if(File.Exists(runtimePath))AssetDatabase.DeleteAsset(runtimePath);
