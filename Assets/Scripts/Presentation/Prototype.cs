@@ -188,12 +188,12 @@ namespace Within.Presentation
             ConfigureFramePacing();
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
-            panel=MakePanel();glow=MakeGlow();gear=MakeGear();
-            soundOnIcon=LoadIcon("speaker-high-volume");soundOffIcon=LoadIcon("muted-speaker");
-            vibrationOnIcon=LoadIcon("vibration-mode");vibrationOffIcon=LoadIcon("mobile-phone-off");
-            trophyIcon=LoadIcon("trophy");boltIcon=LoadIcon("high-voltage");
-            puzzleIcon=LoadIcon("puzzle-piece");sparkleIcon=LoadIcon("sparkles");
-            medalIcon=LoadIcon("sports-medal");statisticsIcon=LoadIcon("bar-chart");
+            panel=MakePanel();glow=MakeGlow();gear=LoadIcon("settings");
+            soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
+            vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
+            trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
+            puzzleIcon=LoadIcon("hint");sparkleIcon=LoadIcon("star");
+            medalIcon=LoadIcon("achievements");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=MakeMenuGradient();studioTile=MakeBadge();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
@@ -582,36 +582,17 @@ namespace Within.Presentation
         }
         private static Texture2D LoadIcon(string name)
         {
-            // Decode the original Microsoft PNG bytes, not SVG geometry.
-            var asset=Resources.Load<TextAsset>("UI/Icons/fluent-emoji--"+name);
-            if(asset==null){Debug.LogError("INNEST missing icon: "+name);return null;}
-            var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
-            if(!ImageConversion.LoadImage(texture,System.Convert.FromBase64String(asset.text),true))
-            {Destroy(texture);Debug.LogError("INNEST invalid icon: "+name);return null;}
-            texture.wrapMode=TextureWrapMode.Clamp;texture.filterMode=FilterMode.Bilinear;
+            var texture=Resources.Load<Texture2D>("UI/Icons/ic_"+name+"_fill");
+            if(texture==null)Debug.LogError("INNEST missing UI icon: "+name);
             return texture;
         }
         private void AccentIcon(Rect rect,Texture2D texture,float alpha=1)
         {
-            if(texture!=null)Fill(rect,new Color(1,1,1,alpha),texture);
-        }
-        private static Texture2D MakeGear()
-        {
-            const int n=96;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[n*n];
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float u=(x+.5f-n*.5f)/(n*.5f),v=(y+.5f-n*.5f)/(n*.5f);
-                float radius=Mathf.Sqrt(u*u+v*v);
-                float angle=Mathf.Atan2(v,u);
-                float tooth=Mathf.Abs(Mathf.Cos(angle*4));
-                float outer=.68f+.19f*Mathf.SmoothStep(0,1,Mathf.Clamp01((tooth-.72f)/.22f));
-                float mask=Mathf.Clamp01((outer-radius)*n*.5f+.5f)*Mathf.Clamp01((radius-.33f)*n*.5f+.5f);
-                pixels[y*n+x]=new Color(1,1,1,mask);
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
+            if(texture==null)return;
+            Color color=texture==statisticsIcon?new Color32(116,210,255,255):
+                texture==boltIcon?new Color32(113,235,174,255):
+                texture==puzzleIcon?new Color32(199,164,255,255):new Color32(255,209,75,255);
+            color.a=alpha;Fill(rect,color,texture);
         }
         private static Texture2D MakePanel(int relief=0)
         {
@@ -1547,8 +1528,7 @@ namespace Within.Presentation
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
-            if(gear!=null)Destroy(gear);
-            foreach(var icon in new[]{soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,sparkleIcon,medalIcon,statisticsIcon})if(icon!=null)Destroy(icon);
+
 
             if(menuGradient!=null)Destroy(menuGradient);if(studioTile!=null)Destroy(studioTile);
             if(panel!=null)Destroy(panel);
