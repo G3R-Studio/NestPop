@@ -57,7 +57,7 @@ namespace Within.Editor
             // Keep the colored artwork inside Android's central circular safe area.
             const string foregroundPath="Assets/Branding/INNEST-Android-Foreground.png";
             const int side=432;
-            const float artScale=.52f;
+            const float artScale=.64f;
             var foreground=new Texture2D(side,side,TextureFormat.RGBA32,false);
             var fgPixels=new Color[side*side];
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)
