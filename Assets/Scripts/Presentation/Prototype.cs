@@ -10,6 +10,17 @@ namespace Within.Presentation
     public sealed class Prototype : MonoBehaviour
     {
         private Game game;
+        private Game classicGame;
+        private bool classicOver,classicSession;
+        private enum Mode { Classic, Daily, Sprint }
+        private Mode mode;
+        private string dailyDate;
+        private int sprintMoves;
+        private long dailyBest,sprintBest;
+        private int dailyWins,sprintWins,theme;
+        private RawImage backgroundImage;
+        private const int SprintLimit=40;
+        private string Today=>System.DateTime.UtcNow.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
         private PlayerStatistics stats;
         
         private float checkpoint;
@@ -46,7 +57,7 @@ namespace Within.Presentation
         private bool appPaused;
         private bool sound = true, vibration = true;
         private bool learned;
-        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics }
+        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Themes }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -116,13 +127,16 @@ namespace Within.Presentation
             if(hasSession && !stats.active){stats.Start();stats.current.score=game.Score;}
             if(!hasSession && stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
-            BuildCanvas();
+            dailyWins=PlayerPrefs.GetInt("innest.daily.wins",0);sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
+            long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
+            theme=Mathf.Clamp(PlayerPrefs.GetInt("innest.theme",0),0,2);if(!ThemeUnlocked(theme))theme=0;
+            BuildCanvas();ApplyTheme();
             Navigate(Page.Home);
         }
         private void Update()
         {
             HandleCanvasInput();
-            if(page==Page.Play && !InLesson && !over && stats!=null)
+            if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
                 stats.Tick(Time.unscaledDeltaTime);
                 checkpoint+=Time.unscaledDeltaTime;
@@ -132,6 +146,7 @@ namespace Within.Presentation
         private void Persist()
         {
             if(game==null||InLesson)return;
+            if(mode!=Mode.Classic){SaveChallenge();return;}
             PlayerPrefs.SetString(SaveKey,game.Save());
             PlayerPrefs.SetString("innest.best",best.ToString());
             stats.Save();
@@ -206,12 +221,70 @@ namespace Within.Presentation
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
         private void Restart()
         {
+            if(mode!=Mode.Classic){StartChallenge(mode,true);return;}
             if(stats.active && game!=null)stats.Finish(game.Score,true);
             stats.Start();checkpoint=0;
             game = new Game(unchecked((uint)System.Environment.TickCount));
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;
             hasSession=true; Persist(); Navigate(Page.Play);
+        }
+        private static uint DailySeed(string day)
+        {
+            uint hash=2166136261u;
+            foreach(char ch in day)hash=unchecked((hash^ch)*16777619u);
+            return hash==0?1u:hash;
+        }
+        private void SaveChallenge()
+        {
+            if(mode==Mode.Daily)
+            {
+                PlayerPrefs.SetString("innest.daily.date",dailyDate);
+                PlayerPrefs.SetString("innest.daily.save",game.Save());
+                PlayerPrefs.SetString("innest.daily.best",dailyBest.ToString());
+                PlayerPrefs.SetInt("innest.daily.done",over?1:0);
+                PlayerPrefs.SetInt("innest.daily.wins",dailyWins);
+            }
+            else if(mode==Mode.Sprint)
+            {
+                PlayerPrefs.SetString("innest.sprint.best",sprintBest.ToString());
+                PlayerPrefs.SetInt("innest.sprint.wins",sprintWins);
+            }
+            PlayerPrefs.Save();
+        }
+        private void StartChallenge(Mode next,bool restart=false)
+        {
+            if(mode==Mode.Classic){Persist();classicGame=game;classicOver=over;classicSession=hasSession;}
+            mode=next;
+            if(next==Mode.Daily)
+            {
+                dailyDate=Today;dailyBest=0;
+                bool same=PlayerPrefs.GetString("innest.daily.date","")==dailyDate;
+                if(same)long.TryParse(PlayerPrefs.GetString("innest.daily.best","0"),out dailyBest);
+                if(!same||restart||!Game.TryLoad(PlayerPrefs.GetString("innest.daily.save",""),out game))
+                    game=new Game(DailySeed(dailyDate));
+                over=game.IsOver;
+            }
+            else{game=new Game(unchecked((uint)System.Environment.TickCount));sprintMoves=0;over=false;}
+            hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
+            moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
+            SaveChallenge();Navigate(over?Page.End:Page.Play);
+        }
+        private void ExitToHome()
+        {
+            Persist();
+            if(mode!=Mode.Classic)
+            {
+                game=classicGame;over=classicOver;hasSession=classicSession;classicGame=null;mode=Mode.Classic;
+                moveTarget=flash=-1;moveTime=-10;
+            }
+            Navigate(Page.Home);
+        }
+        private int Clears=>stats.totalClears+(stats.active?stats.current.clears:0);
+        private bool ThemeUnlocked(int index)=>index==0||index==1&&Clears>=10||index==2&&best>=1200;
+        private void ApplyTheme()
+        {
+            if(backgroundImage!=null)backgroundImage.color=theme==1?new Color(.98f,.77f,.69f):theme==2?new Color(.79f,.84f,1):Color.white;
         }
         // Fixed scenarios use the same validated snapshot and move rules as normal play.
         private static readonly string[] LessonBoards={
@@ -442,12 +515,29 @@ namespace Within.Presentation
                 if(completed!=null)
                 {
                     flash=i;flashTime=moveTime;
-                    if(!InLesson){learned=true;PlayerPrefs.SetInt("innest.learned",1);}
+                    if(!InLesson&&mode==Mode.Classic){learned=true;PlayerPrefs.SetInt("innest.learned",1);}
                     #if UNITY_ANDROID || UNITY_IOS
                     if(vibration)ShortHaptic();
                     #endif
                 }
-                if(!InLesson){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);best=System.Math.Max(best,game.Score);Persist();}
+                if(!InLesson)
+                {
+                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);best=System.Math.Max(best,game.Score);}
+                    else if(mode==Mode.Daily)
+                    {
+                        dailyBest=System.Math.Max(dailyBest,game.Score);
+                        if(over && game.Score>=500 && PlayerPrefs.GetString("innest.daily.win.date","")!=dailyDate)
+                        {dailyWins++;PlayerPrefs.SetString("innest.daily.win.date",dailyDate);}
+                    }
+                    else
+                    {
+                        if(fromTray)sprintMoves++;
+                        over=over||sprintMoves>=SprintLimit;hasSession=!over;
+                        sprintBest=System.Math.Max(sprintBest,game.Score);
+                        if(over&&game.Score>=500)sprintWins++;
+                    }
+                    Persist();
+                }
             }
         }
         private static void ShortHaptic()
@@ -477,7 +567,7 @@ namespace Within.Presentation
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
             var br=(RectTransform)bg.transform;br.anchorMin=Vector2.zero;br.anchorMax=Vector2.one;br.offsetMin=br.offsetMax=Vector2.zero;
-            var bi=bg.GetComponent<RawImage>();bi.texture=backdrop;bi.raycastTarget=false;
+            var bi=bg.GetComponent<RawImage>();bi.texture=backdrop;bi.raycastTarget=false;backgroundImage=bi;
             var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup));
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
@@ -741,12 +831,63 @@ namespace Within.Presentation
                 Card(new Rect(40,305,280,103),Surface);
                 Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
                 Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
-                if(Action(new Rect(40,428,280,56),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
+                if(Action(new Rect(40,418,280,48),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
                 {if(hasSession)Navigate(Page.Play);else if(!tutorialDone)BeginTutorial();else Restart();}
-                if(hasSession&&Action(new Rect(40,494,280,48),T("New game","Новая игра")))NewRequest();
-                if(Action(new Rect(40,hasSession?552:500,135,62),T("Settings","Настройки")))Settings();
-                if(Action(new Rect(185,hasSession?552:500,135,62),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
-                Label(new Rect(0,625,360,24),"G3R-STUDIO  /  ALPHA",smallCaps);
+                if(hasSession&&Action(new Rect(40,474,135,43),T("New game","Новая игра")))NewRequest();
+                if(Action(new Rect(hasSession?185:40,474,hasSession?135:280,43),T("Modes","Режимы")))Navigate(Page.Modes);
+                if(Action(new Rect(40,525,135,43),T("Settings","Настройки")))Settings();
+                if(Action(new Rect(185,525,135,43),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
+                if(Action(new Rect(40,576,135,43),T("Awards","Достижения")))Navigate(Page.Achievements);
+                if(Action(new Rect(185,576,135,43),T("Themes","Темы")))Navigate(Page.Themes);
+                Label(new Rect(0,632,360,20),"G3R-STUDIO  /  ALPHA",smallCaps);
+            }
+            else if(page==Page.Modes)
+            {
+                Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
+                Card(new Rect(24,156,312,166),Surface);
+                Label(new Rect(32,165,296,30),T("Daily challenge","Испытание дня"),heading);
+                Label(new Rect(32,199,296,32),Today+"  UTC",smallCaps);
+                Label(new Rect(32,229,296,28),T("Same seed • goal 500","Общий seed • цель 500"),caption);
+                if(Action(new Rect(42,265,276,43),T("Play daily","Играть"),true))StartChallenge(Mode.Daily);
+                Card(new Rect(24,344,312,178),Surface);
+                Label(new Rect(32,354,296,30),T("Sprint","Спринт"),heading);
+                Label(new Rect(32,391,296,32),T("40 tray pieces • goal 500","40 фигур из лотка • цель 500"),caption);
+                Label(new Rect(32,421,296,25),T("BEST ","РЕКОРД ")+sprintBest.ToString("N0"),smallCaps);
+                if(Action(new Rect(42,464,276,43),T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
+                if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
+            }
+            else if(page==Page.Achievements)
+            {
+                Label(new Rect(0,82,360,48),T("Achievements","Достижения"),menuTitle);
+                string[] names={T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Deep thinker","Стратег"),T("Master","Мастер"),T("Daily success","Успех дня"),T("Sprinter","Спринтер")};
+                string[] goals={T("Clear 1 stack","Уничтожить 1 фигуру"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 500","Набрать 500 очков"),T("Score 1200","Набрать 1200 очков"),T("Finish daily with 500","Завершить день с 500 очками"),T("Finish sprint with 500","Завершить спринт с 500 очками")};
+                bool[] unlocked={Clears>=1,Clears>=10,best>=500,best>=1200,dailyWins>0,sprintWins>0};
+                for(int i=0;i<names.Length;i++)
+                {
+                    int y=140+i*71;Card(new Rect(24,y,312,64),Surface);
+                    Label(new Rect(30,y+3,45,56),unlocked[i]?"✓":"—",TextStyle(23,unlocked[i]?Accent:Muted,true));
+                    Label(new Rect(76,y+4,250,27),names[i],heading);
+                    Label(new Rect(76,y+31,250,25),goals[i],caption);
+                }
+                if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
+            }
+            else if(page==Page.Themes)
+            {
+                Label(new Rect(0,90,360,50),T("Themes","Темы"),menuTitle);
+                string[] names={"Lagoon","Ember","Twilight"};
+                string[] goals={T("Default","Стандартная"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 1200","Набрать 1200 очков")};
+                Color[] swatches={new Color32(56,83,91,255),new Color32(83,63,59,255),new Color32(52,59,102,255)};
+                for(int i=0;i<3;i++)
+                {
+                    int y=155+i*132;Card(new Rect(24,y,312,118),Surface);
+                    Rounded(new Rect(36,y+14,58,86),swatches[i]);
+                    Label(new Rect(102,y+7,220,32),names[i],heading);
+                    Label(new Rect(102,y+39,220,25),goals[i],caption);
+                    if(ThemeUnlocked(i))
+                    {if(Action(new Rect(111,y+70,202,36),theme==i?T("Selected","Выбрано"):T("Select","Выбрать"),theme==i)){theme=i;ApplyTheme();PlayerPrefs.SetInt("innest.theme",theme);PlayerPrefs.Save();}}
+                    else Label(new Rect(102,y+70,220,35),T("Locked","Закрыто"),smallCaps);
+                }
+                if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
             }
             else if(page==Page.Settings)
             {
@@ -760,7 +901,7 @@ namespace Within.Presentation
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,375,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(Action(new Rect(45,434,270,48),T("Tutorial","Обучение")))BeginTutorial();
+                if(mode==Mode.Classic && Action(new Rect(45,434,270,48),T("Tutorial","Обучение")))BeginTutorial();
                 if(Action(new Rect(45,524,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
@@ -770,7 +911,7 @@ namespace Within.Presentation
                 if(Action(new Rect(45,260,270,54),T("Resume","Продолжить"),true))Navigate(Page.Play);
                 if(Action(new Rect(45,324,270,54),T("Restart","Начать заново")))NewRequest();
                 if(Action(new Rect(45,388,270,54),T("Settings","Настройки")))Settings();
-                if(Action(new Rect(45,452,270,54),T("Main menu","Главное меню"))){Persist();Navigate(Page.Home);}
+                if(Action(new Rect(45,452,270,54),T("Main menu","Главное меню")))ExitToHome();
             }
             else if(page==Page.ConfirmNew)
             {
@@ -802,12 +943,12 @@ namespace Within.Presentation
             else if(page==Page.End)
             {
                 Card(new Rect(24,125,312,440),new Color32(54,68,85,255));
-                Label(new Rect(0,145,360,55),T("Game over","Игра окончена"),menuTitle);
+                Label(new Rect(0,145,360,55),mode==Mode.Classic?T("Game over","Игра окончена"):T("Challenge ended","Испытание окончено"),menuTitle);
                 Label(new Rect(0,225,360,30),T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps);
                 Label(new Rect(0,255,360,65),game.Score.ToString("N0"),scoreStyle);
-                Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+best.ToString("N0"),caption);
+                Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+(mode==Mode.Daily?dailyBest:mode==Mode.Sprint?sprintBest:best).ToString("N0"),caption);
                 if(Action(new Rect(45,420,270,54),T("Play again","Играть снова"),true))Restart();
-                if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))Navigate(Page.Home);
+                if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))ExitToHome();
             }
         }
         private void LateUpdate()
@@ -828,14 +969,14 @@ namespace Within.Presentation
                 DrawMenu();FinishFrame();return;
             }
             if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
-            Label(new Rect(18,9,125,36),"innest",heading);
+            Label(new Rect(18,9,220,36),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",heading);
             Card(new Rect(20,54,320,99),Surface);
             Label(new Rect(29,60,162,20),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
             Label(new Rect(28,78-3*(scorePulse-1),164,62),DisplayedScore().ToString("N0"),TextStyle(Mathf.RoundToInt(scoreStyle.size*scorePulse),Ink,true));
             Rounded(new Rect(199,66,1,74),Edge);
-            Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":best.ToString("N0"),metric);
+            Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ ФИГУР"):T("BEST","РЕКОРД"),smallCaps);
+            Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():(mode==Mode.Daily?dailyBest:best).ToString("N0"),metric);
             if(game.Combo>0){float pulse=1+.20f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.45f));Label(new Rect(204,122,126,23),"×"+game.Combo,TextStyle(Mathf.RoundToInt(comboStyle.size*pulse),comboStyle.color,true));}
             Card(new Rect(12,166,336,336),new Color32(44,57,73,255));
             for(int i=0;i<Game.BoardSize;i++)
