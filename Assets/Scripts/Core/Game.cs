@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Within.Core
 {
-    public enum Shape { Circle, Square, Triangle }
+    public enum Shape { Circle, Square, Triangle, Diamond, Hexagon, Pentagon, Octagon, Capsule }
     public sealed class Piece
     {
         public Shape Shape { get; }
@@ -29,7 +29,7 @@ namespace Within.Core
 
     public sealed class Game
     {
-        public const int BoardSize = 9, TraySize = 3;
+        public const int BoardSize = 16, TraySize = 4;
         private readonly Piece[] board = new Piece[BoardSize];
         private readonly Piece[] tray = new Piece[TraySize];
         private uint rng;
@@ -41,7 +41,7 @@ namespace Within.Core
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            return string.Join(";", new[]{"1",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            return string.Join(";", new[]{"2",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode))});
         }
@@ -63,13 +63,14 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                if(f.Length!=6||f[0]!="1")return false;
+                if(f.Length!=6||(f[0]!="1"&&f[0]!="2"))return false;
                 var restored=new Game{rng=uint.Parse(f[1]),Score=long.Parse(f[2]),Combo=int.Parse(f[3])};
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
-                if(b.Length!=BoardSize||t.Length!=TraySize)return false;
-                for(int i=0;i<BoardSize;i++)restored.board[i]=Decode(b[i]);
-                for(int i=0;i<TraySize;i++)
+                bool legacy=f[0]=="1";
+                if(b.Length!=(legacy?9:BoardSize)||t.Length!=(legacy?3:TraySize))return false;
+                for(int i=0;i<b.Length;i++)restored.board[legacy?(i/3*4+i%3):i]=Decode(b[i]);
+                for(int i=0;i<t.Length;i++)
                 {
                     var p=Decode(t[i]);
                     if(p!=null&&p.Outer!=p.Inner)return false;
@@ -111,24 +112,14 @@ namespace Within.Core
             if (fromTray && tray.All(p => p == null)) Refill();
             return true;
         }
-        public bool IsOver => !Reachable(board, tray, new HashSet<string>());
-        private static bool Reachable(Piece[] b, Piece[] t, HashSet<string> visited)
+        public bool IsOver => !Reachable(board, tray);
+        private static bool Reachable(Piece[] b, Piece[] t)
         {
             if (b.Any(p => p == null) && t.Any(p => p != null)) return true;
-            foreach (var p in t)
-                foreach (var q in b)
-                    if (Piece.Join(p,q) != null) return true;
-            string key = string.Join("|", b.Select(p => p == null ? "-" : p.ToString()).OrderBy(s => s, StringComparer.Ordinal));
-            if (!visited.Add(key)) return false;
-            for (int i = 0; i < b.Length; i++)
-                for (int j = i + 1; j < b.Length; j++)
-                {
-                    var joined = Piece.Join(b[i], b[j]);
-                    if (joined == null) continue;
-                    var copy = (Piece[])b.Clone();
-                    copy[i] = null; copy[j] = joined.Complete ? null : joined;
-                    if (Reachable(copy,t,visited)) return true;
-                }
+            foreach(var p in t) foreach(var q in b) if(Piece.Join(p,q)!=null)return true;
+            // Any legal board merge frees at least one slot for a tray piece.
+            for(int i=0;i<b.Length;i++)for(int j=i+1;j<b.Length;j++)
+                if(Piece.Join(b[i],b[j])!=null)return true;
             return false;
         }
     }
