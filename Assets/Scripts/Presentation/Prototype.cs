@@ -127,7 +127,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, backdrop, tile, glow, brandMark, glass, glassButton, glassBoard;
+        private Texture2D panel, backdrop, tile, glow, brandMark, glass, glassButton, glassBoard, trayPlate, sparkle;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -149,6 +149,7 @@ namespace Within.Presentation
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
             glass=MakeGlass(256,96,0);glassButton=MakeGlass(192,48,1);glassBoard=MakeGlass(256,256,2);
+            trayPlate=MakeTrayPlate();sparkle=MakeSparkle();
             for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
             BuildCanvas();Navigate(Page.Splash);
             StartCoroutine(InitializeGame());
@@ -484,16 +485,63 @@ namespace Within.Presentation
                 float u=x/(float)(w-1),v=y/(float)(h-1);
                 
                 
-                Color baseColor=Color.Lerp(new Color32(65,148,220,255),new Color32(27,186,211,255),v);
-                float violet=Mathf.Exp(-((u-.95f)*(u-.95f)+(v-.92f)*(v-.92f))*3.8f);
-                float peach=Mathf.Exp(-((u+.05f)*(u+.05f)+(v-.18f)*(v-.18f))*9f);
-                float aqua=Mathf.Exp(-((u-.76f)*(u-.76f)+(v-.24f)*(v-.24f))*8f);
-                Color wash=Color.Lerp(baseColor,new Color32(163,125,236,255),violet*.95f);
-                wash=Color.Lerp(wash,new Color32(245,155,205,255),peach*.64f);
-                wash=Color.Lerp(wash,new Color32(65,213,224,255),aqua*.75f);
+                Color wash=Color.Lerp(new Color32(109,131,231,255),new Color32(70,151,226,255),v);
+                float aqua=LightPatch(u,v,.10f,.92f,.40f,.38f);
+                float cyan=LightPatch(u,v,.78f,.36f,.42f,.38f);
+                float violet=LightPatch(u,v,.94f,.99f,.45f,.40f);
+                float rose=LightPatch(u,v,-.09f,.23f,.30f,.24f);
+                float lilac=LightPatch(u,v,.28f,.08f,.42f,.21f);
+                wash=Color.Lerp(wash,new Color32(29,205,216,255),aqua*.92f);
+                wash=Color.Lerp(wash,new Color32(38,208,225,255),cyan*.90f);
+                wash=Color.Lerp(wash,new Color32(182,140,246,255),violet*.95f);
+                wash=Color.Lerp(wash,new Color32(255,157,200,255),rose*.85f);
+                wash=Color.Lerp(wash,new Color32(184,155,250,255),lilac*.76f);
+                float white=LightPatch(u,v,.47f,.62f,.35f,.26f);
+                wash=Color.Lerp(wash,new Color32(196,248,255,255),white*.18f);
+                // Soft curved light ribbons at the edges, behind all controls.
+                float ribbon=Mathf.Exp(-Mathf.Pow((u+.20f-.27f*Mathf.Sin(v*5.2f))/.06f,2));
+                wash=Color.Lerp(wash,new Color32(255,215,230,255),ribbon*.27f);
                 pixels[y*w+x]=wash;
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
+        }
+        private static float LightPatch(float u,float v,float x,float y,float sx,float sy)
+        {
+            float dx=(u-x)/sx,dy=(v-y)/sy;return Mathf.Exp(-(dx*dx+dy*dy));
+        }
+        private static Texture2D MakeTrayPlate()
+        {
+            const int w=384,h=96;
+            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                float u=(x+.5f-w*.5f)/(w*.5f),v=(y+.5f-h*.5f)/(h*.5f);
+                float d=Mathf.Sqrt(u*u+v*v);
+                float rim=Mathf.Exp(-Mathf.Pow((d-.85f)/.035f,2));
+                float glow=Mathf.Exp(-Mathf.Pow(d/.72f,2));
+                Color col=Color.Lerp(new Color(.37f,.94f,1),new Color(.83f,.77f,1),Mathf.Clamp01(.5f-u*.5f));
+                col=Color.Lerp(col,Color.white,rim*.80f);
+                col.a=Mathf.Clamp01(glow*.36f+rim*.43f)*Mathf.Clamp01((1-d)*12);
+                pixels[y*w+x]=col;
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
+        }
+        private static Texture2D MakeSparkle()
+        {
+            const int n=64;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float u=Mathf.Abs((x+.5f-n*.5f)/(n*.5f)),v=Mathf.Abs((y+.5f-n*.5f)/(n*.5f));
+                float d=1-Mathf.Sqrt(u)-Mathf.Sqrt(v);
+                Color col=Color.Lerp(new Color(1,.70f,.12f),new Color(1,.99f,.75f),y/(float)n);
+                col.a=Mathf.Clamp01(d*35);pixels[y*n+x]=col;
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeGlow()
         {
@@ -664,7 +712,7 @@ namespace Within.Presentation
         {
             var safe=Screen.safeArea;
             float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
-            return new Rect(20+i*81,530+Mathf.Max(0,safe.height/scale-660)*.55f,77,85);
+            return new Rect(20+i*81,530+Mathf.Max(0,safe.height/scale-660)*.30f,77,85);
         }
         private int Hit(Vector2 p,bool tray)
         {
@@ -808,7 +856,7 @@ namespace Within.Presentation
         {
             var safe=Screen.safeArea;float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
             return new Vector2((screen.x-safe.x-(safe.width-360*scale)/2)/scale,
-                (safe.yMax-screen.y)/scale);
+                (safe.yMax-screen.y)/scale-Mathf.Max(0,safe.height/scale-660)*.20f);
         }
         private void HandleCanvasInput()
         {
@@ -847,7 +895,7 @@ namespace Within.Presentation
             Vector2 visual=pointer;
             if(ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch)&&held)
                 visual=Logical(screen)+touchOffset;
-            dragRoot.anchoredPosition=root.anchoredPosition+new Vector2(visual.x,-visual.y)*canvasScale;
+            dragRoot.anchoredPosition=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
             float lift=1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
             dragRoot.localScale=Vector3.one*(canvasScale*lift);
             if(dragVisual==p)return;
@@ -886,7 +934,7 @@ namespace Within.Presentation
         {
             // Menus use the extra vertical room without shrinking their controls.
             // Gameplay coordinates, including the tray, remain shared with hit testing.
-            return page==Page.Play?y:y+extraHeight*.5f;
+            return y+extraHeight*(page==Page.Play?.20f:.5f);
         }
         private void Place(RectTransform t,Rect r)
         {
@@ -1029,7 +1077,7 @@ namespace Within.Presentation
         private bool Action(Rect r,string label,bool primary=false)
         {
             var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(39,70,147,75));
-            Fill(r,primary?new Color(.52f,1f,.88f,1):Color.white,glassButton);
+            Fill(r,primary?new Color(.65f,1f,.95f,1):Color.white,r.width<70?glassBoard:glassButton);
             Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(14,65,95,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1067,8 +1115,8 @@ namespace Within.Presentation
         private void DrawGameplayDecorations()
         {
             DrawPiece(decorDiamond,Around(new Vector2(4,22),92),.15f);
-            DrawPiece(decorCircle,Around(new Vector2(9,638+extraHeight*.55f),112),.17f);
-            DrawPiece(decorHex,Around(new Vector2(356,620+extraHeight*.55f),84),.13f);
+            DrawPiece(decorCircle,Around(new Vector2(9,638+extraHeight*.30f),112),.17f);
+            DrawPiece(decorHex,Around(new Vector2(356,620+extraHeight*.30f),84),.13f);
         }
         private void DrawDecorations()
         {
@@ -1272,6 +1320,7 @@ namespace Within.Presentation
             }
             DrawGameplayDecorations();
             if(Action(new Rect(296,12,44,32),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
+            if(mode==Mode.Classic)Fill(new Rect(119,1,15,15),Color.white,sparkle);
             Label(new Rect(60,4,230,46),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",mode==Mode.Classic?TextStyle(34,Ink,true):heading);
             Card(new Rect(20,54,320,99),Surface);
             Label(new Rect(25,60,112,22),T("SCORE","СЧЁТ"),smallCaps);
@@ -1289,7 +1338,8 @@ namespace Within.Presentation
                 Label(new Rect(146,85,70,16),T("COMBO","КОМБО"),TextStyle(10,Ink,true));
                 Label(new Rect(146,100,70,22),"×"+game.Combo,TextStyle(19,new Color32(255,246,160,255),true));
             }
-            Card(new Rect(12,166,336,336),new Color32(161,226,250,146));
+            else Label(new Rect(144,83,74,40),T("COMBO","КОМБО")+" —",TextStyle(10,Muted,true));
+            Card(new Rect(9,163,342,342),new Color32(161,226,250,146));
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);
@@ -1308,14 +1358,14 @@ namespace Within.Presentation
             if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
             if(over)Label(new Rect(0,503,360,24),mode==Mode.Sprint&&sprintMoves>=SprintLimit?T("LIMIT REACHED","ЛИМИТ ИСЧЕРПАН"):T("NO MOVES LEFT","НЕТ ХОДОВ"),comboStyle);
             var trayCenter=new Vector2(180,TrayRect(0).center.y+18);
-            Fill(new Rect(18,trayCenter.y-23,324,46),new Color(.78f,1,1,.65f),glow);
+            Fill(new Rect(12,trayCenter.y-27,336,62),Color.white,trayPlate);
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
                 if((!fromTray||source!=i)&&!ReturningAt(true,i))DrawPiece(game.Tray(i),Around(r.center,77*(0.65f+.35f*Bounce(appear))),appear);
             }
-            if(InLesson)Label(new Rect(8,620+extraHeight*.55f,344,30),LessonHint(),caption);
+            if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
             // Drag is rendered independently above the board.
@@ -1340,6 +1390,7 @@ namespace Within.Presentation
             if(tile!=null)Destroy(tile);
             if(glow!=null)Destroy(glow);
             if(glass!=null)Destroy(glass);if(glassButton!=null)Destroy(glassButton);if(glassBoard!=null)Destroy(glassBoard);
+            if(trayPlate!=null)Destroy(trayPlate);if(sparkle!=null)Destroy(sparkle);
             foreach(var t in sprites)if(t!=null)Destroy(t);
             if(audioSource!=null)audioSource.Stop();if(musicSource!=null)musicSource.Stop();
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
