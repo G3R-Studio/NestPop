@@ -142,18 +142,18 @@ public class CoreTests
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
         b[0]="0:3:2";b[1]="0:1:0";
-        Assert.IsTrue(Game.TryLoad("8;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("9;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;0;-;0",out var g));
         Assert.IsFalse(g.IsOver);Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(100,g.Score);Assert.IsNull(g.Board(1));Assert.IsNull(g.Board(0));
     }
     [Test] public void FullBoardWithoutMergeIsOver()
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
-        Assert.IsTrue(Game.TryLoad("8;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("9;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;0;-;0",out var g));
         Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(true,0,0));Assert.AreEqual(before,g.Save());
     }
     [Test] public void ScoreSaturatesInsteadOfOverflowing()
     {
-        Assert.IsTrue(Game.TryLoad("8;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("9;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(long.MaxValue,g.Score);Assert.AreEqual(int.MaxValue,g.Combo);
     }
     [Test] public void SnapshotIsIndependentOfCulture()
@@ -231,24 +231,24 @@ public class CoreTests
         Assert.That(index,Is.InRange(0,GameplayThemeCycle.Count-1));
     }
 
-    [Test] public void OnlyOneInFiveSeedsAllowsRisk()
+    [Test] public void OneInFiveRollsAllowsRisk()
     {
         int count=0;
-        for(uint seed=1;seed<=100;seed++)if(Game.IsRiskySeed(seed))count++;
+        for(uint roll=0;roll<100;roll++)if(Game.IsRiskyRoll(roll))count++;
         Assert.AreEqual(20,count);
-        Assert.IsFalse(new Game(5,false).RiskySession);
+        Assert.IsFalse(new Game(5,false).RiskyTray);
     }
-    [TestCase(5u,true)]
-    [TestCase(6u,false)]
-    public void RiskProfileSurvivesSave(uint seed,bool risky)
+    [TestCase(true)]
+    [TestCase(false)]
+    public void RiskPermissionAndCurrentDrawSurviveSave(bool allowRisk)
     {
-        var g=new Game(seed);
-        Assert.AreEqual(risky,g.RiskySession);
+        var g=new Game(5,allowRisk);
+        Assert.AreEqual(allowRisk,g.AllowRisk);
         Assert.IsTrue(Game.TryLoad(g.Save(),out var restored));
-        Assert.AreEqual(risky,restored.RiskySession);
+        Assert.AreEqual(allowRisk,restored.AllowRisk);
+        Assert.AreEqual(g.RiskyTray,restored.RiskyTray);
         Assert.AreEqual(g.Save(),restored.Save());
     }
-
 
     [TestCase(0,14,30)]
     [TestCase(500,12,25)]
@@ -268,7 +268,7 @@ public class CoreTests
 
     [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
     {
-        Assert.IsTrue(Game.TryLoad("8;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("9;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(30,g.Score);
@@ -309,7 +309,7 @@ public class CoreTests
     {
         var board=new string[16];for(int i=0;i<board.Length;i++)board[i]="-";
         board[0]="0:3:1";board[1]="1:3:1";
-        Assert.IsTrue(Game.TryLoad("8;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("9;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(100,g.Score);
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(300,g.Score);Assert.AreEqual(2,g.Combo);
         Assert.IsTrue(g.Move(true,2,2));Assert.AreEqual(0,g.Combo);
@@ -384,17 +384,6 @@ public class CoreTests
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
         Assert.AreEqual(-1,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
-    [Test] public void SessionTrapPolicyIsVariedAndPersisted()
-    {
-        var chances=new System.Collections.Generic.HashSet<int>();
-        for(uint seed=1;seed<=100;seed++)chances.Add(Game.SessionTrapChance(seed));
-        Assert.AreEqual(3,chances.Count);
-        var g=new Game(42);
-        Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
-        Assert.AreEqual(g.TrapChance,copy.TrapChance);
-        Assert.AreEqual(g.RefillCount,copy.RefillCount);
-        Assert.AreEqual(0,new Game(42,false).TrapChance);
-    }
     [Test] public void DeliberateTrapIsOnlyConsideredAfterOpening()
     {
         var board=new Piece[Game.BoardSize];
@@ -456,6 +445,7 @@ public class CoreTests
     [TestCase("5")]
     [TestCase("6")]
     [TestCase("7")]
+    [TestCase("8")]
     public void OlderSnapshotVersionsAreRejected(string version)
     {
         string current=new Game(42).Save();
@@ -555,17 +545,28 @@ public class CoreTests
         }
     }
 
-    [Test] public void SustainableProfilesOutnumberRiskyProfilesFourToOne()
+    [Test] public void RiskIsRerolledWithinTheSameGame()
     {
-        int sustainable=0,risky=0;
-        for(uint seed=1;seed<=100;seed++)
+        // Use the actual refill path with a deterministic spacious board.
+        bool changed=false;
+        for(uint seed=1;seed<=20&&!changed;seed++)
         {
-            var g=new Game(seed);
-            if(g.SustainableSession){sustainable++;Assert.AreEqual(0,g.TrapChance);}
-            else {risky++;Assert.IsTrue(g.RiskySession);}
+            var game=new Game(seed);
+            bool first=game.RiskyTray;
+            for(int step=0;step<60&&!game.IsOver&&!changed;step++)
+            {
+                bool moved=false;
+                for(int i=0;i<Game.TraySize&&!moved;i++)
+                    for(int j=0;j<Game.BoardSize&&!moved;j++)
+                        if(Piece.CanJoin(game.Tray(i),game.Board(j)))moved=game.Move(true,i,j);
+                for(int i=0;i<Game.TraySize&&!moved;i++)
+                    for(int j=0;j<Game.BoardSize&&!moved;j++)
+                        if(game.Board(j)==null)moved=game.Move(true,i,j);
+                if(!moved)break;
+                if(game.RiskyTray!=first)changed=true;
+            }
         }
-        Assert.AreEqual(80,sustainable);
-        Assert.AreEqual(20,risky);
+        Assert.IsTrue(changed);
     }
     [Test] public void SustainableRefillHasFullSolutionOnPackedBoard()
     {

@@ -55,21 +55,17 @@ namespace Within.Core
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount,trapChance;
         public int TrapChance=>trapChance;
-        public bool SustainableSession=>!RiskySession&&trapChance==0;
+        public bool SustainableTray=>!RiskyTray;
+        public bool RiskyTray=>trapChance!=0;
         public int RefillCount=>refillCount;
-        public bool RiskySession { get; private set; }
-        public static bool IsRiskySeed(uint seed)=>seed!=0&&seed%5u==0;
+        public bool AllowRisk { get; private set; }
+        public const int RiskyTrayPercent=20;
+        public static bool IsRiskyRoll(uint roll)=>roll%100u<RiskyTrayPercent;
         public long Score { get; private set; }
         public int Combo { get; private set; }
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
-        public Game(uint seed,bool allowRisk=true) { rng = seed == 0 ? 1u : seed; RiskySession=allowRisk&&IsRiskySeed(rng); trapChance=RiskySession?SessionTrapChance(rng):0; Refill(); }
-        public static int SessionTrapChance(uint seed)
-        {
-            uint h=seed;h^=h>>16;h=unchecked(h*0x7feb352du);h^=h>>15;h=unchecked(h*0x846ca68bu);h^=h>>16;
-            uint roll=h%100;
-            return !IsRiskySeed(seed)?0:roll<70?4:8;
-        }
+        public Game(uint seed,bool allowRisk=true) { rng=seed==0?1u:seed; AllowRisk=allowRisk; Refill(); }
         public static Game CreateDaily(uint seed)
         {
             var g=new Game{rng=seed==0?1u:seed};
@@ -96,9 +92,9 @@ namespace Within.Core
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            string snapshot=string.Join(";", new[]{"8",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            string snapshot=string.Join(";", new[]{"9",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
+                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),AllowRisk?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
             return IsDailyPuzzle?snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture):snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
@@ -119,12 +115,12 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                if((f.Length!=11&&f.Length!=12)||f[0]!="8"||(f[6]!="0"&&f[6]!="1"))return false;
+                if((f.Length!=11&&f.Length!=12)||f[0]!="9"||(f[6]!="0"&&f[6]!="1"))return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
-                restored.RiskySession=f[6]=="1";
+                restored.AllowRisk=f[6]=="1";
                 restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
                 restored.trapChance=int.Parse(f[8],CultureInfo.InvariantCulture);
-                if(restored.refillCount<0||(restored.trapChance!=0&&restored.trapChance!=4&&restored.trapChance!=8))return false;
+                if(restored.refillCount<0||(restored.trapChance!=0&&restored.trapChance!=100)||(!restored.AllowRisk&&restored.trapChance!=0))return false;
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
                 if(b.Length!=BoardSize||t.Length!=TraySize)return false;
@@ -165,7 +161,10 @@ namespace Within.Core
                 for(int i=0;i<TraySize;i++)tray[i]=dailyCursor<dailySupply.Length?dailySupply[dailyCursor++]:null;
                 return;
             }
-            var next = SmartGenerator.Generate(board, Next, Score,RiskySession,trapChance,refillCount,SustainableSession);
+            // Roll independently at every refill, never at session creation.
+            bool risky=AllowRisk&&IsRiskyRoll(Next());
+            trapChance=risky?100:0;
+            var next = SmartGenerator.Generate(board, Next, Score,risky,trapChance,refillCount,!risky);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }

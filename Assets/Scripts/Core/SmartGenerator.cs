@@ -13,7 +13,7 @@ namespace Within.Core
             return EnsureOpeningMove(board,tray,next,AvailableShapes(score));
         }
 
-        // A sustainable session always offers at least one full-tray solution.
+        // A sustainable draw always offers at least one full-tray solution.
         // On a spacious board, three free slots are already a constructive proof.
         private static Piece[] EnsureFullSolution(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
         {
@@ -74,7 +74,7 @@ namespace Within.Core
         {
             int shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
-            // A deliberate dead end is opt-in per session and only considered late.
+            // A deliberate dead end is opt-in per draw and only considered late.
             // Never classify a timeout as a proof of impossibility.
             if(trapChance>0&&refillCount>=10&&score>=500&&occupied>=board.Length-4
                 &&next()%100<(uint)trapChance)

@@ -483,7 +483,7 @@ namespace Within.Presentation
         private void LoadLesson(int step)
         {
             string board=LessonBoards[step];
-            string snapshot="8;7;0;0;"+board+";"+LessonTrays[step]+";0;0;0;-;0";
+            string snapshot="9;7;0;0;"+board+";"+LessonTrays[step]+";0;0;0;-;0";
             if(!Game.TryLoad(snapshot,out var demo)){EndTutorial(false);return;}
             lesson=step;game=demo;over=false;source=hover=flash=moveTarget=-1;
             moving=completed=destinationBefore=null;moveTime=-10;
