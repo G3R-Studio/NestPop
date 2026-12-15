@@ -32,6 +32,14 @@ namespace Within.Core
             // random tray. On a spacious board every tray is playable.
             if(free>=3)return RandomTray(next,shapes);
 
+            // Occasional relief on a completely packed board: three distinct
+            // nearly complete stacks can be cleared with one tray.
+            if(free==0)
+            {
+                var triple=TryTripleClear(board,next,shapes);
+                if(triple!=null)return triple;
+            }
+
             int budget=6000;
             Piece[] best=null,knownPlayable=null;
             int bestDistance=int.MaxValue;
@@ -71,6 +79,28 @@ namespace Within.Core
             // empty cells and non-clearing joins instead of automatic clears.
             return BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6)
                 ??throw new InvalidOperationException("Invalid board: no recovery sequence");
+        }
+
+        private static Piece[] TryTripleClear(Piece[] board,Func<uint> next,int shapes)
+        {
+            var options=new List<Piece>();
+            foreach(var root in board)
+            {
+                if(root==null||(int)root.Shape>=shapes)continue;
+                // Only an outer or inner missing layer can finish a stack.
+                if(root.Outer==2&&root.Inner==0)options.Add(Piece.Cached(root.Shape,3,3));
+                else if(root.Outer==3&&root.Inner==1)options.Add(Piece.Cached(root.Shape,0,0));
+            }
+            if(options.Count<Game.TraySize||next()%100u>=25u)return null;
+            var tray=new Piece[Game.TraySize];
+            // Each option represents a distinct board cell, even if its
+            // missing piece is identical to another cell's missing piece.
+            for(int i=0;i<tray.Length;i++)
+            {
+                int j=(int)(next()%(uint)options.Count);
+                tray[i]=options[j];options.RemoveAt(j);
+            }
+            return tray;
         }
 
         private static void AddCompatibleLayer(Piece[] board,Piece[] tray,Func<uint> next,int shapes)

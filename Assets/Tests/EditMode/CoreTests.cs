@@ -538,6 +538,41 @@ public class CoreTests
         Assert.IsFalse(g.Move(false,0,0));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FullBoardTripleClearBonusUsesThreeDistinctStacks(bool adaptive)
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,1,1);
+        board[0]=new Piece(Shape.Circle,3,1);
+        board[1]=new Piece(Shape.Square,2,0);
+        board[2]=new Piece(Shape.Circle,3,1);
+        var tray=SmartGenerator.Generate(board,()=>0u,3500,adaptive);
+        for(int i=0;i<tray.Length;i++)
+        {
+            int target=-1;
+            for(int j=0;j<board.Length;j++)
+            {
+                var joined=Piece.Join(board[j],tray[i]);
+                if(joined!=null&&joined.Complete){target=j;break;}
+            }
+            Assert.GreaterOrEqual(target,0);
+            board[target]=null;
+        }
+    }
+
+    [Test] public void FullBoardTripleClearBonusDoesNotTriggerForOnlyTwoReadyStacks()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,1,1);
+        board[0]=new Piece(Shape.Circle,3,1);
+        board[1]=new Piece(Shape.Square,2,0);
+        uint seed=42;
+        var tray=SmartGenerator.Generate(board,()=>seed=unchecked(seed*1664525u+1013904223u),3500);
+        int budget=12000;
+        Assert.AreEqual(3,SmartGenerator.AnalyzeTray(board,tray,ref budget).MaxPlaced);
+    }
+
     [Test] public void SpaciousBoardDoesNotBiasRandomDrawTowardExistingStacks()
     {
         var board=new Piece[Game.BoardSize];
