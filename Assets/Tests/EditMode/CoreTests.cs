@@ -335,12 +335,34 @@ public class CoreTests
         {
             var g=Game.CreateDaily(seed);
             Assert.AreEqual(g.Save(),Game.CreateDaily(seed).Save());
-            Assert.That(g.Occupied,Is.InRange(6,9));
+            Assert.That(g.Occupied,Is.InRange(4,6));
             Assert.IsTrue(g.IsDailyPuzzle);
             // Follow construction witness: each next piece belongs to a root
             // of its shape with a compatible adjacent layer. Use DFS over roots
             // to verify the whole finite sequence rather than assume greedy joins.
             Assert.IsTrue(SolveDaily(g,new System.Collections.Generic.HashSet<string>()), "Seed "+seed);
+        }
+    }
+    [TestCase(1,4,6,3)]
+    [TestCase(10,4,6,3)]
+    [TestCase(11,6,8,4)]
+    [TestCase(26,8,10,5)]
+    [TestCase(51,10,12,6)]
+    [TestCase(101,12,14,6)]
+    [TestCase(201,14,16,6)]
+    [TestCase(int.MaxValue,14,16,6)]
+    public void PuzzleDifficultyScalesWithLevel(int level,int minimum,int maximum,int shapes)
+    {
+        for(uint seed=1;seed<=12;seed++)
+        {
+            var g=Game.CreateDaily(seed,level);
+            Assert.That(g.Occupied,Is.InRange(minimum,maximum));
+            Assert.AreEqual(g.Save(),Game.CreateDaily(seed,level).Save());
+            for(int j=0;j<Game.BoardSize;j++)
+                if(g.Board(j)!=null)Assert.Less((int)g.Board(j).Shape,shapes);
+            Assert.That(g.DailyRemaining,Is.InRange(g.Occupied*2,g.Occupied*3));
+            Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
+            Assert.AreEqual(g.Save(),copy.Save());
         }
     }
     private static bool SolveDaily(Game game,System.Collections.Generic.HashSet<string> visited)

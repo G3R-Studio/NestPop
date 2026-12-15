@@ -63,21 +63,25 @@ namespace Within.Core
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
         public Game(uint seed,bool adaptiveDifficulty=true) { rng=seed==0?1u:seed; AdaptiveDifficulty=adaptiveDifficulty; Refill(); }
-        public static Game CreateDaily(uint seed)
+        public static Game CreateDaily(uint seed,int level=1)
         {
             var g=new Game{rng=seed==0?1u:seed};
             // Construct a witness solution first. Every root receives exactly its
             // missing layers; randomly interleave valid extensions of different roots.
-            int count=6+(int)(g.Next()%4u);
+            int tier=level<=10?0:level<=25?1:level<=50?2:level<=100?3:level<=200?4:5;
+            int count=4+tier*2+(int)(g.Next()%3u);
+            int shapes=Math.Min(6,3+tier);
+            // More single-layer roots at higher tiers mean longer completion chains.
+            int singleChance=15+tier*14;
             var slots=Enumerable.Range(0,BoardSize).ToArray();
             for(int i=slots.Length-1;i>0;i--){int j=(int)(g.Next()%(uint)(i+1));int v=slots[i];slots[i]=slots[j];slots[j]=v;}
             var supply=new List<Piece>();
             var pending=new List<List<Piece>>();
             for(int i=0;i<count;i++)
             {
-                var shape=(Shape)(g.Next()%6u);
+                var shape=(Shape)(g.Next()%(uint)shapes);
                 int outer=1+(int)(g.Next()%3u),inner=outer-1;
-                if(i%3==0)inner=outer;
+                if(g.Next()%100u<(uint)singleChance)inner=outer;
                 g.board[slots[i]]=Piece.Cached(shape,outer,inner);
                 g.fixedRoots|=1u<<slots[i];
                 var layers=new List<Piece>();
@@ -146,7 +150,7 @@ namespace Within.Core
                     for(int i=0;i<BoardSize;i++)if((restored.fixedRoots&(1u<<i))!=0&&restored.board[i]==null)return false;
                     restored.dailySupply=f[8].Split(',').Select(Decode).ToArray();
                     restored.dailyCursor=int.Parse(f[9],CultureInfo.InvariantCulture);
-                    if(restored.dailySupply.Length>36||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
+                    if(restored.dailySupply.Length>BoardSize*3||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
                     if(restored.tray.All(p=>p==null)&&restored.dailyCursor!=restored.dailySupply.Length)return false;
                 }
                 else if(f.Length!=10||f[9]!="0"||restored.tray.All(p=>p==null))return false;

@@ -421,7 +421,7 @@ namespace Within.Presentation
             {
                 puzzleLevel=dailyWins+1;
                 if(restart||!puzzleSession||!Game.TryLoad(PlayerPrefs.GetString("innest.puzzle.save",""),out game)||!game.IsDailyPuzzle||game.IsOver)
-                    {game=Game.CreateDaily(PuzzleSeed(puzzleLevel));freshRun=true;}
+                    {game=Game.CreateDaily(PuzzleSeed(puzzleLevel),puzzleLevel);freshRun=true;}
                 over=game.IsOver;
             }
             else
