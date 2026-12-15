@@ -18,7 +18,11 @@ namespace Within.Presentation
         private int sprintMoves;
         private bool sprintSession;
         private long dailyBest,sprintBest;
-        private int dailyWins,sprintWins,theme;
+        private int dailyWins,sprintWins;
+        private bool automaticThemes=true;
+        private int themeTarget;
+        private float themeChangedAt=-10;
+        private GameplayPalette themeFrom,themeCurrent;
         private RawImage backgroundImage;
         private const int SprintLimit=40;
         private string Today=>System.DateTime.UtcNow.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
@@ -59,7 +63,7 @@ namespace Within.Presentation
         private bool music=true;
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Themes, Splash }
+        private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Splash }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -121,7 +125,7 @@ namespace Within.Presentation
                 case Page.ConfirmNew:Navigate(confirmReturn);break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:ExitToHome();break;
-                case Page.Modes:case Page.Achievements:case Page.Themes:Navigate(Page.Home);break;
+                case Page.Modes:case Page.Achievements:Navigate(Page.Home);break;
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
@@ -130,8 +134,36 @@ namespace Within.Presentation
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
         private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(211,226,250,255), Surface=new Color32(43,66,106,255), Edge=new Color32(104,136,188,255), Accent=new Color32(113,235,174,255);
-        private static readonly Color BoardColor=new Color32(29,46,79,255), CellColor=new Color32(45,66,104,255), ButtonColor=new Color32(52,79,125,255);
-        private static readonly Color[] ThemeBackgrounds={new Color32(66,105,167,255),new Color32(123,76,79,255),new Color32(75,70,133,255)};
+        private static readonly Color ButtonColor=new Color32(52,79,125,255);
+        private struct GameplayPalette
+        {
+            public Color background,board,cell,button,accent;
+            public GameplayPalette(uint bg,uint b,uint c,uint btn,uint a)
+            {background=Rgb(bg);board=Rgb(b);cell=Rgb(c);button=Rgb(btn);accent=Rgb(a);}
+            private static Color Rgb(uint hex)=>new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
+            public static GameplayPalette Blend(GameplayPalette a,GameplayPalette b,float t)
+            {
+                return new GameplayPalette{
+                    background=Color.Lerp(a.background,b.background,t),
+                    board=Color.Lerp(a.board,b.board,t),
+                    cell=Color.Lerp(a.cell,b.cell,t),
+                    button=Color.Lerp(a.button,b.button,t),
+                    accent=Color.Lerp(a.accent,b.accent,t)};
+            }
+        }
+        // Piece colors encode layer size and never change with a theme.
+        private static readonly GameplayPalette[] GameplayPalettes={
+            new GameplayPalette(0x4269A7,0x1D2E4F,0x2D4268,0x344F7D,0x71EBAE), // Lagoon
+            new GameplayPalette(0x397B76,0x153F40,0x265554,0x28615D,0xB9F5D0), // Jade
+            new GameplayPalette(0x73548E,0x36274D,0x4C3964,0x594475,0xE4C4FF), // Orchid
+            new GameplayPalette(0x986047,0x4A2C2B,0x65403A,0x794634,0xFFD59B), // Sunset
+            new GameplayPalette(0x3E778F,0x193C51,0x2D536A,0x315D77,0xB0F0FF), // Glacier
+            new GameplayPalette(0x755B47,0x362B27,0x504036,0x5E4837,0xFFE0A7), // Dune
+            new GameplayPalette(0x805270,0x3D263F,0x57374F,0x68435C,0xFFC9E5), // Berry
+            new GameplayPalette(0x4C7554,0x203D2D,0x35513B,0x365D40,0xD6F4A8), // Forest
+            new GameplayPalette(0x535A9B,0x24294D,0x393F67,0x40487F,0xC6D5FF), // Twilight
+            new GameplayPalette(0x8B5860,0x442C39,0x5C3C48,0x70434E,0xFFCFBD)  // Coral
+        };
         private static readonly Color[] Colors = {
             new Color32(64,225,164,255), new Color32(255,193,52,255),
             new Color32(255,100,125,255), new Color32(101,164,255,255)
@@ -183,11 +215,11 @@ namespace Within.Presentation
             dailyWins=PlayerPrefs.GetInt("innest.daily.wins",0);sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
             long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
-            theme=Mathf.Clamp(PlayerPrefs.GetInt("innest.theme",0),0,2);if(!ThemeUnlocked(theme))theme=0;
+            automaticThemes=PlayerPrefs.GetInt("innest.autoThemes",1)!=0;
             bootProgress=1;bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
-            ApplyTheme();Navigate(Page.Home);
+            Navigate(Page.Home);
         }
         private void Update()
         {
@@ -353,11 +385,45 @@ namespace Within.Presentation
             Navigate(Page.Home);
         }
         private int Clears=>stats.totalClears+(stats.active?stats.current.clears:0);
-        private bool ThemeUnlocked(int index)=>index==0||index==1&&Clears>=10||index==2&&best>=1200;
-        private void ApplyTheme()
+        private int DesiredGameplayTheme()
         {
-            if(backgroundImage!=null)backgroundImage.color=ThemeBackgrounds[Mathf.Clamp(theme,0,2)];
+            return page==Page.Play&&!InLesson&&game!=null
+                ?GameplayThemeCycle.Index(game.Score,automaticThemes):0;
+        }
+        private void SnapTheme()
+        {
+            themeTarget=DesiredGameplayTheme();
+            themeCurrent=themeFrom=GameplayPalettes[themeTarget];
+            themeChangedAt=-10;
+            if(backgroundImage!=null)backgroundImage.color=themeCurrent.background;
             redraw=true;
+        }
+        private bool TickTheme(float now)
+        {
+            int target=DesiredGameplayTheme();
+            if(target!=themeTarget)
+            {
+                themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
+            }
+            if(now-themeChangedAt>=.65f)
+            {
+                themeCurrent=GameplayPalettes[themeTarget];
+                if(backgroundImage!=null&&backgroundImage.color!=themeCurrent.background)
+                    backgroundImage.color=themeCurrent.background;
+                return false;
+            }
+            float t=Mathf.Clamp01((now-themeChangedAt)/.65f);
+            t=t*t*(3-2*t);
+            themeCurrent=GameplayPalette.Blend(themeFrom,GameplayPalettes[themeTarget],t);
+            if(backgroundImage!=null)backgroundImage.color=themeCurrent.background;
+            return true;
+        }
+        private void SetAutomaticThemes(bool enabled)
+        {
+            automaticThemes=enabled;
+            PlayerPrefs.SetInt("innest.autoThemes",enabled?1:0);
+            PlayerPrefs.Save();
+            SnapTheme();
         }
         // Fixed scenarios use the same validated snapshot and move rules as normal play.
         private static readonly string[] LessonBoards={
@@ -664,7 +730,7 @@ namespace Within.Presentation
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
             var br=(RectTransform)bg.transform;br.anchorMin=Vector2.zero;br.anchorMax=Vector2.one;br.offsetMin=br.offsetMax=Vector2.zero;
-            var bi=bg.GetComponent<RawImage>();bi.texture=Texture2D.whiteTexture;bi.color=ThemeBackgrounds[0];bi.raycastTarget=false;backgroundImage=bi;
+            var bi=bg.GetComponent<RawImage>();bi.texture=Texture2D.whiteTexture;bi.color=GameplayPalettes[0].background;bi.raycastTarget=false;backgroundImage=bi;
             var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup));
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
@@ -926,6 +992,7 @@ namespace Within.Presentation
         {
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
+            SnapTheme();
         }
         private static Sprite PanelSprite(Texture2D texture)
         {
@@ -941,7 +1008,7 @@ namespace Within.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            Rounded(r,primary?Accent:ButtonColor,1.3f,Relief.Raised);
+            Rounded(r,primary?Accent:page==Page.Play?themeCurrent.button:ButtonColor,1.3f,Relief.Raised);
             Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1014,8 +1081,7 @@ namespace Within.Presentation
                 if(Action(new Rect(hasSession?185:40,474,hasSession?135:280,43),T("Modes","Режимы")))Navigate(Page.Modes);
                 if(Action(new Rect(40,525,135,43),T("Settings","Настройки")))Settings();
                 if(Action(new Rect(185,525,135,43),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
-                if(Action(new Rect(40,576,135,43),T("Achievements","Достижения")))Navigate(Page.Achievements);
-                if(Action(new Rect(185,576,135,43),T("Themes","Темы")))Navigate(Page.Themes);
+                if(Action(new Rect(40,576,280,43),T("Achievements","Достижения")))Navigate(Page.Achievements);
                 Label(new Rect(0,632,360,20),"G3R-STUDIO  /  BETA",smallCaps);
             }
             else if(page==Page.Modes)
@@ -1048,24 +1114,6 @@ namespace Within.Presentation
                 }
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
             }
-            else if(page==Page.Themes)
-            {
-                Label(new Rect(0,90,360,50),T("Themes","Темы"),menuTitle);
-                string[] names={"Lagoon","Ember","Twilight"};
-                string[] goals={T("Default","Стандартная"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 1200","Набрать 1200 очков")};
-                Color[] swatches=ThemeBackgrounds;
-                for(int i=0;i<3;i++)
-                {
-                    int y=155+i*132;Card(new Rect(24,y,312,118),Surface);
-                    Rounded(new Rect(36,y+14,58,86),swatches[i],1f,Relief.Raised);
-                    Label(new Rect(102,y+7,220,32),names[i],heading);
-                    Label(new Rect(102,y+39,220,25),goals[i],caption);
-                    if(ThemeUnlocked(i))
-                    {if(Action(new Rect(111,y+70,202,36),theme==i?T("Selected","Выбрано"):T("Select","Выбрать"),theme==i)){theme=i;ApplyTheme();PlayerPrefs.SetInt("innest.theme",theme);PlayerPrefs.Save();}}
-                    else Label(new Rect(102,y+70,220,35),T("Locked","Закрыто"),smallCaps);
-                }
-                if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
-            }
             else if(page==Page.Settings)
             {
                 Label(new Rect(0,128,360,55),T("Settings","Настройки"),menuTitle);
@@ -1078,7 +1126,13 @@ namespace Within.Presentation
                 if(Action(new Rect(45,375,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(mode==Mode.Classic && Action(new Rect(45,434,270,48),T("Tutorial","Обучение")))BeginTutorial();
-                if(Action(new Rect(45,524,270,52),T("Back","Назад"),true))Navigate(returnPage);
+                if(returnPage==Page.Pause)
+                {
+                    if(Action(new Rect(45,487,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем")))
+                        SetAutomaticThemes(!automaticThemes);
+                    Label(new Rect(45,530,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
+                }
+                if(Action(new Rect(45,returnPage==Page.Pause?561:524,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
@@ -1140,7 +1194,8 @@ namespace Within.Presentation
                 root.localScale=new Vector3(scale,scale,1);
             }
             UpdateDragOverlay();
-            bool animating=now-pageEntered<.18f||page==Page.Splash||
+            bool themeAnimating=TickTheme(now);
+            bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Splash||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
             bool menuTick=(page==Page.Home||page==Page.Modes)&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
@@ -1159,18 +1214,18 @@ namespace Within.Presentation
             }
             if(Action(new Rect(298,12,42,38),InLesson?"X":"II")){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
             Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(20,Accent,true));
+            Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(20,themeCurrent.accent,true));
             Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",TextStyle(20,Ink,true));
             Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
             Label(new Rect(14,80,332,66),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*scorePulse),Ink,true));
             if(game.Combo>1)Label(new Rect(0,144,360,23),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(15,new Color32(255,216,99,255),true));
-            Rounded(new Rect(10,164,340,340),BoardColor,1f,Relief.Recessed);
+            Rounded(new Rect(10,164,340,340),themeCurrent.board,1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);
                 bool legalHover=hover==i&&Legal(i);
-                Rounded(r,legalHover?new Color32(64,130,116,255):CellColor,2f,Relief.Recessed);
+                Rounded(r,legalHover?Color.Lerp(themeCurrent.cell,themeCurrent.accent,.35f):themeCurrent.cell,2f,Relief.Recessed);
                 var p=game.Board(i);
                 if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
