@@ -47,14 +47,12 @@ namespace Within.Core
         private Piece[] dailySupply;
         private int dailyCursor;
         private uint fixedRoots;
-        private bool puzzleMistake;
-        public bool PuzzleMistake=>puzzleMistake;
         public bool IsFixed(int i)=>IsDailyPuzzle&&i>=0&&i<BoardSize&&board[i]!=null;
         public bool CanMoveBoard(int i)=>i>=0&&i<BoardSize&&board[i]!=null&&!IsFixed(i);
         public bool IsDailyPuzzle=>dailySupply!=null;
         public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+tray.Count(p=>p!=null);
         public int Occupied=>board.Count(p=>p!=null);
-        public bool DailySolved=>IsDailyPuzzle&&!puzzleMistake&&DailyRemaining==0&&Occupied==0;
+        public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount,trapChance;
         public int TrapChance=>trapChance;
         public int RefillCount=>refillCount;
@@ -100,7 +98,7 @@ namespace Within.Core
             string snapshot=string.Join(";", new[]{"8",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
-            return IsDailyPuzzle?snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture)+";"+(puzzleMistake?"1":"0"):snapshot;
+            return IsDailyPuzzle?snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture):snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
         private static Piece Decode(string s)
@@ -120,7 +118,7 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                if((f.Length!=11&&f.Length!=13)||f[0]!="8"||(f[6]!="0"&&f[6]!="1"))return false;
+                if((f.Length!=11&&f.Length!=12)||f[0]!="8"||(f[6]!="0"&&f[6]!="1"))return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
                 restored.RiskySession=f[6]=="1";
                 restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
@@ -138,8 +136,7 @@ namespace Within.Core
                 }
                 if(f[9]!="-")
                 {
-                    if(f.Length!=13||(f[12]!="0"&&f[12]!="1"))return false;
-                    restored.puzzleMistake=f[12]=="1";
+                    if(f.Length!=12)return false;
                     restored.fixedRoots=uint.Parse(f[11],CultureInfo.InvariantCulture);
                     if(restored.fixedRoots>=(1u<<BoardSize))return false;
                     for(int i=0;i<BoardSize;i++)if((restored.fixedRoots&(1u<<i))!=0&&restored.board[i]==null)return false;
@@ -173,14 +170,13 @@ namespace Within.Core
         }
         public bool Move(bool fromTray, int source, int target)
         {
-            if(IsDailyPuzzle&&(puzzleMistake||DailySolved))return false;
+            if(DailySolved)return false;
             var origin = fromTray ? tray : board;
             if (source < 0 || source >= origin.Length || target < 0 || target >= BoardSize ||
                 (!fromTray && (source == target||IsDailyPuzzle)) || origin[source] == null) return false;
             bool joining=board[target]!=null;
             var result = !joining ? origin[source] : Piece.Join(origin[source], board[target]);
             if (result == null) return false;
-            if(IsDailyPuzzle&&!joining)puzzleMistake=true;
             origin[source] = null;
             board[target] = result.Complete ? null : result;
             if(result.Complete)fixedRoots&=~(1u<<target);
@@ -201,7 +197,7 @@ namespace Within.Core
             if (fromTray && tray.All(p => p == null)) Refill();
             return true;
         }
-        public bool IsOver => puzzleMistake||DailySolved||!Reachable(board, tray);
+        public bool IsOver => DailySolved||!Reachable(board, tray);
         private bool Reachable(Piece[] b, Piece[] t)
         {
             bool hasTray=false;foreach(var p in t)if(p!=null){hasTray=true;break;}
