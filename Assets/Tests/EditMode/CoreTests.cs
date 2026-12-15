@@ -148,4 +148,60 @@ public class CoreTests
         for(int k=0;k<4;k++)Assert.AreEqual(expected,SmartGenerator.Evaluate(board,tray));
         for(int i=0;i<board.Length;i++)Assert.AreSame(snapshot[i],board[i]);
     }
+
+    [Test] public void FullBoardWithBoardMergeIsNotOver()
+    {
+        var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
+        b[0]="0:3:2";b[1]="0:1:0";
+        Assert.IsTrue(Game.TryLoad("3;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0,2:0:0",out var g));
+        Assert.IsFalse(g.IsOver);Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(100,g.Score);Assert.IsNull(g.Board(1));Assert.IsNull(g.Board(0));
+    }
+    [Test] public void FullBoardWithoutMergeIsOver()
+    {
+        var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
+        Assert.IsTrue(Game.TryLoad("3;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0,2:0:0",out var g));
+        Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(true,0,0));Assert.AreEqual(before,g.Save());
+    }
+    [Test] public void ScoreSaturatesInsteadOfOverflowing()
+    {
+        Assert.IsTrue(Game.TryLoad("3;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2,0:3:3",out var g));
+        Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(long.MaxValue,g.Score);Assert.AreEqual(int.MaxValue,g.Combo);
+    }
+    [Test] public void SnapshotIsIndependentOfCulture()
+    {
+        var old=System.Threading.Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            var g=new Game(123);string saved=g.Save();
+            System.Threading.Thread.CurrentThread.CurrentCulture=new System.Globalization.CultureInfo("ar-SA");
+            Assert.AreEqual(saved,g.Save());Assert.IsTrue(Game.TryLoad(saved,out var restored));Assert.AreEqual(saved,restored.Save());
+        }
+        finally{System.Threading.Thread.CurrentThread.CurrentCulture=old;}
+    }
+    [Test] public void RandomLegalMovesPreserveSnapshotAndLayerInvariants()
+    {
+        var random=new System.Random(812);
+        for(int seed=1;seed<=5;seed++)
+        {
+            var g=new Game((uint)seed);
+            for(int step=0;step<80&&!g.IsOver;step++)
+            {
+                var moves=new System.Collections.Generic.List<(bool tray,int source,int target)>();
+                for(int kind=0;kind<2;kind++)
+                for(int s=0;s<(kind==0?Game.TraySize:Game.BoardSize);s++)
+                {
+                    bool tray=kind==0;var p=tray?g.Tray(s):g.Board(s);if(p==null)continue;
+                    for(int t=0;t<Game.BoardSize;t++)
+                    {
+                        if(!tray&&(s==t||g.Board(t)==null))continue;
+                        if(g.Board(t)==null||Piece.CanJoin(p,g.Board(t)))moves.Add((tray,s,t));
+                    }
+                }
+                Assert.Greater(moves.Count,0);
+                var m=moves[random.Next(moves.Count)];Assert.IsTrue(g.Move(m.tray,m.source,m.target));
+                Assert.IsTrue(Game.TryLoad(g.Save(),out var restored));Assert.AreEqual(g.Save(),restored.Save());
+                for(int j=0;j<Game.BoardSize;j++)if(g.Board(j)!=null)Assert.IsFalse(g.Board(j).Complete);
+            }
+        }
+    }
 }
