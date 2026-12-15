@@ -40,7 +40,7 @@ namespace Within.Core
 
     public sealed class Game
     {
-        public const int BoardSize = 16, TraySize = 4;
+        public const int BoardWidth = 5, BoardSize = BoardWidth*BoardWidth, TraySize = 4;
         private readonly Piece[] board = new Piece[BoardSize];
         private readonly Piece[] tray = new Piece[TraySize];
         private uint rng;
@@ -54,7 +54,7 @@ namespace Within.Core
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            return string.Join(";", new[]{"4",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            return string.Join(";", new[]{"5",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0"});
         }
@@ -76,7 +76,7 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                bool current=f[0]=="4";
+                bool current=f[0]=="4"||f[0]=="5";
                 if(current?f.Length!=7:(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
                 if(current&&f[6]!="0"&&f[6]!="1")return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
@@ -84,8 +84,9 @@ namespace Within.Core
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
                 bool legacy=f[0]=="1";
-                if(b.Length!=(legacy?9:BoardSize)||t.Length!=(legacy?3:TraySize))return false;
-                for(int i=0;i<b.Length;i++)restored.board[legacy?(i/3*4+i%3):i]=Decode(b[i]);
+                int width=legacy?3:f[0]=="5"?BoardWidth:4;
+                if(b.Length!=width*width||t.Length!=(legacy?3:TraySize))return false;
+                for(int i=0;i<b.Length;i++)restored.board[i/width*BoardWidth+i%width]=Decode(b[i]);
                 for(int i=0;i<t.Length;i++)
                 {
                     var p=Decode(t[i]);
