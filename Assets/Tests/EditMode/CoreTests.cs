@@ -263,12 +263,38 @@ public class CoreTests
         Assert.AreEqual(risky,restored.RiskySession);
         Assert.AreEqual(g.Save(),restored.Save());
     }
-    [Test] public void NormalSessionConstructsPlayableFallback()
+    [Test] public void NormalSessionCanAlsoReceiveUnplayableTray()
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
         var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
-        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),330);
+        Assert.IsFalse(System.Array.Exists(tray,p=>Piece.CanJoin(board[0],p)));
+    }
+
+    [TestCase(0,14,30)]
+    [TestCase(500,12,25)]
+    [TestCase(1500,10,20)]
+    [TestCase(3500,8,15)]
+    public void NormalPressureDrawProbabilities(long score,int recovery,int guided)
+    {
+        var chances=SmartGenerator.DrawChances(score,8,16,false);
+        Assert.AreEqual(recovery,chances.recovery);
+        Assert.AreEqual(guided,chances.guided);
+        var risk=SmartGenerator.DrawChances(score,8,16,true);
+        Assert.Less(risk.recovery,chances.recovery);
+        Assert.Less(risk.guided,chances.guided);
+    }
+
+    [Test] public void RawDrawDoesNotDependOnBoard()
+    {
+        var empty=new Piece[Game.BoardSize];
+        var full=new Piece[Game.BoardSize];
+        for(int i=0;i<full.Length;i++)full[i]=new Piece(Shape.Cross,3,1);
+        uint a=123,b=123;
+        var first=SmartGenerator.Generate(empty,()=>a==123?(a=99): (a=unchecked(a*1664525u+1013904223u)),3500);
+        var second=SmartGenerator.Generate(full,()=>b==123?(b=99): (b=unchecked(b*1664525u+1013904223u)),3500);
+        for(int i=0;i<first.Length;i++)Assert.AreEqual(first[i].ToString(),second[i].ToString());
+        Assert.AreEqual(a,b);
     }
 
     [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
