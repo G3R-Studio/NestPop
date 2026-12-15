@@ -23,6 +23,7 @@ namespace Within.Presentation
         private int themeTarget;
         private uint themeSeed=1;
         private float themeChangedAt=-10;
+        private const float ThemeTransitionDuration=1.15f;
         private GameplayPalette themeFrom,themeCurrent;
         private RawImage backgroundImage;
         private const int SprintLimit=40;
@@ -131,8 +132,8 @@ namespace Within.Presentation
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
-        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(211,226,250,255), Surface=new Color32(43,66,106,255), Edge=new Color32(104,136,188,255), Accent=new Color32(113,235,174,255);
-        private static readonly Color ButtonColor=new Color32(52,79,125,255);
+        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Edge=new Color32(162,112,92,255), Accent=new Color32(113,235,174,255);
+        private static readonly Color ButtonColor=new Color32(112,75,64,255);
         private struct GameplayPalette
         {
             public Color background,board,cell,button,accent;
@@ -151,7 +152,7 @@ namespace Within.Presentation
         }
         // Piece colors encode layer size and never change with a theme.
         private static readonly GameplayPalette[] GameplayPalettes={
-            new GameplayPalette(0x4269A7,0x1D2E4F,0x2D4268,0x344F7D,0x71EBAE), // Lagoon
+            new GameplayPalette(0x806052,0x392824,0x543D35,0x65463B,0xFFE0AE), // Lagoon
             new GameplayPalette(0x397B76,0x153F40,0x265554,0x28615D,0xB9F5D0), // Jade
             new GameplayPalette(0x73548E,0x36274D,0x4C3964,0x594475,0xE4C4FF), // Orchid
             new GameplayPalette(0x986047,0x4A2C2B,0x65403A,0x794634,0xFFD59B), // Sunset
@@ -389,13 +390,13 @@ namespace Within.Presentation
             {
                 themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
             }
-            if(now-themeChangedAt>=.65f)
+            if(now-themeChangedAt>=ThemeTransitionDuration)
             {
                 themeCurrent=GameplayPalettes[themeTarget];
                 RefreshBackground();
                 return false;
             }
-            float t=Mathf.Clamp01((now-themeChangedAt)/.65f);
+            float t=Mathf.Clamp01(((now-themeChangedAt)/ThemeTransitionDuration-.20f)/.58f);
             t=t*t*(3-2*t);
             themeCurrent=GameplayPalette.Blend(themeFrom,GameplayPalettes[themeTarget],t);
             RefreshBackground();
@@ -494,7 +495,7 @@ namespace Within.Presentation
             var pixels=new Color[8*256];
             for(int y=0;y<256;y++)
             {
-                Color col=Color.Lerp(new Color32(14,183,224,255),new Color32(26,79,192,255),y/255f);
+                Color col=Color.Lerp(new Color32(165,105,82,255),new Color32(99,64,65,255),y/255f);
                 for(int x=0;x<8;x++)pixels[y*8+x]=col;
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
@@ -1137,30 +1138,31 @@ namespace Within.Presentation
             new Color32(107,232,174,255),new Color32(179,136,255,255)};
         private static readonly float[] LogoTilt={-8,3,-3,4,-3,8};
         private static readonly float[] LogoLift={5,0,-5,-5,0,5};
-        private void LogoGlyph(Rect rect,string glyph,Color color,float tilt)
+        private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
         {
-            Label(rect,glyph,TextStyle(78,color,true));
+            Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(78*scale)),color,true));
             var tr=texts[textCursor-1].rectTransform;
             tr.pivot=new Vector2(.5f,.5f);
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
-        private void DrawHomeWordmark()
+        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,180),1,1);
+        private void DrawWordmark(Vector2 center,float scale,float alpha)
         {
             // Original six-letter wordmark: individually posed, extruded glyphs.
             const string name="INNEST";
             const float step=49;
             for(int i=0;i<name.Length;i++)
             {
-                var face=new Rect(180+(i-2.5f)*step-32,124+LogoLift[i],64,112);
-                Color color=LogoColors[i];
+                var face=new Rect(center.x+((i-2.5f)*step-32)*scale,center.y+(-56+LogoLift[i])*scale,64*scale,112*scale);
+                Color color=LogoColors[i];color.a=alpha;
                 for(int depth=9;depth>=1;depth--)
                 {
-                    var layer=face;layer.y+=depth;layer.x+=depth*.23f;
-                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/9f);side.a=1;
-                    LogoGlyph(layer,name[i].ToString(),side,LogoTilt[i]);
+                    var layer=face;layer.y+=depth*scale;layer.x+=depth*.23f*scale;
+                    Color side=Color.Lerp(color*.48f,color*.77f,1-depth/9f);side.a=alpha;
+                    LogoGlyph(layer,name[i].ToString(),side,LogoTilt[i],scale);
                 }
-                LogoGlyph(face,name[i].ToString(),color,LogoTilt[i]);
+                LogoGlyph(face,name[i].ToString(),color,LogoTilt[i],scale);
             }
         }
         private void DrawMenu()
@@ -1375,9 +1377,13 @@ namespace Within.Presentation
             DrawReturn();
             if(themeAnimating&&!InLesson)
             {
-                float phase=Mathf.Clamp01((now-themeChangedAt)/.65f);
-                float opacity=.13f*Mathf.Sin(phase*Mathf.PI);
-                Fill(new Rect(-40+phase*280,0,180,660+extraHeight),new Color(themeCurrent.accent.r,themeCurrent.accent.g,themeCurrent.accent.b,opacity),glow);
+                float phase=Mathf.Clamp01((now-themeChangedAt)/ThemeTransitionDuration);
+                float enter=Mathf.Clamp01(phase/.25f),exit=Mathf.Clamp01((phase-.72f)/.28f);
+                float opacity=Ease(enter)*(1-Ease(exit));
+                float scale=.78f+.22f*Bounce(enter)-.12f*exit;
+                float y=334+38*(1-Ease(enter))-32*Ease(exit);
+                Fill(new Rect(0,-extraHeight*.20f,360,660+extraHeight),new Color(.12f,.07f,.06f,.34f*opacity),Texture2D.whiteTexture);
+                DrawWordmark(new Vector2(180,y),scale,opacity);
             }
             // Drag is rendered independently above the board.
             
