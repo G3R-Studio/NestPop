@@ -1338,7 +1338,7 @@ namespace Within.Presentation
             {
                 float rowScale=i<4?1f:1.04f;
                 float letterScale=scale*rowScale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
-                bool compact=scale<.6f;
+                bool compact=scale<.7f;
                 if(compact)tilt*=.6f;
                 if(phase>=0)
                 {
@@ -1431,10 +1431,10 @@ namespace Within.Presentation
                 DrawStudioFooter();
                 return;
             }
-            if(page!=Page.End)DrawWordmark(new Vector2(180,32),.44f,1);
+            if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
             if(page==Page.Modes)
             {
-                Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
+                Label(new Rect(0,105,360,44),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,156,312,166),Surface);
                 
                 IconLabel(new Rect(32,165,296,30),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
@@ -1453,21 +1453,21 @@ namespace Within.Presentation
                 string[] names=AchievementNames(),goals=AchievementGoals();
                 long[] progress=AchievementProgress(),targets=AchievementTargets;
                 int unlocked=0;for(int i=0;i<targets.Length;i++)if(progress[i]>=targets[i])unlocked++;
-                IconLabel(new Rect(16,68,328,46),T("Achievements","Достижения"),menuTitle,medalIcon,29);
-                Label(new Rect(0,113,360,24),T("Unlocked","Открыто")+" "+unlocked+" / "+targets.Length,TextStyle(15,Accent,true));
+                IconLabel(new Rect(16,105,328,39),T("Achievements","Достижения"),menuTitle,medalIcon,29);
+                Label(new Rect(0,144,360,23),T("Unlocked","Открыто")+" "+unlocked+" / "+targets.Length,TextStyle(15,Accent,true));
                 const int perPage=4;
                 int pages=(targets.Length+perPage-1)/perPage;
                 for(int slot=0;slot<perPage;slot++)
                 {
                     int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
-                    int y=151+slot*92;bool achieved=progress[i]>=targets[i];
-                    Card(new Rect(24,y,312,84),Surface);
+                    int y=174+slot*84;bool achieved=progress[i]>=targets[i];
+                    Card(new Rect(24,y,312,77),Surface);
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
                     Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
                     Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
-                    Rounded(new Rect(82,y+61,236,9),new Color(.19f,.11f,.12f,.65f),2f);
+                    Rounded(new Rect(82,y+58,236,9),new Color(.19f,.11f,.12f,.65f),2f);
                     float ratio=Mathf.Clamp01((float)progress[i]/targets[i]);
-                    if(ratio>0)Rounded(new Rect(82,y+61,236*ratio,9),Accent,2f);
+                    if(ratio>0)Rounded(new Rect(82,y+58,236*ratio,9),Accent,2f);
                 }
                 if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
@@ -1476,7 +1476,7 @@ namespace Within.Presentation
             }
             else if(page==Page.Settings)
             {
-                Label(new Rect(0,91,360,48),T("Settings","Настройки"),menuTitle);
+                Label(new Rect(0,105,360,42),T("Settings","Настройки"),menuTitle);
                 if(Action(new Rect(113,150,56,56),"",false,sound?new Color32(27,156,117,255):ButtonColor,icon:sound?soundOnIcon:soundOffIcon,silent:true))
                 {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(191,150,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
@@ -1514,14 +1514,14 @@ namespace Within.Presentation
             }
             else if(page==Page.Statistics)
             {
-                IconLabel(new Rect(16,82,328,45),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
+                IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
                 int matches=stats.completed+stats.abandoned;
                 string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
-                Card(new Rect(24,135,312,112),Surface);
+                Card(new Rect(24,151,312,100),Surface);
                 
-                Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                IconLabel(new Rect(36,169,288,65),Number(best),scoreStyle,trophyIcon,39,9);
+                Label(new Rect(24,157,312,23),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                IconLabel(new Rect(36,181,288,60),Number(best),scoreStyle,trophyIcon,39,9);
                 for(int i=0;i<labels.Length;i++)
                 {
                     int x=24+i%2*160,y=260+i/2*105;
@@ -1620,7 +1620,7 @@ namespace Within.Presentation
             bool success=mode==Mode.Sprint?sprintWon:mode==Mode.Daily&&game.DailySolved;
             float t=reducedEffects?1:Ease((Time.unscaledTime-pageEntered)/.85f);
             var summary=classic?(stats.lastFinished??new MatchRecord()):challengeSummary;
-            DrawWordmark(new Vector2(180,43),.53f,1);
+            DrawWordmark(new Vector2(180,49),.64f,1);
             Label(new Rect(12,104,336,43),classic?T("Game over","Игра окончена"):
                 success?T("Victory!","Победа!"):T("Challenge ended","Испытание окончено"),TextStyle(28,Ink,true));
             Card(new Rect(24,156,312,280),Surface);
