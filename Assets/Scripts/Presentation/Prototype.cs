@@ -26,6 +26,9 @@ namespace Within.Presentation
         
         private float checkpoint;
         private float saveDue=-1;
+        private float bootProgress;
+        private int bootStage;
+        private bool bootReady;
         
         private int activeFinger=-1;
         private Vector2 touchOffset;
@@ -136,47 +139,65 @@ namespace Within.Presentation
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
-            if (FindFirstObjectByType<Prototype>() == null)
+            if (FindAnyObjectByType<Prototype>() == null)
                 new GameObject("INNEST Prototype").AddComponent<Prototype>();
         }
         private void Awake()
         {
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
+            russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
+            panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
+            brandMark=MakeBrandMark();
+            for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
+            BuildCanvas();Navigate(Page.Splash);
+            StartCoroutine(InitializeGame());
+        }
+        private System.Collections.IEnumerator InitializeGame()
+        {
+            // Present the lightweight loader before generating the remaining resources.
+            yield return null;
+            bootStage=0;
+            tile=MakeTile();
+            int loaded=4;
+            for(int s=0;s<6;s++)for(int n=0;n<4;n++)
+            {
+                if(s==(int)Shape.Square)continue;
+                sprites[s,n]=MakeShape((Shape)s,n);
+                loaded++;bootProgress=.70f*loaded/24f;
+                yield return null;
+            }
+            bootStage=1;yield return null;
+            sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
+            music=PlayerPrefs.GetInt("innest.music",1)!=0;
+            vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
+            BuildAudio();bootProgress=.85f;bootStage=2;yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             logo=new Piece(Shape.Square,3,1);
             decorHex=new Piece(Shape.Star,3,3);decorDiamond=new Piece(Shape.Diamond,2,2);
             decorCircle=new Piece(Shape.Circle,3,2);decorPentagon=new Piece(Shape.Cross,3,3);
-            panel = MakePanel();
-            backdrop=MakeBackdrop(); tile=MakeTile(); glow=MakeGlow();
-            for(int s=0;s<6;s++) for(int n=0;n<4;n++)
-                sprites[s,n]=MakeShape((Shape)s,n);
-            sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
-            music=PlayerPrefs.GetInt("innest.music",1)!=0;
-            vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
             learned=PlayerPrefs.GetInt("innest.learned",0)!=0;
-            russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
-            BuildAudio();
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
-            { over=game.IsOver; best=System.Math.Max(best,game.Score); hasSession=!over; }
-            else { game=null; hasSession=false; }
-            if(hasSession && !stats.active){stats.Start();stats.current.score=game.Score;}
-            if(!hasSession && stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
+            {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;}
+            else{game=null;hasSession=false;}
+            if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
+            if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
             dailyWins=PlayerPrefs.GetInt("innest.daily.wins",0);sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
             long.TryParse(PlayerPrefs.GetString("innest.sprint.best","0"),out sprintBest);
             sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
             theme=Mathf.Clamp(PlayerPrefs.GetInt("innest.theme",0),0,2);if(!ThemeUnlocked(theme))theme=0;
-            brandMark=MakeBrandMark();
-            BuildCanvas();ApplyTheme();
-            Navigate(Page.Splash);
+            bootProgress=1;bootReady=true;
+            yield return null;
+            while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
+            ApplyTheme();Navigate(Page.Home);
         }
         private void Update()
         {
             if(saveDue>=0&&Time.unscaledTime>=saveDue)FlushSave();
-            if(page==Page.Splash && Time.unscaledTime-pageEntered>=1.8f)Navigate(Page.Home);
+            if(page==Page.Splash)return;
             if(BackPressed()){HandleBack();return;}
             HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
@@ -190,7 +211,7 @@ namespace Within.Presentation
         private void QueueSave(){if(saveDue<0)saveDue=Time.unscaledTime+1f;}
         private void Persist(bool immediate=true)
         {
-            if(game==null||InLesson)return;
+            if(!bootReady||game==null||InLesson)return;
             if(mode!=Mode.Classic){SaveChallenge(immediate);return;}
             PlayerPrefs.SetString(SaveKey,game.Save());
             PlayerPrefs.SetString("innest.best",best.ToString());
@@ -567,7 +588,7 @@ namespace Within.Presentation
             float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
             return new Rect(20+i*81,530+Mathf.Max(0,safe.height/scale-660)*.55f,77,85);
         }
-        private static int Hit(Vector2 p,bool tray)
+        private int Hit(Vector2 p,bool tray)
         {
             for(int i=0;i<(tray?Game.TraySize:Game.BoardSize);i++)
                 if((tray?TrayRect(i):BoardRect(i)).Contains(p)) return i;
@@ -675,7 +696,7 @@ namespace Within.Presentation
             heading=TextStyle(22,Ink,true);wordmark=TextStyle(38,Ink,true);metric=TextStyle(26,Accent,true);
             scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
             comboStyle=TextStyle(14,new Color32(243,182,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
-            if(EventSystem.current==null && FindFirstObjectByType<EventSystem>()==null)
+            if(EventSystem.current==null && FindAnyObjectByType<EventSystem>()==null)
             {
                 var es=new GameObject("INNEST EventSystem",typeof(EventSystem));es.transform.SetParent(transform,false);
 #if ENABLE_INPUT_SYSTEM
@@ -787,7 +808,7 @@ namespace Within.Presentation
         {
             // Menus use the extra vertical room without shrinking their controls.
             // Gameplay coordinates, including the tray, remain shared with hit testing.
-            return page==Page.Play?y:y+extraHeight*Mathf.Clamp01(y/660f);
+            return page==Page.Play?y:page==Page.Splash?y+extraHeight*.5f:y+extraHeight*Mathf.Clamp01(y/660f);
         }
         private void Place(RectTransform t,Rect r)
         {
@@ -797,7 +818,7 @@ namespace Within.Presentation
         }
         private void Fill(Rect r,Color color,Texture texture)
         {
-            var g=Pool(images,ref imageCursor);Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
+            var g=Pool(images,ref imageCursor);if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
         }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1)
         {
@@ -981,10 +1002,26 @@ namespace Within.Presentation
             if(page==Page.Splash)
             {
                 float t=Time.unscaledTime-pageEntered;
-                float opacity=Ease(t/.45f)*(1-Mathf.SmoothStep(0,1,(t-1.35f)/.45f));
-                Fill(Around(new Vector2(180,270),100),new Color(1,1,1,opacity),brandMark);
-                Label(new Rect(0,335,360,58),"G3R-STUDIO",TextStyle(30,Ink,true),opacity);
-                Label(new Rect(0,393,360,28),T("INDEPENDENT GAMES","НЕЗАВИСИМЫЕ ИГРЫ"),smallCaps,opacity);
+                Label(new Rect(0,112,360,68),"innest",wordmark);
+                Label(new Rect(0,180,360,28),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
+                var center=new Vector2(180,326);
+                Fill(Around(center,245),new Color(.47f,.80f,.69f,.12f),glow);
+                // Each ring has its own rotation; the central layer breathes.
+                for(int n=3;n>=0;n--)
+                {
+                    float scale=n==0?1+.10f*Mathf.Sin(t*5):1;
+                    Fill(Around(center,142*scale),Color.white,sprites[(int)Shape.Square,n]);
+                    var tr=images[imageCursor-1].rectTransform;
+                    tr.pivot=new Vector2(.5f,.5f);
+                    tr.anchoredPosition=new Vector2(center.x,-VisualY(center.y));
+                    tr.localRotation=Quaternion.Euler(0,0,n==0?0:t*(n==3?-28:n==2?42:-60));
+                }
+                Rounded(new Rect(82,435,196,5),Edge);
+                if(bootProgress>0)Rounded(new Rect(82,435,196*bootProgress,5),Accent);
+                string status=bootReady?T("Ready","Готово"):bootStage==0?T("Preparing shapes","Подготовка фигур"):bootStage==1?T("Preparing sound","Подготовка звука"):T("Restoring progress","Восстановление прогресса");
+                Label(new Rect(0,452,360,32),status+(bootReady?"":"…"),caption);
+                Label(new Rect(0,486,360,25),Mathf.RoundToInt(bootProgress*100)+"%",smallCaps);
+                Label(new Rect(0,616,360,28),"G3R-STUDIO",smallCaps);
                 return;
             }
             DrawDecorations();
