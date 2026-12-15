@@ -37,6 +37,7 @@ namespace Within.Editor
         public const string Version = "1.0.0";
         public const string PackageId = "com.g3rstudio.innest";
         public const string Output = "Builds/Android/NestPop.apk";
+        public const string BundleOutput = "Builds/Android/NestPop.aab";
 
         public static void Configure()
         {
@@ -84,20 +85,19 @@ namespace Within.Editor
         private static void PrepareOutput(string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            // Remove only this project's generated Android artifacts, not arbitrary files.
-            string directory=Path.GetDirectoryName(path);
-            foreach(string file in Directory.GetFiles(directory).Where(f=>Path.GetFileName(f).StartsWith("NestPop",System.StringComparison.OrdinalIgnoreCase)||Path.GetFileName(f).StartsWith("INNEST",System.StringComparison.OrdinalIgnoreCase)))
-            {
-                string name=Path.GetFileName(file);
-                if(name.EndsWith(".apk",System.StringComparison.OrdinalIgnoreCase)||
-                    name.EndsWith(".aab",System.StringComparison.OrdinalIgnoreCase)||
-                    name.EndsWith(".size-report.txt",System.StringComparison.OrdinalIgnoreCase))
-                    File.Delete(file);
-            }
+            // Keep the other build format and its report intact.
+            if(File.Exists(path))File.Delete(path);
+            string report=Path.ChangeExtension(path,Path.GetExtension(path).TrimStart('.')+".size-report.txt");
+            if(File.Exists(report))File.Delete(report);
         }
 
         [MenuItem("Nest Pop/Android/Build APK")]
-        public static void Build()
+        public static void Build()=>BuildArtifact(false);
+
+        [MenuItem("Nest Pop/Android/Build AAB (Google Play)")]
+        public static void BuildBundle()=>BuildArtifact(true);
+
+        private static void BuildArtifact(bool bundle)
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new BuildFailedException("Install Android Build Support, SDK/NDK and OpenJDK for this Unity version in Unity Hub.");
@@ -108,20 +108,29 @@ namespace Within.Editor
             Configure();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
-            PrepareOutput(Output);
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = scenes, locationPathName = Output, target = BuildTarget.Android,
-                options = BuildOptions.DetailedBuildReport
-            });
+            string output=bundle?BundleOutput:Output;
+            string format=bundle?"AAB":"APK";
+            PrepareOutput(output);
+            BuildReport report;
+            bool previousBundle=EditorUserBuildSettings.buildAppBundle;
+            try
+            {
+                EditorUserBuildSettings.buildAppBundle=bundle;
+                report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                    scenes=scenes,locationPathName=output,target=BuildTarget.Android,
+                    options=BuildOptions.DetailedBuildReport
+                });
+            }
+            finally { EditorUserBuildSettings.buildAppBundle=previousBundle; }
             if (report.summary.result == BuildResult.Cancelled)
             {
-                Debug.LogWarning("Nest Pop APK build cancelled. See Editor.log for the reason; no successful new build is reported.");
+                Debug.LogWarning("Nest Pop "+format+" build cancelled. See Editor.log for the reason; no successful new build is reported.");
                 return;
             }
             if (report.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException("Nest Pop APK build failed: " + report.summary.result);
-            WriteSizeReport(Output);
-            Debug.Log("Nest Pop APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
+                throw new BuildFailedException("Nest Pop "+format+" build failed: " + report.summary.result);
+            WriteSizeReport(output);
+            Debug.Log("Nest Pop "+format+": " + Path.GetFullPath(output) + " (" + report.summary.totalSize + " bytes)");
         }
         [MenuItem("Nest Pop/Android/Analyze APK Size")]
         public static void Analyze()
@@ -145,7 +154,7 @@ namespace Within.Editor
                 foreach(var entry in files.OrderByDescending(e=>e.CompressedLength).Take(100))
                     report.AppendLine(entry.CompressedLength+"\t"+entry.Length+"\t"+entry.FullName);
             }
-            string destination=Path.ChangeExtension(path,"size-report.txt");
+            string destination=Path.ChangeExtension(path,Path.GetExtension(path).TrimStart('.')+".size-report.txt");
             File.WriteAllText(destination,report.ToString());
             Debug.Log("Nest Pop artifact size report: "+Path.GetFullPath(destination));
         }
