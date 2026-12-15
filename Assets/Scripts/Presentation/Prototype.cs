@@ -95,6 +95,33 @@ namespace Within.Presentation
         private float nextMenuFrame;
 
         private string T(string en,string ru)=>russian?ru:en;
+        private System.Globalization.CultureInfo UiCulture=>System.Globalization.CultureInfo.GetCultureInfo(russian?"ru-RU":"en-US");
+        private string Number(long value)=>value.ToString("N0",UiCulture);
+        private string Number(double value,int digits)=>value.ToString(digits==0?"N0":"N1",UiCulture);
+        private string DailyLabel=>System.DateTime.UtcNow.ToString("d MMM yyyy",UiCulture)+" UTC";
+        private float extraHeight;
+        private static bool BackPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var keyboard=UnityEngine.InputSystem.Keyboard.current;
+            return keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.Escape);
+#endif
+        }
+        private void HandleBack()
+        {
+            switch(page)
+            {
+                case Page.Play: if(InLesson)EndTutorial(false);else{Persist();Navigate(Page.Pause);}break;
+                case Page.Pause:Navigate(Page.Play);break;
+                case Page.Settings:Navigate(returnPage);break;
+                case Page.ConfirmNew:Navigate(confirmReturn);break;
+                case Page.Statistics:Navigate(statsReturn);break;
+                case Page.End:ExitToHome();break;
+                case Page.Modes:case Page.Achievements:case Page.Themes:Navigate(Page.Home);break;
+            }
+        }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, backdrop, tile, glow, brandMark;
         private TypeStyle smallCaps, comboStyle;
@@ -128,7 +155,7 @@ namespace Within.Presentation
             music=PlayerPrefs.GetInt("innest.music",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
             learned=PlayerPrefs.GetInt("innest.learned",0)!=0;
-            russian=PlayerPrefs.GetInt("innest.ru",0)!=0;
+            russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
             BuildAudio();
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
@@ -148,6 +175,7 @@ namespace Within.Presentation
         private void Update()
         {
             if(page==Page.Splash && Time.unscaledTime-pageEntered>=1.8f)Navigate(Page.Home);
+            if(BackPressed()){HandleBack();return;}
             HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
@@ -355,7 +383,7 @@ namespace Within.Presentation
         {
             switch(lesson)
             {
-                case 0:return T("Drag the blue ring to the center","Перетащи синее кольцо в центр");
+                case 0:return T("Drag the blue ring to the highlighted cell","Перетащи синее кольцо в выделенную клетку");
                 case 1:return T("Put the small core inside the ring","Вложи ядро внутрь кольца");
                 case 2:return T("Merge the two stacks","Объедини две конструкции");
                 case 3:return T("Complete all four layers","Собери четыре слоя");
@@ -529,7 +557,7 @@ namespace Within.Presentation
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         private static Rect BoardRect(int i)=>new Rect(20+i%4*81,174+i/4*81,77,77);
-        private static Rect TrayRect(int i)=>new Rect(20+i*81,530,77,85);
+        private Rect TrayRect(int i)=>new Rect(20+i*81,530+extraHeight*.55f,77,85);
         private static int Hit(Vector2 p,bool tray)
         {
             for(int i=0;i<(tray?Game.TraySize:Game.BoardSize);i++)
@@ -672,7 +700,7 @@ namespace Within.Presentation
         {
             var safe=Screen.safeArea;float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
             return new Vector2((screen.x-safe.x-(safe.width-360*scale)/2)/scale,
-                (Screen.height-screen.y-(Screen.height-safe.yMax)-(safe.height-660*scale)/2)/scale);
+                (safe.yMax-screen.y)/scale);
         }
         private void HandleCanvasInput()
         {
@@ -746,10 +774,16 @@ namespace Within.Presentation
             if(g.transform.GetSiblingIndex()!=drawOrder)g.transform.SetSiblingIndex(drawOrder);
             drawOrder++;return g;
         }
-        private static void Place(RectTransform t,Rect r)
+        private float VisualY(float y)
+        {
+            // Menus use the extra vertical room without shrinking their controls.
+            // Gameplay coordinates, including the tray, remain shared with hit testing.
+            return page==Page.Play?y:y+extraHeight*Mathf.Clamp01(y/660f);
+        }
+        private void Place(RectTransform t,Rect r)
         {
             t.anchorMin=t.anchorMax=new Vector2(0,1);t.pivot=new Vector2(0,1);
-            var pos=new Vector2(r.x,-r.y);var size=new Vector2(r.width,r.height);
+            var pos=new Vector2(r.x,-VisualY(r.y));var size=new Vector2(r.width,r.height);
             if(t.anchoredPosition!=pos)t.anchoredPosition=pos;if(t.sizeDelta!=size)t.sizeDelta=size;
         }
         private void Fill(Rect r,Color color,Texture texture)
@@ -760,7 +794,7 @@ namespace Within.Presentation
         {
             var g=Pool(texts,ref textCursor);
             var tr=g.rectTransform;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
-            var pos=new Vector2(r.x,-r.y);if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
+            var pos=new Vector2(r.x,-VisualY(r.y));if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
             if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
             float density=Mathf.Max(1,canvasScale);
@@ -889,7 +923,7 @@ namespace Within.Presentation
             var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(30,40,54,170));
             Rounded(r,primary?Accent:Edge);
             Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),primary?Accent:Surface);
-            Label(r,label,TextStyle(17,primary?new Color32(35,67,65,255):Ink,true));
+            Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(35,67,65,255):Ink,true));
             int id=buttonCursor++;
             Button button;
             if(id==uiButtons.Count)
@@ -954,14 +988,14 @@ namespace Within.Presentation
                 Label(new Rect(0,260,360,42),T("MAKE ROOM FOR MORE","ОСВОБОЖДАЙ ПРОСТРАНСТВО"),caption);
                 Card(new Rect(40,305,280,103),Surface);
                 Label(new Rect(0,310,360,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                Label(new Rect(0,340,360,62),best.ToString("N0"),scoreStyle);
+                Label(new Rect(0,340,360,62),Number(best),scoreStyle);
                 if(Action(new Rect(40,418,280,48),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();}
                 if(hasSession&&Action(new Rect(40,474,135,43),T("New game","Новая игра")))NewRequest();
                 if(Action(new Rect(hasSession?185:40,474,hasSession?135:280,43),T("Modes","Режимы")))Navigate(Page.Modes);
                 if(Action(new Rect(40,525,135,43),T("Settings","Настройки")))Settings();
                 if(Action(new Rect(185,525,135,43),T("Statistics","Статистика"))){statsReturn=Page.Home;Navigate(Page.Statistics);}
-                if(Action(new Rect(40,576,135,43),T("Awards","Достижения")))Navigate(Page.Achievements);
+                if(Action(new Rect(40,576,135,43),T("Achievements","Достижения")))Navigate(Page.Achievements);
                 if(Action(new Rect(185,576,135,43),T("Themes","Темы")))Navigate(Page.Themes);
                 Label(new Rect(0,632,360,20),"G3R-STUDIO  /  BETA",smallCaps);
             }
@@ -970,13 +1004,13 @@ namespace Within.Presentation
                 Label(new Rect(0,90,360,50),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,156,312,166),Surface);
                 Label(new Rect(32,165,296,30),T("Daily challenge","Испытание дня"),heading);
-                Label(new Rect(32,199,296,32),Today+"  UTC",smallCaps);
-                Label(new Rect(32,229,296,28),T("Same start • goal 500","Общий старт • цель 500"),caption);
+                Label(new Rect(32,199,296,32),DailyLabel,smallCaps);
+                Label(new Rect(32,229,296,28),T("Same daily start · 500 pts","Общий старт дня · 500 очков"),caption);
                 if(Action(new Rect(42,265,276,43),T("Play daily","Играть"),true))StartChallenge(Mode.Daily);
                 Card(new Rect(24,344,312,178),Surface);
                 Label(new Rect(32,354,296,30),T("Sprint","Спринт"),heading);
-                Label(new Rect(32,391,296,32),T("40 tray pieces • goal 500","40 фигур из лотка • цель 500"),caption);
-                Label(new Rect(32,421,296,25),T("BEST ","РЕКОРД ")+sprintBest.ToString("N0"),smallCaps);
+                Label(new Rect(32,391,296,32),T("40 pieces · 500 pts","40 фигур · 500 очков"),caption);
+                Label(new Rect(32,421,296,25),T("BEST ","РЕКОРД ")+Number(sprintBest),smallCaps);
                 if(Action(new Rect(42,464,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
             }
@@ -984,7 +1018,7 @@ namespace Within.Presentation
             {
                 Label(new Rect(0,82,360,48),T("Achievements","Достижения"),menuTitle);
                 string[] names={T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Deep thinker","Стратег"),T("Master","Мастер"),T("Daily success","Успех дня"),T("Sprinter","Спринтер")};
-                string[] goals={T("Clear 1 stack","Уничтожить 1 фигуру"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 500","Набрать 500 очков"),T("Score 1200","Набрать 1200 очков"),T("Finish daily with 500","Завершить день с 500 очками"),T("Finish sprint with 500","Завершить спринт с 500 очками")};
+                string[] goals={T("Clear 1 stack","Уничтожить 1 фигуру"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 500","Набрать 500 очков"),T("Score 1200","Набрать 1200 очков"),T("Daily: finish with 500 pts","Испытание дня: 500 очков"),T("Sprint: finish with 500 pts","Спринт: 500 очков")};
                 bool[] unlocked={Clears>=1,Clears>=10,best>=500,best>=1200,dailyWins>0,sprintWins>0};
                 for(int i=0;i<names.Length;i++)
                 {
@@ -1049,11 +1083,11 @@ namespace Within.Presentation
             {
                 Label(new Rect(0,82,360,45),T("Statistics","Статистика"),menuTitle);
                 int matches=stats.completed+stats.abandoned;
-                string[] labels={T("Finished / restarted","Завершено / сброшено"),T("Average score","Средний счёт"),T("Max combo","Макс. комбо"),T("Cleared stacks","Уничтожено фигур"),T("Play time (min)","Время игры (мин)")};
-                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":(stats.totalScore/matches).ToString("N0"),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60).ToString("N1")};
+                string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average score","Средний счёт"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
+                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,135,312,112),Surface);
                 Label(new Rect(24,143,312,25),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
-                Label(new Rect(24,169,312,65),best.ToString("N0"),scoreStyle);
+                Label(new Rect(24,169,312,65),Number(best),scoreStyle);
                 for(int i=0;i<labels.Length;i++)
                 {
                     int x=24+i%2*160,y=260+i/2*105;
@@ -1069,8 +1103,8 @@ namespace Within.Presentation
                 Card(new Rect(24,125,312,440),new Color32(54,68,85,255));
                 Label(new Rect(0,145,360,55),mode==Mode.Classic?T("Game over","Игра окончена"):T("Challenge ended","Испытание окончено"),menuTitle);
                 Label(new Rect(0,225,360,30),mode==Mode.Classic?T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"):game.Score>=500?T("GOAL REACHED","ЦЕЛЬ ДОСТИГНУТА"):T("GOAL NOT REACHED","ЦЕЛЬ НЕ ДОСТИГНУТА"),smallCaps);
-                Label(new Rect(0,255,360,65),game.Score.ToString("N0"),scoreStyle);
-                Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+(mode==Mode.Daily?dailyBest:mode==Mode.Sprint?sprintBest:best).ToString("N0"),caption);
+                Label(new Rect(0,255,360,65),Number(game.Score),scoreStyle);
+                Label(new Rect(0,330,360,38),T("BEST  ","РЕКОРД  ")+Number(mode==Mode.Daily?dailyBest:mode==Mode.Sprint?sprintBest:best),caption);
                 if(Action(new Rect(45,420,270,54),T("Play again","Играть снова"),true))Restart();
                 if(Action(new Rect(45,484,270,54),T("Main menu","Главное меню")))ExitToHome();
             }
@@ -1086,7 +1120,8 @@ namespace Within.Presentation
             if(layoutChanged)
             {
                 lastSafe=safe;lastWidth=Screen.width;lastHeight=Screen.height;
-                root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax+(safe.height-660*scale)/2));
+                extraHeight=Mathf.Max(0,safe.height/scale-660);
+                root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax));
                 root.localScale=new Vector3(scale,scale,1);
             }
             UpdateDragOverlay();
@@ -1112,10 +1147,10 @@ namespace Within.Presentation
             Card(new Rect(20,54,320,99),Surface);
             Label(new Rect(29,60,162,20),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
-            Label(new Rect(28,78-3*(scorePulse-1),164,62),DisplayedScore().ToString("N0"),TextStyle(Mathf.RoundToInt(scoreStyle.size*scorePulse),Ink,true));
+            Label(new Rect(28,78-3*(scorePulse-1),164,62),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(scoreStyle.size*scorePulse),Ink,true));
             Rounded(new Rect(199,66,1,74),Edge);
-            Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ ФИГУР"):T("BEST","РЕКОРД"),smallCaps);
-            Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():(mode==Mode.Daily?dailyBest:best).ToString("N0"),metric);
+            Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
+            Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),metric);
             if(game.Combo>0){float pulse=1+.20f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.45f));Label(new Rect(204,122,126,23),"×"+game.Combo,TextStyle(Mathf.RoundToInt(comboStyle.size*pulse),comboStyle.color,true));}
             Card(new Rect(12,166,336,336),new Color32(44,57,73,255));
             for(int i=0;i<Game.BoardSize;i++)
@@ -1141,7 +1176,7 @@ namespace Within.Presentation
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
                 if((!fromTray||source!=i)&&!ReturningAt(true,i))DrawPiece(game.Tray(i),Around(r.center,77*(0.65f+.35f*Bounce(appear))),appear);
             }
-            if(InLesson)Label(new Rect(0,620,360,26),LessonHint(),caption);
+            if(InLesson)Label(new Rect(8,620+extraHeight*.55f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
             // Drag is rendered independently above the board.
