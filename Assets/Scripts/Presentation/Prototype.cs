@@ -449,7 +449,7 @@ namespace Within.Presentation
             "2:0:0,1:1:1,0:2:2",
             "0:0:0,1:1:1,2:2:2"
         };
-        private static int LessonTarget(int step)=>step==4?0:5;
+        private static int LessonTarget(int step)=>step==4?0:Game.BoardWidth+1;
         private void BeginTutorial()
         {
             Persist();
@@ -699,7 +699,8 @@ namespace Within.Presentation
             }
             t.SetPixels32(pixels);t.Apply(true,true);return t;
         }
-        private static Rect BoardRect(int i)=>new Rect(20+i%4*81,174+i/4*81,77,77);
+        private const float BoardCell=61, BoardPitch=65;
+        private static Rect BoardRect(int i)=>new Rect(19.5f+i%Game.BoardWidth*BoardPitch,174+i/Game.BoardWidth*BoardPitch,BoardCell,BoardCell);
         private Rect TrayRect(int i)
         {
             var safe=Screen.safeArea;
@@ -800,7 +801,7 @@ namespace Within.Presentation
             var dragObject=new GameObject("INNEST Drag Overlay",typeof(RectTransform),typeof(Canvas));
             dragRoot=(RectTransform)dragObject.transform;dragRoot.SetParent(obj.transform,false);
             dragRoot.anchorMin=dragRoot.anchorMax=new Vector2(0,1);dragRoot.pivot=new Vector2(.5f,.5f);
-            dragRoot.sizeDelta=new Vector2(77,77);
+            dragRoot.sizeDelta=new Vector2(BoardCell,BoardCell);
             dragCanvas=dragObject.GetComponent<Canvas>();dragCanvas.overrideSorting=true;dragCanvas.sortingOrder=101;
             for(int i=0;i<dragImages.Length;i++)
             {
@@ -893,7 +894,7 @@ namespace Within.Presentation
             if(dragRoot.localScale!=visualScale)dragRoot.localScale=visualScale;
             if(dragVisual==p)return;
             dragVisual=p;
-            float side=77*.98f,outer=.25f+p.Outer*.24f;
+            float side=BoardCell*.98f,outer=.25f+p.Outer*.24f;
             float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
             Vector2 center=new Vector2(0,-offset*side/2);
             int k=0;
@@ -1001,7 +1002,7 @@ namespace Within.Presentation
             if(!ReturningNow()){returning=null;return;}
             float t=Mathf.Clamp01((Time.unscaledTime-returnTime)/ReturnDuration);
             var target=(returnTray?TrayRect(returnSlot):BoardRect(returnSlot)).center;
-            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),77*(1+.08f*(1-t))));
+            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell,returnTray?77:BoardCell,Ease(t))*(1+.08f*(1-t))));
         }
         private void ResetFeel()
         {
@@ -1024,7 +1025,7 @@ namespace Within.Presentation
             {
                 float t=Mathf.Clamp01(age/MoveDuration),travel=Ease(t);
                 DrawPiece(destinationBefore,r);
-                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),77*(1+.08f*(1-t))));
+                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),BoardCell*(1+.08f*(1-t))));
                 return;
             }
             float elapsed=age-MoveDuration;
@@ -1033,7 +1034,7 @@ namespace Within.Presentation
                 if(elapsed<.20f && moving!=null)
                 {
                     float t=elapsed/.20f;
-                    DrawPiece(game.Board(moveTarget),Around(r.center,77*(1+.09f*Mathf.Sin(t*Mathf.PI)*(1-t))));
+                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+.09f*Mathf.Sin(t*Mathf.PI)*(1-t))));
                 }
                 if(gain>0&&elapsed<.55f)
                 {
@@ -1047,7 +1048,7 @@ namespace Within.Presentation
             if(elapsed<.18f)
             {
                 float t=elapsed/.18f;
-                DrawPiece(completed,Around(r.center,77*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
+                DrawPiece(completed,Around(r.center,BoardCell*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
             }
             // Small, muted fragments and a soft halo rather than a full-screen flash.
             float p=Ease(burst);
