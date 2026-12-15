@@ -128,7 +128,6 @@ namespace Within.Presentation
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, backdrop, tile, glow, brandMark;
-        private bool customBrandMark;
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -149,9 +148,7 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
-            brandMark=Resources.Load<Texture2D>("INNEST-Menu-Icon");
-            customBrandMark=brandMark!=null;
-            if(!customBrandMark)brandMark=MakeBrandMark();
+            brandMark=MakeBrandMark();
             for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
             BuildCanvas();Navigate(Page.Splash);
             StartCoroutine(InitializeGame());
@@ -1244,7 +1241,7 @@ namespace Within.Presentation
         {
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(roundedTexture!=null)Destroy(roundedTexture);
-            if(brandMark!=null&&!customBrandMark)Destroy(brandMark);
+            if(brandMark!=null)Destroy(brandMark);
             if(panel!=null)Destroy(panel);
             if(backdrop!=null)Destroy(backdrop);
             if(tile!=null)Destroy(tile);
