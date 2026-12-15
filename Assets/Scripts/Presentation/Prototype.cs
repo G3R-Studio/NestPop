@@ -25,6 +25,11 @@ namespace Within.Presentation
         private PlayerStatistics stats;
         
         private float checkpoint;
+        private bool diagnostics;
+        private float diagnosticElapsed,diagnosticWorst;
+        private int diagnosticFrames,diagnosticSlow;
+        private string diagnosticText="";
+        private float saveDue=-1;
         
         private int activeFinger=-1;
         private Vector2 touchOffset;
@@ -142,6 +147,7 @@ namespace Within.Presentation
         {
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
+            diagnostics=PlayerPrefs.GetInt("innest.diagnostics",0)!=0;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             logo=new Piece(Shape.Square,3,1);
@@ -174,6 +180,8 @@ namespace Within.Presentation
         }
         private void Update()
         {
+            if(saveDue>=0&&Time.unscaledTime>=saveDue)FlushSave();
+            SampleDiagnostics();
             if(page==Page.Splash && Time.unscaledTime-pageEntered>=1.8f)Navigate(Page.Home);
             if(BackPressed()){HandleBack();return;}
             HandleCanvasInput();
@@ -184,14 +192,30 @@ namespace Within.Presentation
                 if(checkpoint>=15f){checkpoint=0;Persist();}
             }
         }
-        private void Persist()
+        private void SampleDiagnostics()
+        {
+            if(!diagnostics||appPaused||page!=Page.Play){diagnosticElapsed=diagnosticWorst=0;diagnosticFrames=diagnosticSlow=0;return;}
+            float dt=Time.unscaledDeltaTime;
+            if(dt<=0)return;
+            diagnosticElapsed+=dt;diagnosticFrames++;
+            diagnosticWorst=Mathf.Max(diagnosticWorst,dt);
+            if(dt>.025f)diagnosticSlow++;
+            if(diagnosticElapsed<1f)return;
+            diagnosticText=string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:F0} FPS  |  {1:F1} ms  |  max {2:F1} ms  |  >25 ms: {3}",
+                diagnosticFrames/diagnosticElapsed,1000*diagnosticElapsed/diagnosticFrames,1000*diagnosticWorst,diagnosticSlow);
+            diagnosticElapsed=diagnosticWorst=0;diagnosticFrames=diagnosticSlow=0;redraw=true;
+        }
+        private void FlushSave(){PlayerPrefs.Save();saveDue=-1;}
+        private void QueueSave(){if(saveDue<0)saveDue=Time.unscaledTime+1f;}
+        private void Persist(bool immediate=true)
         {
             if(game==null||InLesson)return;
-            if(mode!=Mode.Classic){SaveChallenge();return;}
+            if(mode!=Mode.Classic){SaveChallenge(immediate);return;}
             PlayerPrefs.SetString(SaveKey,game.Save());
             PlayerPrefs.SetString("innest.best",best.ToString());
             stats.Save();
-            PlayerPrefs.Save();
+            if(immediate)FlushSave();else QueueSave();
         }
         // Original procedural audio: no downloaded samples or external dependencies.
         private const int AudioRate=24000;
@@ -276,7 +300,7 @@ namespace Within.Presentation
             foreach(char ch in day)hash=unchecked((hash^ch)*16777619u);
             return hash==0?1u:hash;
         }
-        private void SaveChallenge()
+        private void SaveChallenge(bool immediate=true)
         {
             if(mode==Mode.Daily)
             {
@@ -295,7 +319,7 @@ namespace Within.Presentation
                 PlayerPrefs.SetInt("innest.sprint.moves",sprintMoves);
                 PlayerPrefs.SetString("innest.sprint.save",game.Save());
             }
-            PlayerPrefs.Save();
+            if(immediate)FlushSave();else QueueSave();
         }
         private void StartChallenge(Mode next,bool restart=false)
         {
@@ -619,7 +643,7 @@ namespace Within.Presentation
                         sprintBest=System.Math.Max(sprintBest,game.Score);
                         if(over&&game.Score>=500)sprintWins++;
                     }
-                    Persist();
+                    Persist(over);
                 }
             }
         }
@@ -1064,7 +1088,9 @@ namespace Within.Presentation
                 {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,375,270,48),T("Language: English","Язык: Русский")))
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
-                if(mode==Mode.Classic && Action(new Rect(45,434,270,48),T("Tutorial","Обучение")))BeginTutorial();
+                if(mode==Mode.Classic && Action(new Rect(45,428,270,38),T("Tutorial","Обучение")))BeginTutorial();
+                if(Action(new Rect(45,473,270,38),T("Performance: ","Диагностика: ")+(diagnostics?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
+                {diagnostics=!diagnostics;diagnosticText="";PlayerPrefs.SetInt("innest.diagnostics",diagnostics?1:0);FlushSave();}
                 if(Action(new Rect(45,524,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
             else if(page==Page.Pause)
@@ -1184,6 +1210,7 @@ namespace Within.Presentation
             if(InLesson)Label(new Rect(8,620+extraHeight*.55f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
+            if(diagnostics)Label(new Rect(8,157,344,16),diagnosticText,TextStyle(10,Muted));
             // Drag is rendered independently above the board.
             
             FinishFrame();
@@ -1210,7 +1237,8 @@ namespace Within.Presentation
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip,musicClip})if(clip!=null)Destroy(clip);
             foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
         }
-        private void OnApplicationFocus(bool focus){redraw=true;if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;ApplyMusic();if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
+        private void OnApplicationFocus(bool focus){redraw=true;if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;ApplyMusic();if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
