@@ -59,7 +59,6 @@ namespace Within.Presentation
         private bool music=true;
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private bool learned;
         private enum Page { Home, Play, Pause, Settings, ConfirmNew, End, Statistics, Modes, Achievements, Themes, Splash }
         private Page page=Page.Home, returnPage=Page.Home, confirmReturn=Page.Home;
         private bool russian, hasSession;
@@ -74,14 +73,15 @@ namespace Within.Presentation
         private Canvas canvas;
         private Canvas dragCanvas;
         private RectTransform dragRoot;
-        private readonly RawImage[] dragImages=new RawImage[9];
+        private readonly RawImage[] dragImages=new RawImage[8];
         private Piece dragVisual;
         private float canvasScale=1;
         private RectTransform root;
         private CanvasGroup pageGroup;
         private Font uiFont;
-        private Texture2D roundedTexture;
-        private Sprite roundedSprite;
+        private Texture2D raisedTexture,recessedTexture;
+        private Sprite roundedSprite,raisedSprite,recessedSprite;
+        private enum Relief { Flat, Raised, Recessed }
         private readonly List<RawImage> images=new List<RawImage>();
         private readonly List<Image> panels=new List<Image>();
         private readonly List<Text> texts=new List<Text>();
@@ -173,7 +173,6 @@ namespace Within.Presentation
             BuildAudio();bootProgress=.85f;bootStage=2;yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
-            learned=PlayerPrefs.GetInt("innest.learned",0)!=0;
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
             {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;}
@@ -454,7 +453,7 @@ namespace Within.Presentation
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
-        private static Texture2D MakePanel()
+        private static Texture2D MakePanel(int relief=0)
         {
             const int n=64;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
@@ -465,7 +464,22 @@ namespace Within.Presentation
             {
                 float dx=Mathf.Max(Mathf.Abs(x+0.5f-32)-23,0);
                 float dy=Mathf.Max(Mathf.Abs(y+0.5f-32)-23,0);
-                pixels[y*n+x]=new Color(1,1,1,Mathf.Clamp01(9-Mathf.Sqrt(dx*dx+dy*dy)));
+                float distance=9-Mathf.Sqrt(dx*dx+dy*dy);
+                float alpha=Mathf.Clamp01(distance);
+                float value=1f;
+                if(relief!=0)
+                {
+                    // Inset bevel is entirely inside the same rounded alpha mask.
+                    float px=x+.5f-32,py=y+.5f-32;
+                    float light;
+                    if(dx>0||dy>0)
+                        light=Vector2.Dot(new Vector2(dx*Mathf.Sign(px),dy*Mathf.Sign(py)).normalized,new Vector2(-.35f,.94f));
+                    else light=0;
+                    float edge=Mathf.Clamp01(1-distance/5f);
+                    value=.91f+edge*(relief*light*.17f-.04f);
+                    if(relief>0)value-=.12f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
+                }
+                pixels[y*n+x]=new Color(value,value,value,alpha);
             }
             t.SetPixels(pixels); t.Apply(); return t;
         }
@@ -550,9 +564,9 @@ namespace Within.Presentation
                 float edge=Mathf.Exp(-Mathf.Max(0,d)/.025f);
                 float bevel=Mathf.Clamp01(d/Mathf.Max(.035f,half*.8f));
                 float gloss=Mathf.Exp(-Mathf.Pow((d-.014f)/.009f,2))*Mathf.Clamp01(.35f+.65f*light);
-                Color col=baseColor*(.79f+.23f*bevel+.13f*y/n);
-                col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.25f);
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.52f+edge*Mathf.Max(0,light)*.28f));
+                Color col=baseColor*(.76f+.24f*bevel+.16f*y/n);
+                col=Color.Lerp(col,new Color(.12f,.20f,.38f),edge*Mathf.Max(0,-light)*.36f);
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.48f+edge*Mathf.Max(0,light)*.34f));
                 col.a=alpha;pixels[i]=col;
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
@@ -599,7 +613,6 @@ namespace Within.Presentation
                 if(completed!=null)
                 {
                     flash=i;flashTime=moveTime;
-                    if(!InLesson&&mode==Mode.Classic){learned=true;PlayerPrefs.SetInt("innest.learned",1);}
                     #if UNITY_ANDROID || UNITY_IOS
                     if(vibration)ShortHaptic();
                     #endif
@@ -646,8 +659,8 @@ namespace Within.Presentation
             canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;
             var scaler=obj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
             uiFont=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            roundedTexture=MakePanel();
-            roundedSprite=Sprite.Create(roundedTexture,new Rect(0,0,64,64),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(12,12,12,12));
+            raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);
+            roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
             var br=(RectTransform)bg.transform;br.anchorMin=Vector2.zero;br.anchorMax=Vector2.one;br.offsetMin=br.offsetMax=Vector2.zero;
@@ -914,16 +927,21 @@ namespace Within.Presentation
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
         }
-        private void Rounded(Rect r,Color color,float cornerScale=1f)
+        private static Sprite PanelSprite(Texture2D texture)
+        {
+            return Sprite.Create(texture,new Rect(0,0,64,64),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(15,15,15,15));
+        }
+        private void Rounded(Rect r,Color color,float cornerScale=1f,Relief relief=Relief.Flat)
         {
             if(r.width<=0||r.height<=0)return;
             var g=Pool(panels,ref panelCursor);Place(g.rectTransform,r);
-            if(g.sprite!=roundedSprite)g.sprite=roundedSprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
+            var sprite=relief==Relief.Raised?raisedSprite:relief==Relief.Recessed?recessedSprite:roundedSprite;
+            if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            Rounded(r,primary?Accent:ButtonColor,1.3f);
+            Rounded(r,primary?Accent:ButtonColor,1.3f,Relief.Raised);
             Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -954,7 +972,7 @@ namespace Within.Presentation
         {returnPage=page;Navigate(Page.Settings);}
         private void Card(Rect r,Color color)
         {
-            Rounded(r,color,1.1f);
+            Rounded(r,color,1.1f,Relief.Raised);
         }
         private void DrawMenu()
         {
@@ -1039,7 +1057,7 @@ namespace Within.Presentation
                 for(int i=0;i<3;i++)
                 {
                     int y=155+i*132;Card(new Rect(24,y,312,118),Surface);
-                    Rounded(new Rect(36,y+14,58,86),swatches[i]);
+                    Rounded(new Rect(36,y+14,58,86),swatches[i],1f,Relief.Raised);
                     Label(new Rect(102,y+7,220,32),names[i],heading);
                     Label(new Rect(102,y+39,220,25),goals[i],caption);
                     if(ThemeUnlocked(i))
@@ -1124,7 +1142,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool animating=now-pageEntered<.18f||page==Page.Splash||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
-            bool menuTick=page!=Page.Play&&now>=nextMenuFrame;
+            bool menuTick=(page==Page.Home||page==Page.Modes)&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
@@ -1147,12 +1165,12 @@ namespace Within.Presentation
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
             Label(new Rect(14,80,332,66),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*scorePulse),Ink,true));
             if(game.Combo>1)Label(new Rect(0,144,360,23),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(15,new Color32(255,216,99,255),true));
-            Rounded(new Rect(10,164,340,340),BoardColor,1f);
+            Rounded(new Rect(10,164,340,340),BoardColor,1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);
                 bool legalHover=hover==i&&Legal(i);
-                Rounded(r,legalHover?new Color32(64,130,116,255):CellColor,2f);
+                Rounded(r,legalHover?new Color32(64,130,116,255):CellColor,2f,Relief.Recessed);
                 var p=game.Board(i);
                 if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
@@ -1188,7 +1206,8 @@ namespace Within.Presentation
         private void OnDestroy()
         {
             if(roundedSprite!=null)Destroy(roundedSprite);
-            if(roundedTexture!=null)Destroy(roundedTexture);
+            if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
+            if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
             if(brandMark!=null)Destroy(brandMark);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
