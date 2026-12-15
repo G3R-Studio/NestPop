@@ -557,7 +557,12 @@ namespace Within.Presentation
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
         private static Rect BoardRect(int i)=>new Rect(20+i%4*81,174+i/4*81,77,77);
-        private Rect TrayRect(int i)=>new Rect(20+i*81,530+extraHeight*.55f,77,85);
+        private Rect TrayRect(int i)
+        {
+            var safe=Screen.safeArea;
+            float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
+            return new Rect(20+i*81,530+Mathf.Max(0,safe.height/scale-660)*.55f,77,85);
+        }
         private static int Hit(Vector2 p,bool tray)
         {
             for(int i=0;i<(tray?Game.TraySize:Game.BoardSize);i++)
