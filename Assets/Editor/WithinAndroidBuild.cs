@@ -12,9 +12,9 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.9.2";
+        public const string Version = "0.9.3";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.9.2-beta.apk";
+        public const string Output = "Builds/Android/INNEST-0.9.3-beta.apk";
 
         [MenuItem("INNEST/Android/Apply Beta Settings")]
         public static void Configure()
@@ -23,7 +23,7 @@ namespace Within.Editor
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 11;
+            PlayerSettings.Android.bundleVersionCode = 12;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
