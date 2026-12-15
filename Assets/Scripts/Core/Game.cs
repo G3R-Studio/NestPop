@@ -44,6 +44,12 @@ namespace Within.Core
         private readonly Piece[] board = new Piece[BoardSize];
         private readonly Piece[] tray = new Piece[TraySize];
         private uint rng;
+        private Piece[] dailySupply;
+        private int dailyCursor;
+        public bool IsDailyPuzzle=>dailySupply!=null;
+        public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+tray.Count(p=>p!=null);
+        public int Occupied=>board.Count(p=>p!=null);
+        public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount,trapChance;
         public int TrapChance=>trapChance;
         public int RefillCount=>refillCount;
@@ -60,12 +66,34 @@ namespace Within.Core
             uint roll=h%100;
             return roll<55?0:roll<85?4:8;
         }
+        public static Game CreateDaily(uint seed)
+        {
+            var g=new Game{rng=seed==0?1u:seed};
+            // Construct a witness solution first. Every root receives exactly its
+            // missing layers; roots and supply are shuffled independently.
+            int count=6+(int)(g.Next()%4u);
+            var slots=Enumerable.Range(0,BoardSize).ToArray();
+            for(int i=slots.Length-1;i>0;i--){int j=(int)(g.Next()%(uint)(i+1));int v=slots[i];slots[i]=slots[j];slots[j]=v;}
+            var supply=new List<Piece>();
+            for(int i=0;i<count;i++)
+            {
+                var shape=(Shape)(g.Next()%6u);
+                int outer=1+(int)(g.Next()%3u),inner=outer-1;
+                if(i%3==0)inner=outer;
+                g.board[slots[i]]=Piece.Cached(shape,outer,inner);
+                for(int n=inner-1;n>=0;n--)supply.Add(Piece.Cached(shape,n,n));
+                for(int n=outer+1;n<=3;n++)supply.Add(Piece.Cached(shape,n,n));
+            }
+            // Keep each root's missing layers in valid order. Randomize root order
+            // through the shuffled initial placement, not arbitrary layer order.
+            g.dailySupply=supply.ToArray();g.Refill();return g;
+        }
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            return string.Join(";", new[]{"7",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            return string.Join(";", new[]{"8",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture)});
+                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),RiskySession?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
         private static Piece Decode(string s)
@@ -85,9 +113,10 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                bool latest=f[0]=="7";
+                bool puzzleFormat=f[0]=="8";
+                bool latest=puzzleFormat||f[0]=="7";
                 bool current=latest||f[0]=="4"||f[0]=="5"||f[0]=="6";
-                if(current?f.Length!=(latest?9:7):(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
+                if(current?f.Length!=(puzzleFormat?11:latest?9:7):(f.Length!=6||(f[0]!="1"&&f[0]!="3")))return false;
                 if(current&&f[6]!="0"&&f[6]!="1")return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
                 restored.RiskySession=current&&f[6]=="1";
@@ -130,7 +159,14 @@ namespace Within.Core
                     if(empty<0)return false; // cannot shrink without losing pieces
                     restored.board[empty]=p;
                 }
-                if(restored.tray.All(p=>p==null))return false;
+                if(puzzleFormat&&f[9]!="-")
+                {
+                    restored.dailySupply=f[9].Split(',').Select(Decode).ToArray();
+                    restored.dailyCursor=int.Parse(f[10],CultureInfo.InvariantCulture);
+                    if(restored.dailySupply.Length>36||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
+                    if(restored.tray.All(p=>p==null)&&restored.dailyCursor!=restored.dailySupply.Length)return false;
+                }
+                else if(restored.tray.All(p=>p==null))return false;
                 game=restored;return true;
             }
             catch(FormatException){return false;}
@@ -144,6 +180,11 @@ namespace Within.Core
         }
         private void Refill()
         {
+            if(IsDailyPuzzle)
+            {
+                for(int i=0;i<TraySize;i++)tray[i]=dailyCursor<dailySupply.Length?dailySupply[dailyCursor++]:null;
+                return;
+            }
             var next = SmartGenerator.Generate(board, Next, Score,RiskySession,trapChance,refillCount);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
@@ -175,7 +216,7 @@ namespace Within.Core
             if (fromTray && tray.All(p => p == null)) Refill();
             return true;
         }
-        public bool IsOver => !Reachable(board, tray);
+        public bool IsOver => DailySolved||!Reachable(board, tray);
         private static bool Reachable(Piece[] b, Piece[] t)
         {
             bool hasTray=false;foreach(var p in t)if(p!=null){hasTray=true;break;}
