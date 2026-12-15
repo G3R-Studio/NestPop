@@ -53,17 +53,14 @@ namespace Within.Core
         public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+tray.Count(p=>p!=null);
         public int Occupied=>board.Count(p=>p!=null);
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
-        private int refillCount,trapChance;
-        public int TrapChance=>trapChance;
-        public bool SustainableTray=>!RiskyTray;
-        public bool RiskyTray=>trapChance!=0;
+        private int refillCount;
         public int RefillCount=>refillCount;
-        public bool AllowRisk { get; private set; }
+        public bool AdaptiveDifficulty { get; private set; }
         public long Score { get; private set; }
         public int Combo { get; private set; }
         public Piece Board(int i) => board[i];
         public Piece Tray(int i) => tray[i];
-        public Game(uint seed,bool allowRisk=true) { rng=seed==0?1u:seed; AllowRisk=allowRisk; Refill(); }
+        public Game(uint seed,bool adaptiveDifficulty=true) { rng=seed==0?1u:seed; AdaptiveDifficulty=adaptiveDifficulty; Refill(); }
         public static Game CreateDaily(uint seed)
         {
             var g=new Game{rng=seed==0?1u:seed};
@@ -90,9 +87,9 @@ namespace Within.Core
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            string snapshot=string.Join(";", new[]{"9",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            string snapshot=string.Join(";", new[]{"10",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),AllowRisk?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),trapChance.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
+                string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),AdaptiveDifficulty?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
             return IsDailyPuzzle?snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture):snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
@@ -113,12 +110,11 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                if((f.Length!=11&&f.Length!=12)||f[0]!="9"||(f[6]!="0"&&f[6]!="1"))return false;
+                if((f.Length!=10&&f.Length!=11)||f[0]!="10"||(f[6]!="0"&&f[6]!="1"))return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
-                restored.AllowRisk=f[6]=="1";
+                restored.AdaptiveDifficulty=f[6]=="1";
                 restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
-                restored.trapChance=int.Parse(f[8],CultureInfo.InvariantCulture);
-                if(restored.refillCount<0||(restored.trapChance!=0&&restored.trapChance!=100)||(!restored.AllowRisk&&restored.trapChance!=0))return false;
+                if(restored.refillCount<0)return false;
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
                 if(b.Length!=BoardSize||t.Length!=TraySize)return false;
@@ -129,18 +125,18 @@ namespace Within.Core
                     if(p!=null&&p.Outer!=p.Inner)return false;
                     restored.tray[i]=p;
                 }
-                if(f[9]!="-")
+                if(f[8]!="-")
                 {
-                    if(f.Length!=12)return false;
-                    restored.fixedRoots=uint.Parse(f[11],CultureInfo.InvariantCulture);
+                    if(f.Length!=11)return false;
+                    restored.fixedRoots=uint.Parse(f[10],CultureInfo.InvariantCulture);
                     if(restored.fixedRoots>=(1u<<BoardSize))return false;
                     for(int i=0;i<BoardSize;i++)if((restored.fixedRoots&(1u<<i))!=0&&restored.board[i]==null)return false;
-                    restored.dailySupply=f[9].Split(',').Select(Decode).ToArray();
-                    restored.dailyCursor=int.Parse(f[10],CultureInfo.InvariantCulture);
+                    restored.dailySupply=f[8].Split(',').Select(Decode).ToArray();
+                    restored.dailyCursor=int.Parse(f[9],CultureInfo.InvariantCulture);
                     if(restored.dailySupply.Length>36||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
                     if(restored.tray.All(p=>p==null)&&restored.dailyCursor!=restored.dailySupply.Length)return false;
                 }
-                else if(f.Length!=11||f[10]!="0"||restored.tray.All(p=>p==null))return false;
+                else if(f.Length!=10||f[9]!="0"||restored.tray.All(p=>p==null))return false;
                 game=restored;return true;
             }
             catch(FormatException){return false;}
@@ -160,20 +156,23 @@ namespace Within.Core
                 return;
             }
             // Roll independently at every refill, never at session creation.
-            trapChance=0;
-            var next = SmartGenerator.Generate(board,Next,Score,AllowRisk);
+            var next = SmartGenerator.Generate(board,Next,Score,AdaptiveDifficulty);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }
+        public bool CanMove(bool fromTray,int source,int target)
+        {
+            var origin=fromTray?tray:board;
+            return !DailySolved&&source>=0&&source<origin.Length&&target>=0&&target<BoardSize
+                &&(fromTray||(source!=target&&!IsDailyPuzzle))&&origin[source]!=null
+                &&(board[target]==null||Piece.CanJoin(origin[source],board[target]));
+        }
         public bool Move(bool fromTray, int source, int target)
         {
-            if(DailySolved)return false;
+            if(!CanMove(fromTray,source,target))return false;
             var origin = fromTray ? tray : board;
-            if (source < 0 || source >= origin.Length || target < 0 || target >= BoardSize ||
-                (!fromTray && (source == target||IsDailyPuzzle)) || origin[source] == null) return false;
             bool joining=board[target]!=null;
             var result = !joining ? origin[source] : Piece.Join(origin[source], board[target]);
-            if (result == null) return false;
             origin[source] = null;
             board[target] = result.Complete ? null : result;
             if(result.Complete)fixedRoots&=~(1u<<target);

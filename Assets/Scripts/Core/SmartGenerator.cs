@@ -49,7 +49,7 @@ namespace Within.Core
                 if(!analysis.Complete||analysis.WinningFirstMoves==0)continue;
                 var level=Classify(analysis);
                 // Only fall back towards easier draws, never unexpectedly harder.
-                if(level>target)continue;
+                if((int)level>(int)target)continue;
                 int distance=(int)target-(int)level;
                 if(distance<bestDistance||(distance==bestDistance&&analysis.BestFreeCells>bestSpace))
                 {
@@ -68,7 +68,7 @@ namespace Within.Core
         public struct TrayAnalysis
         {
             public bool Complete;
-            public int FirstMoves,WinningFirstMoves,WinningStates,DeadStates,DeadAfterTwo,BestFreeCells;
+            public int FirstMoves,WinningFirstMoves,WinningStates,DeadStates,DeadAfterTwo,BestFreeCells,MaxPlaced;
         }
         public static TrayDifficulty Classify(TrayAnalysis a)
         {
@@ -102,6 +102,8 @@ namespace Within.Core
             if(memo.TryGetValue(key,out bool cached))return cached;
             if(budget<=0){result.Complete=false;return false;}
             budget--;
+            int placed=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)placed++;
+            result.MaxPlaced=Math.Max(result.MaxPlaced,placed);
             if(mask==(1<<tray.Length)-1)
             {
                 winning.Add(key);result.BestFreeCells=Math.Max(result.BestFreeCells,capacity-roots.Count);
@@ -159,71 +161,6 @@ namespace Within.Core
                 foreach(var child in children)if(memo.TryGetValue(child,out bool ok)&&ok)result.WinningFirstMoves++;
             }
             return win;
-        }
-
-        // Exact reachability on canonical board states: moving a root to another
-        // empty slot has no effect on future legal moves. Every other legal move
-        // either consumes one tray piece or decreases the number of roots.
-        // Return -1 if the safety budget prevents a complete proof.
-        public static int ProveMaxPlaced(Piece[] board,Piece[] tray,ref int budget)
-        {
-            var roots=new List<Piece>(board.Length);
-            foreach(var p in board)if(p!=null)roots.Add(p);
-            var memo=new Dictionary<(ulong,ulong,ulong),int>();
-            return Prove(roots,tray,0,board.Length,memo,ref budget);
-        }
-        private static int Prove(List<Piece> roots,Piece[] tray,int mask,int capacity,
-            Dictionary<(ulong,ulong,ulong),int> memo,ref int budget)
-        {
-            int used=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
-            if(used==tray.Length)return used;
-            var key=StateKey(roots,mask);
-            if(memo.TryGetValue(key,out int cached))return cached;
-            if(budget<=0)return -1;
-            budget--;
-            int best=used;
-            // All pairwise board merges, including clears.
-            for(int i=0;i<roots.Count;i++)
-            for(int j=i+1;j<roots.Count;j++)
-            {
-                var a=roots[i];var b=roots[j];var merged=Piece.Join(a,b);
-                if(merged==null)continue;
-                roots.RemoveAt(j);roots.RemoveAt(i);
-                if(!merged.Complete)roots.Add(merged);
-                int result=Prove(roots,tray,mask,capacity,memo,ref budget);
-                if(!merged.Complete)roots.RemoveAt(roots.Count-1);
-                roots.Insert(i,a);roots.Insert(j,b);
-                if(result<0)return -1;
-                best=Math.Max(best,result);
-                if(best==tray.Length)return best;
-            }
-            for(int i=0;i<tray.Length;i++)
-            {
-                if((mask&(1<<i))!=0||tray[i]==null)continue;
-                int nextMask=mask|(1<<i);
-                if(roots.Count<capacity)
-                {
-                    roots.Add(tray[i]);
-                    int result=Prove(roots,tray,nextMask,capacity,memo,ref budget);
-                    roots.RemoveAt(roots.Count-1);
-                    if(result<0)return -1;
-                    best=Math.Max(best,result);
-                    if(best==tray.Length)return best;
-                }
-                for(int j=0;j<roots.Count;j++)
-                {
-                    var previous=roots[j];var merged=Piece.Join(previous,tray[i]);
-                    if(merged==null)continue;
-                    roots.RemoveAt(j);if(!merged.Complete)roots.Add(merged);
-                    int result=Prove(roots,tray,nextMask,capacity,memo,ref budget);
-                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
-                    roots.Insert(j,previous);
-                    if(result<0)return -1;
-                    best=Math.Max(best,result);
-                    if(best==tray.Length)return best;
-                }
-            }
-            memo[key]=best;return best;
         }
 
         private static Piece[] RandomTray(Func<uint> next,int shapes)
@@ -299,17 +236,6 @@ namespace Within.Core
 
         public static int AvailableShapes(long score) => score < 500 ? 3 : score < 1200 ? 4 : score < 2200 ? 5 : 6;
 
-        public static int Difficulty(long score) => score < 500 ? 0 : score < 1500 ? 1 : score < 3500 ? 2 : 3;
-
-        // Slots are interchangeable under current rules.
-        public static int Evaluate(Piece[] board, Piece[] tray)
-        {
-            var roots = new List<Piece>(board.Length);
-            foreach(var p in board) if(p!=null)roots.Add(p);
-            var memo = new Dictionary<(ulong,ulong,ulong),int>(800);
-            int budget = 800;
-            return Search(roots,tray,0,board.Length,memo,ref budget);
-        }
         // 60 piece codes, up to 16 slots: packed canonical state, no collisions.
         private static (ulong,ulong,ulong) StateKey(List<Piece> roots,int mask)
         {
@@ -328,48 +254,6 @@ namespace Within.Core
                 else if(i<17)mid|=(ulong)codes[i]<<(7*(i-8));
                 else hi|=(ulong)codes[i]<<(7*(i-17));
             return (lo,mid,hi);
-        }
-        private static int Search(List<Piece> roots,Piece[] tray,int mask,int capacity,
-            Dictionary<(ulong,ulong,ulong),int> memo,ref int budget)
-        {
-            int used=0; for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
-            int best=used*100 + (capacity-roots.Count)*4;
-            if(mask==(1<<tray.Length)-1) best+=30;
-            if(budget<=0)return best;
-            var key=StateKey(roots,mask);
-            if(memo.TryGetValue(key,out int cached))return cached;
-            budget--;
-            for(int i=0;i<roots.Count&&budget>0;i++)
-                for(int j=i+1;j<roots.Count&&budget>0;j++)
-                {
-                    var merged=Piece.Join(roots[i],roots[j]);if(merged==null)continue;
-                    var first=roots[i];var second=roots[j];roots.RemoveAt(j);roots.RemoveAt(i);
-                    if(!merged.Complete)roots.Add(merged);
-                    best=Math.Max(best,Search(roots,tray,mask,capacity,memo,ref budget));
-                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
-                    roots.Insert(i,first);roots.Insert(j,second);
-                }
-            for(int i=0;i<tray.Length&&budget>0;i++)
-            {
-                if((mask&(1<<i))!=0||tray[i]==null)continue;
-                int nextMask=mask|(1<<i);
-                if(roots.Count<capacity)
-                {
-                    roots.Add(tray[i]);
-                    best=Math.Max(best,Search(roots,tray,nextMask,capacity,memo,ref budget));
-                    roots.RemoveAt(roots.Count-1);
-                }
-                for(int j=0;j<roots.Count&&budget>0;j++)
-                {
-                    var merged=Piece.Join(roots[j],tray[i]);if(merged==null)continue;
-                    var previous=roots[j];roots.RemoveAt(j);
-                    if(!merged.Complete)roots.Add(merged);
-                    best=Math.Max(best,Search(roots,tray,nextMask,capacity,memo,ref budget));
-                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
-                    roots.Insert(j,previous);
-                }
-            }
-            memo[key]=best;return best;
         }
     }
 }

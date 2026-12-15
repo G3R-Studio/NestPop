@@ -483,7 +483,7 @@ namespace Within.Presentation
         private void LoadLesson(int step)
         {
             string board=LessonBoards[step];
-            string snapshot="9;7;0;0;"+board+";"+LessonTrays[step]+";0;0;0;-;0";
+            string snapshot="10;7;0;0;"+board+";"+LessonTrays[step]+";0;0;-;0";
             if(!Game.TryLoad(snapshot,out var demo)){EndTutorial(false);return;}
             lesson=step;game=demo;over=false;source=hover=flash=moveTarget=-1;
             moving=completed=destinationBefore=null;moveTime=-10;
@@ -739,9 +739,7 @@ namespace Within.Presentation
         private Piece Held()=>source<0?null:(fromTray?game.Tray(source):game.Board(source));
         private bool Legal(int i)
         {
-            var p=Held();
-            return p!=null && i>=0 && i<Game.BoardSize && (!InLesson||i==LessonTarget(lesson)) && (fromTray||(i!=source&&game.CanMoveBoard(source))) &&
-                (game.Board(i)==null||Piece.CanJoin(p,game.Board(i)));
+            return (!InLesson||i==LessonTarget(lesson))&&game.CanMove(fromTray,source,i);
         }
         private void Drop(int i)
         {
