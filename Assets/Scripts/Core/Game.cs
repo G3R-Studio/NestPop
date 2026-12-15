@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Within.Core
 {
-    public enum Shape { Circle, Square, Triangle, Diamond, Hexagon, Pentagon, Octagon, Capsule }
+    public enum Shape { Circle, Square, Triangle, Diamond, Star, Cross }
     public sealed class Piece
     {
         public Shape Shape { get; }
@@ -41,7 +41,7 @@ namespace Within.Core
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            return string.Join(";", new[]{"2",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            return string.Join(";", new[]{"3",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode))});
         }
@@ -63,7 +63,7 @@ namespace Within.Core
             try
             {
                 var f=snapshot.Split(';');
-                if(f.Length!=6||(f[0]!="1"&&f[0]!="2"))return false;
+                if(f.Length!=6||(f[0]!="1"&&f[0]!="3"))return false;
                 var restored=new Game{rng=uint.Parse(f[1]),Score=long.Parse(f[2]),Combo=int.Parse(f[3])};
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
