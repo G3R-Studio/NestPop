@@ -1487,7 +1487,6 @@ namespace Within.Presentation
                 {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,296,270,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
                 {reducedEffects=!reducedEffects;SaveComfort();}
-                Label(new Rect(45,341,270,26),reducedEffects?T("Screen shake off","Тряска поля выключена"):T("Screen shake on","Тряска поля включена"),caption);
                 if(Action(new Rect(45,380,270,42),T("Board contrast: ","Контраст поля: ")+(highContrast?T("High","Высокий"):T("Standard","Обычный"))))
                 {highContrast=!highContrast;SaveComfort();}
                 var previewPalette=ComfortPalette(GameplayPalettes[0]);
