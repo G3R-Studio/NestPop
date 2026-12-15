@@ -12,9 +12,9 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.9.3";
+        public const string Version = "0.9.4";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.9.3-beta.apk";
+        public const string Output = "Builds/Android/INNEST-0.9.4-beta.apk";
 
         [MenuItem("INNEST/Android/Apply Beta Settings")]
         public static void Configure()
@@ -23,7 +23,7 @@ namespace Within.Editor
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 12;
+            PlayerSettings.Android.bundleVersionCode = 13;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
@@ -61,6 +61,54 @@ namespace Within.Editor
                 throw new BuildFailedException("INNEST APK build failed: " + report.summary.result);
             WriteSizeReport(Output);
             Debug.Log("INNEST APK: " + Path.GetFullPath(Output) + " (" + report.summary.totalSize + " bytes)");
+        }
+        [MenuItem("INNEST/Android/Build Signed Release AAB")]
+        public static void BuildReleaseBundle()
+        {
+            if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android,BuildTarget.Android))
+                throw new BuildFailedException("Android Build Support is required.");
+            if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android &&
+                !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android,BuildTarget.Android))
+                throw new BuildFailedException("Could not switch to Android.");
+            string keystore=Environment.GetEnvironmentVariable("INNEST_KEYSTORE");
+            string storePass=Environment.GetEnvironmentVariable("INNEST_KEYSTORE_PASSWORD");
+            string alias=Environment.GetEnvironmentVariable("INNEST_KEY_ALIAS");
+            string aliasPass=Environment.GetEnvironmentVariable("INNEST_KEY_PASSWORD");
+            if(string.IsNullOrWhiteSpace(keystore)||!File.Exists(keystore)||string.IsNullOrEmpty(storePass)||
+                string.IsNullOrWhiteSpace(alias)||string.IsNullOrEmpty(aliasPass))
+                throw new BuildFailedException("Set INNEST_KEYSTORE, INNEST_KEYSTORE_PASSWORD, INNEST_KEY_ALIAS and INNEST_KEY_PASSWORD locally before launching Unity. Never commit signing secrets.");
+            var scenes=EditorBuildSettings.scenes.Where(s=>s.enabled&&File.Exists(s.path)).Select(s=>s.path).ToArray();
+            if(scenes.Length==0)throw new BuildFailedException("No enabled game scene.");
+            Configure();
+            const string output="Builds/Android/INNEST-0.9.4-release-candidate.aab";
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            try
+            {
+                PlayerSettings.Android.targetSdkVersion=(AndroidSdkVersions)36;
+                PlayerSettings.Android.useCustomKeystore=true;
+                PlayerSettings.Android.keystoreName=Path.GetFullPath(keystore);
+                PlayerSettings.Android.keystorePass=storePass;
+                PlayerSettings.Android.keyaliasName=alias;
+                PlayerSettings.Android.keyaliasPass=aliasPass;
+                EditorUserBuildSettings.buildAppBundle=true;
+                var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+                    scenes=scenes,locationPathName=output,target=BuildTarget.Android,
+                    options=BuildOptions.CompressWithLz4HC|BuildOptions.CleanBuildCache|BuildOptions.DetailedBuildReport
+                });
+                if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Signed AAB build failed: "+report.summary.result);
+                WriteSizeReport(output);
+                Debug.Log("INNEST signed AAB: "+Path.GetFullPath(output));
+            }
+            finally
+            {
+                PlayerSettings.Android.keystorePass="";
+                PlayerSettings.Android.keyaliasPass="";
+                PlayerSettings.Android.keystoreName="";
+                PlayerSettings.Android.keyaliasName="";
+                PlayerSettings.Android.useCustomKeystore=false;
+                EditorUserBuildSettings.buildAppBundle=false;
+                AssetDatabase.SaveAssets();
+            }
         }
         [MenuItem("INNEST/Android/Analyze APK Size")]
         public static void Analyze()
