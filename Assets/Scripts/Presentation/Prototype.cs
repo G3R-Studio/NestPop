@@ -49,7 +49,10 @@ namespace Within.Presentation
         private int moveTarget = -1;
         private Piece moving, completed, destinationBefore;
         private Vector2 moveStart;
-        private long gain;
+        private long gain,scoreAward;
+        private bool scoreClear;
+        private int achievementPage;
+        private float comboCelebrateAt=-10;
         private float grabTime=-10,returnTime=-10,scoreTime=-10;
         private Piece returning;
         private int returnSlot=-1;
@@ -737,7 +740,8 @@ namespace Within.Presentation
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
                 moving=held;destinationBefore=before;completed=result.Complete?result:null;
                 gain=game.Score-old;
-                if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;}
+                if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
+                if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
                 Play(completed!=null?clearClip:before!=null?mergeClips[(int)result.Shape]:placeClip);
                 if(completed!=null)
@@ -1007,15 +1011,34 @@ namespace Within.Presentation
         }
         private void ResetFeel()
         {
-            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=-10;
+            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=comboCelebrateAt=-10;scoreAward=0;scoreClear=false;
             scoreFrom=scoreTo=game==null?0:game.Score;
         }
         private long DisplayedScore()
         {
             if(game==null)return 0;
-            if(scoreTo!=game.Score||Time.unscaledTime-scoreTime>=.48f)return game.Score;
-            double t=Ease((Time.unscaledTime-scoreTime)/.48f);
+            if(scoreTo!=game.Score||Time.unscaledTime-scoreTime>=.65f)return game.Score;
+            double t=Ease((Time.unscaledTime-scoreTime)/.65f);
             return scoreFrom+(long)((scoreTo-scoreFrom)*t);
+        }
+        private void DrawScoreFeedback(float now)
+        {
+            float age=now-scoreTime;
+            float t=Mathf.Clamp01(age/.65f);
+            float strength=scoreClear?.28f:.16f;
+            float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
+            Color tint=Color.Lerp(Ink,themeCurrent.accent,Mathf.Sin(Mathf.PI*t));
+            if(age<.65f&&scoreAward>0)
+            {
+                Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
+                Fill(new Rect(72,70,216,83),halo,glow);
+            }
+            Label(new Rect(14,77,332,73),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*pulse),tint,true));
+            if(age>=0&&age<.85f&&scoreAward>0)
+            {
+                float p=Mathf.Clamp01(age/.85f);
+                Label(new Rect(235,65-14*Ease(p),110,30),"+"+Number(scoreAward),TextStyle(scoreClear?22:17,themeCurrent.accent,true),1-Ease(p));
+            }
         }
         private static Rect Around(Vector2 center,float size)
         {return new Rect(center.x-size/2,center.y-size/2,size,size);}
@@ -1035,11 +1058,13 @@ namespace Within.Presentation
                 if(elapsed<.20f && moving!=null)
                 {
                     float t=elapsed/.20f;
-                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+.09f*Mathf.Sin(t*Mathf.PI)*(1-t))));
+                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+(gain>0?.23f:.09f)*Mathf.Sin(t*Mathf.PI)*(1-t))));
                 }
                 if(gain>0&&elapsed<.55f)
                 {
                     float progress=Mathf.Clamp01(elapsed/.55f);
+                    Color ring=themeCurrent.accent;ring.a=.20f*(1-progress);
+                    Fill(Around(r.center,BoardCell*(.8f+.65f*Ease(progress))),ring,glow);
                     Label(new Rect(r.x-12,r.y+10-30*Ease(progress),r.width+24,36),"+"+gain,TextStyle(20,themeCurrent.accent,true),1-progress);
                 }
                 return;
@@ -1055,10 +1080,10 @@ namespace Within.Presentation
             float p=Ease(burst);
             Color halo=Colors[completed.Outer];halo.a=.17f*(1-burst);
             Fill(Around(r.center,65+65*p),halo,glow);
-            for(int j=0;j<20;j++)
+            for(int j=0;j<24;j++)
             {
                 float angle=j*2.399963f;
-                float distance=(22+j%5*7)*p;
+                float distance=(25+j%5*10)*p;
                 Vector2 pos=r.center+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*distance;
                 Color col=Colors[j%4];col.a=(1-burst)*(1-burst)*.9f;
                 Rounded(Around(pos,2+5*(1-burst)),col);
@@ -1242,7 +1267,7 @@ namespace Within.Presentation
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,new Color32(19,181,149,255),21)){Navigate(Page.Modes);return;}
                 if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,new Color32(209,76,151,255),18)){NewRequest();return;}
                 if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,new Color32(59,112,211,255),15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
-                if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,new Color32(59,112,211,255),14)){Navigate(Page.Achievements);return;}
+                if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,new Color32(59,112,211,255),14)){achievementPage=0;Navigate(Page.Achievements);return;}
                 Label(new Rect(0,625,360,25),"by G3R Studio",TextStyle(14,Ink,true));
                 return;
             }
@@ -1264,17 +1289,37 @@ namespace Within.Presentation
             }
             else if(page==Page.Achievements)
             {
-                Label(new Rect(0,82,360,48),T("Achievements","Достижения"),menuTitle);
-                string[] names={T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Deep thinker","Стратег"),T("Master","Мастер"),T("Daily success","Успех дня"),T("Sprinter","Спринтер")};
-                string[] goals={T("Clear 1 stack","Уничтожить 1 фигуру"),T("Clear 10 stacks","Уничтожить 10 фигур"),T("Score 500","Набрать 500 очков"),T("Score 1200","Набрать 1200 очков"),T("Daily: finish with 500 pts","Испытание дня: 500 очков"),T("Sprint: finish with 500 pts","Спринт: 500 очков")};
-                bool[] unlocked={Clears>=1,Clears>=10,best>=500,best>=1200,dailyWins>0,sprintWins>0};
-                for(int i=0;i<names.Length;i++)
+                string[] names={T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
+                    T("Deep thinker","Стратег"),T("Master","Мастер"),T("Champion","Чемпион"),T("Legend","Легенда"),
+                    T("Double clear","Двойной успех"),T("Triple clear","Тройной успех"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
+                    T("Daily success","Успех дня"),T("Daily habit","Каждый день"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")};
+                string[] goals={T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
+                    T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),
+                    T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Finish games","Завершить партии"),
+                    T("Daily wins","Победы дня"),T("Daily wins","Победы дня"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")};
+                long combo=System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0);
+                long[] progress={Clears,Clears,Clears,Clears,best,best,best,best,combo,combo,combo,stats.completed,dailyWins,dailyWins,sprintWins,sprintWins};
+                long[] targets={1,10,50,200,500,1200,3000,10000,2,3,5,25,1,7,1,10};
+                int unlocked=0;for(int i=0;i<targets.Length;i++)if(progress[i]>=targets[i])unlocked++;
+                Label(new Rect(0,68,360,46),T("Achievements","Достижения"),menuTitle);
+                Label(new Rect(0,113,360,24),T("Unlocked","Открыто")+" "+unlocked+" / "+targets.Length,TextStyle(15,Accent,true));
+                const int perPage=4;
+                int pages=(targets.Length+perPage-1)/perPage;
+                for(int slot=0;slot<perPage;slot++)
                 {
-                    int y=140+i*71;Card(new Rect(24,y,312,64),Surface);
-                    Label(new Rect(30,y+3,45,56),unlocked[i]?"✓":"—",TextStyle(23,unlocked[i]?Accent:Muted,true));
-                    Label(new Rect(76,y+4,250,27),names[i],heading);
-                    Label(new Rect(76,y+31,250,25),goals[i],caption);
+                    int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
+                    int y=151+slot*92;bool achieved=progress[i]>=targets[i];
+                    Card(new Rect(24,y,312,84),Surface);
+                    Label(new Rect(30,y+7,44,55),achieved?"✓":"—",TextStyle(25,achieved?Accent:Muted,true));
+                    Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
+                    Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
+                    Rounded(new Rect(82,y+61,236,9),new Color(.19f,.11f,.12f,.65f),2f);
+                    float ratio=Mathf.Clamp01((float)progress[i]/targets[i]);
+                    if(ratio>0)Rounded(new Rect(82,y+61,236*ratio,9),Accent,2f);
                 }
+                if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
+                Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
+                if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),">")){achievementPage++;redraw=true;}
                 if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
             }
             else if(page==Page.Settings)
@@ -1290,7 +1335,7 @@ namespace Within.Presentation
                 {
                     if(Action(new Rect(45,375,270,42),automaticThemes?T("Reset theme","Сбросить тему"):T("Enable auto themes","Включить автосмену тем"),silent:true))
                         SetAutomaticThemes(!automaticThemes);
-                    Label(new Rect(45,418,270,22),automaticThemes?T("Themes change every 500 points","Темы меняются каждые 500 очков"):T("Default theme is fixed","Стандартная тема закреплена"),TextStyle(11,Muted));
+
                 }
                 if(Action(new Rect(45,returnPage==Page.Pause?455:386,270,52),T("Back","Назад"),true))Navigate(returnPage);
             }
@@ -1374,7 +1419,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<.45f)||
-                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
+                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.85f||now-comboCelebrateAt<.85f||InLesson));
             bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;
@@ -1395,9 +1440,12 @@ namespace Within.Presentation
             Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(23,themeCurrent.accent,true));
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):T("Sprint","Спринт"),TextStyle(20,Ink,true));
             Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
-            float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
-            Label(new Rect(14,80,332,66),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*scorePulse),Ink,true));
-            if(game.Combo>1)Label(new Rect(0,144,360,23),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(15,new Color32(255,216,99,255),true));
+            DrawScoreFeedback(now);
+            if(game.Combo>1)
+            {
+                float wave=Mathf.Sin(Mathf.PI*Mathf.Clamp01((now-comboCelebrateAt)/.65f));
+                Label(new Rect(0,142-3*wave,360,27),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+9*wave),new Color32(255,216,99,255),true));
+            }
             Rounded(new Rect(10,164,340,340),themeCurrent.board,1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
