@@ -69,6 +69,11 @@ namespace Within.Presentation
         private bool InLesson => lesson>=0;
         
         private Canvas canvas;
+        private Canvas dragCanvas;
+        private RectTransform dragRoot;
+        private readonly RawImage[] dragImages=new RawImage[9];
+        private Piece dragVisual;
+        private float canvasScale=1;
         private RectTransform root;
         private CanvasGroup pageGroup;
         private Font uiFont;
@@ -602,6 +607,19 @@ namespace Within.Presentation
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
             pageGroup=pageObject.GetComponent<CanvasGroup>();
+            var dragObject=new GameObject("INNEST Drag Overlay",typeof(RectTransform),typeof(Canvas));
+            dragRoot=(RectTransform)dragObject.transform;dragRoot.SetParent(obj.transform,false);
+            dragRoot.anchorMin=dragRoot.anchorMax=new Vector2(0,1);dragRoot.pivot=new Vector2(.5f,.5f);
+            dragRoot.sizeDelta=new Vector2(77,77);
+            dragCanvas=dragObject.GetComponent<Canvas>();dragCanvas.overrideSorting=true;dragCanvas.sortingOrder=101;
+            for(int i=0;i<dragImages.Length;i++)
+            {
+                var layer=new GameObject("Drag layer "+i,typeof(RectTransform),typeof(RawImage));
+                layer.transform.SetParent(dragRoot,false);
+                dragImages[i]=layer.GetComponent<RawImage>();dragImages[i].raycastTarget=false;
+                layer.SetActive(false);
+            }
+            dragObject.SetActive(false);
             heading=TextStyle(22,Ink,true);wordmark=TextStyle(38,Ink,true);metric=TextStyle(26,Accent,true);
             scoreStyle=TextStyle(44,Ink,true);smallCaps=TextStyle(11,Muted,true);
             comboStyle=TextStyle(14,new Color32(243,182,100,255),true);caption=TextStyle(13,Muted);menuTitle=TextStyle(30,Ink,true);
@@ -658,10 +676,45 @@ namespace Within.Presentation
                 activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;Play(pickClip);
             }
             if(source<0)return;
-            redraw=true;
+            int previousHover=hover;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
+            if(previousHover!=hover||dragVisual!=Held()||up||!held)redraw=true;
             if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
             else if(!held){BeginReturn();source=hover=activeFinger=-1;}
+        }
+        private void UpdateDragOverlay()
+        {
+            var p=page==Page.Play?Held():null;
+            if(p==null)
+            {
+                if(dragRoot.gameObject.activeSelf)dragRoot.gameObject.SetActive(false);
+                dragVisual=null;return;
+            }
+            if(!dragRoot.gameObject.activeSelf)dragRoot.gameObject.SetActive(true);
+            // Sample the latest pointer for rendering only; release/validation stays in Update.
+            Vector2 visual=pointer;
+            if(ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch)&&held)
+                visual=Logical(screen)+touchOffset;
+            dragRoot.anchoredPosition=root.anchoredPosition+new Vector2(visual.x,-visual.y)*canvasScale;
+            float lift=1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
+            dragRoot.localScale=Vector3.one*(canvasScale*lift);
+            if(dragVisual==p)return;
+            dragVisual=p;
+            float side=77*.92f,outer=.25f+p.Outer*.24f;
+            float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
+            Vector2 center=new Vector2(0,-offset*side/2);
+            int k=0;
+            SetDragLayer(k++,glow,center,side*1.12f,new Color(Colors[p.Outer].r,Colors[p.Outer].g,Colors[p.Outer].b,.045f));
+            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down,side,new Color(0,0,0,.25f));
+            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center,side,Color.white);
+            for(;k<dragImages.Length;k++)dragImages[k].gameObject.SetActive(false);
+        }
+        private void SetDragLayer(int i,Texture texture,Vector2 center,float size,Color color)
+        {
+            var g=dragImages[i];var r=g.rectTransform;
+            r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);
+            r.anchoredPosition=center;r.sizeDelta=new Vector2(size,size);
+            g.texture=texture;g.color=color;g.gameObject.SetActive(true);
         }
         private TGraphic Pool<TGraphic>(List<TGraphic> list,ref int cursor) where TGraphic:Graphic
         {
@@ -689,13 +742,23 @@ namespace Within.Presentation
         }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1)
         {
-            var g=Pool(texts,ref textCursor);Place(g.rectTransform,r);
+            var g=Pool(texts,ref textCursor);
+            var tr=g.rectTransform;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
+            var pos=new Vector2(r.x,-r.y);if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
             if(g.font!=uiFont)g.font=uiFont;if(g.text!=value)g.text=value;
-            if(g.fontSize!=style.size)g.fontSize=style.size;
+            // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
+            float density=Mathf.Max(1,canvasScale);
+            int physicalSize=Mathf.CeilToInt(style.size*density);
+            var textScale=new Vector3(1/density,1/density,1);
+            if(g.rectTransform.localScale!=textScale)g.rectTransform.localScale=textScale;
+            var textSize=new Vector2(r.width*density,r.height*density);
+            if(g.rectTransform.sizeDelta!=textSize)g.rectTransform.sizeDelta=textSize;
+            if(g.fontSize!=physicalSize)g.fontSize=physicalSize;
             var fontStyle=style.bold?FontStyle.Bold:FontStyle.Normal;if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
             if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
             if(!g.resizeTextForBestFit)g.resizeTextForBestFit=true;
-            if(g.resizeTextMinSize!=8)g.resizeTextMinSize=8;if(g.resizeTextMaxSize!=style.size)g.resizeTextMaxSize=style.size;
+            int minSize=Mathf.CeilToInt(8*density);
+            if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
             var color=style.color;color.a*=alpha;if(g.color!=color)g.color=color;
         }
         private void DrawPiece(Piece p,Rect r,float alpha=1)
@@ -1003,14 +1066,16 @@ namespace Within.Presentation
             if(scale<=0)return;
             float now=Time.unscaledTime;
             bool layoutChanged=safe!=lastSafe||Screen.width!=lastWidth||Screen.height!=lastHeight;
+            canvasScale=scale;
             if(layoutChanged)
             {
                 lastSafe=safe;lastWidth=Screen.width;lastHeight=Screen.height;
                 root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax+(safe.height-660*scale)/2));
                 root.localScale=new Vector3(scale,scale,1);
             }
+            UpdateDragOverlay();
             bool animating=now-pageEntered<.18f||page==Page.Splash||
-                (page==Page.Play&&(source>=0||ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
+                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<.42f||now-scoreTime<.5f||InLesson));
             bool menuTick=page!=Page.Play&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/20f;
             bool clicked=clickedButton>=0;
@@ -1063,7 +1128,7 @@ namespace Within.Presentation
             if(InLesson)Label(new Rect(0,620,360,26),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
-            if(Held()!=null)DrawPiece(Held(),Around(pointer,77*(1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f))));
+            // Drag is rendered independently above the board.
             
             FinishFrame();
         }
