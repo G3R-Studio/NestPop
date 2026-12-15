@@ -1243,7 +1243,7 @@ namespace Within.Presentation
             Fill(Around(new Vector2(72,20),76),halo,glow);
             if(trophyIcon!=null)AccentIcon(Around(new Vector2(72,24),23+9*Mathf.Sin(Mathf.PI*t)),trophyIcon,fade);
             DrawFxFragments(new Vector2(180,61),gold,t,24,110,5,true);
-            Label(new Rect(95,48,170,26),T("NEW BEST!","НОВЫЙ РЕКОРД!"),TextStyle(15,gold,FontWeight.Black),fade);
+            Label(new Rect(95,48,170,26),T("New best!","Новый рекорд!"),TextStyle(15,gold,FontWeight.Black),fade);
         }
         private TypeStyle TextStyle(int size,Color color,bool bold=false)=>TextStyle(size,color,bold?FontWeight.Bold:FontWeight.Regular);
         private TypeStyle TextStyle(int size,Color color,FontWeight weight)=>new TypeStyle{size=size,color=color,weight=weight};
@@ -1358,7 +1358,7 @@ namespace Within.Presentation
             const string name="G3R";
             for(int i=0;i<name.Length;i++)
                 Label(new Rect(148+i*21,609,22,25),name[i].ToString(),TextStyle(23,i==1?gold:white,FontWeight.Black));
-            const string subtitle="STUDIO";
+            const string subtitle="Studio";
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
         }
@@ -1374,7 +1374,7 @@ namespace Within.Presentation
             for(int i=0;i<name.Length;i++)
                 Label(new Rect(centers[i]-44,269+rise,88,84),name[i].ToString(),
                     TextStyle(88,i==1?gold:white,FontWeight.Black),alpha);
-            const string subtitle="STUDIO";
+            const string subtitle="Studio";
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(111+i*23,357+rise,23,26),subtitle[i].ToString(),
                     TextStyle(17,white,FontWeight.Medium),alpha);
@@ -1479,7 +1479,7 @@ namespace Within.Presentation
             {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
-            if(Action(new Rect(242,top+72,56,56),russian?"RU":"EN",false,popupButton,22))
+            if(Action(new Rect(242,top+72,56,56),russian?"Ru":"En",false,popupButton,22))
             {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
             Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
             Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
@@ -1518,7 +1518,7 @@ namespace Within.Presentation
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
                 
-                IconLabel(new Rect(24,272,312,30),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps,trophyIcon,24);
+                IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
@@ -1585,10 +1585,10 @@ namespace Within.Presentation
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
                 int matches=stats.completed+stats.abandoned;
                 string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
-                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"—":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
+                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,151,312,100),Surface);
                 
-                Label(new Rect(24,157,312,23),T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"),smallCaps);
+                Label(new Rect(24,157,312,23),T("Personal best","Личный рекорд"),smallCaps);
                 IconLabel(new Rect(36,181,288,60),Number(best),scoreStyle,trophyIcon,39,9);
                 for(int i=0;i<labels.Length;i++)
                 {
@@ -1669,7 +1669,7 @@ namespace Within.Presentation
             Color bg=new Color32(82,51,43,255);bg.a=opacity;
             Rounded(new Rect(24,y,312,58),bg,1f,Relief.Raised);
             if(medalIcon!=null)AccentIcon(new Rect(36,y+12,32,32),medalIcon,opacity);
-            Label(new Rect(76,y+4,244,20),T("ACHIEVEMENT UNLOCKED","ДОСТИЖЕНИЕ ОТКРЫТО"),TextStyle(11,new Color32(255,215,95,255),FontWeight.Bold),opacity);
+            Label(new Rect(76,y+4,244,20),T("Achievement unlocked","Достижение открыто"),TextStyle(11,new Color32(255,215,95,255),FontWeight.Bold),opacity);
             Label(new Rect(76,y+24,244,28),AchievementNames()[activeAchievement],TextStyle(19,Ink,true),opacity);
         }
         private string DurationText(float seconds)
@@ -1692,9 +1692,9 @@ namespace Within.Presentation
             Label(new Rect(12,104,336,43),classic?T("Game over","Игра окончена"):
                 success?T("Victory!","Победа!"):T("Challenge ended","Испытание окончено"),TextStyle(28,Ink,true));
             Card(new Rect(24,156,312,280),Surface);
-            IconLabel(new Rect(42,172,276,24),classic&&game.Score>0&&game.Score>=best?T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"):T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps,trophyIcon,20);
+            IconLabel(new Rect(42,172,276,24),classic&&game.Score>0&&game.Score>=best?T("Personal best","Личный рекорд"):T("Final score","Итоговый счёт"),smallCaps,trophyIcon,20);
             Label(new Rect(40,197,280,72),Number(t>=1?game.Score:(long)(game.Score*(double)t)),TextStyle(54,Ink,FontWeight.Black));
-            Label(new Rect(40,270,280,26),classic?T("BEST  ","РЕКОРД  ")+Number(best):!success?T("FAILED","ПРОВАЛЕНО"):mode==Mode.Sprint?T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal):T("SOLVED","РЕШЕНО"),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
+            Label(new Rect(40,270,280,26),classic?T("Best  ","Рекорд  ")+Number(best):!success?T("Failed","Провалено"):mode==Mode.Sprint?T("Goal  ","Цель  ")+Number(SprintGoal):T("Solved","Решено"),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
             Rounded(new Rect(44,304,272,1),new Color(1,1,1,.16f));
             EndMetric(new Rect(42,316,92,55),T("Best combo","Комбо"),"×"+summary.combo);
             EndMetric(new Rect(134,316,92,55),T("Cleared","Собрано"),Number(summary.clears));
@@ -1708,7 +1708,7 @@ namespace Within.Presentation
         private System.Collections.IEnumerator ShareResult()
         {
             sharing=true;
-            string message="Nest Pop — "+T("My score: ","Мой результат: ")+Number(game.Score)+" · G3R Studio";
+            string message="Nest Pop - "+T("My score: ","Мой результат: ")+Number(game.Score)+" · G3R Studio";
             while(page==Page.End&&!reducedEffects&&Time.unscaledTime-pageEntered<.85f)yield return null;
             if(page!=Page.End){sharing=false;yield break;}
             yield return new WaitForEndOfFrame();
@@ -1819,9 +1819,9 @@ namespace Within.Presentation
             }
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,InLesson?ButtonColor:GameplaySettingsButtonColor(),17,InLesson?null:gear)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
             if(!InLesson&&mode==Mode.Classic)
-                IconLabel(new Rect(14,9,116,20),T("BEST","РЕКОРД"),smallCaps,trophyIcon,18,4);
+                IconLabel(new Rect(14,9,116,20),T("Best","Рекорд"),smallCaps,trophyIcon,18,4);
             else
-                Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("TIME LEFT","ВРЕМЯ"):T("PIECES LEFT","ОСТАЛОСЬ"),smallCaps);
+                Label(new Rect(18,9,108,20),InLesson?T("Lesson","Урок"):mode==Mode.Sprint?T("Time left","Время"):T("Pieces left","Осталось"),smallCaps);
             Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?SprintClock:mode==Mode.Daily?game.DailyRemaining.ToString():Number(best),TextStyle(23,mode==Mode.Sprint&&sprintSeconds<=15?new Color32(255,111,111,255):themeCurrent.accent,FontWeight.Medium));
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Puzzle","Задача")+" "+puzzleLevel:T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
             if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
@@ -1830,7 +1830,7 @@ namespace Within.Presentation
             if(game.Combo>1)
             {
                 float wave=reducedEffects?0:Mathf.Sin(Mathf.PI*Mathf.Clamp01((now-comboCelebrateAt)/.65f));
-                Label(new Rect(0,142-3*wave,360,27),T("COMBO ×","КОМБО ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+9*wave),new Color32(255,216,99,255),true));
+                Label(new Rect(0,142-3*wave,360,27),T("Combo ×","Комбо ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+9*wave),new Color32(255,216,99,255),true));
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
