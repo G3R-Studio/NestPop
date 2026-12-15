@@ -127,7 +127,12 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, backdrop, tile, glow, brandMark, glass, glassButton, glassBoard, trayPlate, sparkle;
+        private Texture2D panel, backdrop, glow, brandMark, trayPlate, sparkle;
+        private Shader liquidGlassShader;
+        private readonly List<RawImage> glassImages=new List<RawImage>();
+        private readonly List<Material> glassMaterials=new List<Material>();
+        private int glassCursor;
+        private enum GlassKind { Card, Primary, Tile, Board, Button, Combo, Legal }
         private TypeStyle smallCaps, comboStyle;
         private struct TypeStyle { public int size; public Color color; public bool bold; }
         private TypeStyle heading, scoreStyle, caption, wordmark, metric, menuTitle;
@@ -148,7 +153,8 @@ namespace Within.Presentation
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=MakePanel();backdrop=MakeBackdrop();glow=MakeGlow();
-            glass=MakeGlass(256,96,0);glassButton=MakeGlass(192,48,1);glassBoard=MakeGlass(256,256,2);
+            liquidGlassShader=Resources.Load<Shader>("InnestLiquidGlass");
+            if(liquidGlassShader==null||!liquidGlassShader.isSupported)Debug.LogWarning("INNEST glass shader unavailable; using flat fallback.");
             trayPlate=MakeTrayPlate();sparkle=MakeSparkle();
             for(int n=0;n<4;n++)sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
             BuildCanvas();Navigate(Page.Splash);
@@ -159,7 +165,7 @@ namespace Within.Presentation
             // Present the lightweight loader before generating the remaining resources.
             yield return null;
             bootStage=0;
-            tile=MakeTile();brandMark=MakeBrandMark();yield return null;
+            brandMark=MakeBrandMark();yield return null;
             int loaded=4;
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
@@ -501,6 +507,15 @@ namespace Within.Presentation
                 // Soft curved light ribbons at the edges, behind all controls.
                 float ribbon=Mathf.Exp(-Mathf.Pow((u+.20f-.27f*Mathf.Sin(v*5.2f))/.06f,2));
                 wash=Color.Lerp(wash,new Color32(255,215,230,255),ribbon*.27f);
+                // These motifs are part of the same background texture sampled by the glass.
+                // Consequently their outlines bend at the HUD edge instead of floating above it.
+                float gx=(u-.025f)*.54f,gy=v-.92f;
+                float diamond=Mathf.Abs(Mathf.Abs(gx)+Mathf.Abs(gy)-.125f);
+                float circle=Mathf.Abs(Mathf.Sqrt((u*.54f-.02f)*(u*.54f-.02f)+(v-.19f)*(v-.19f))-.105f);
+                float gx2=(u-.97f)*.54f,gy2=v-.42f;
+                float diamond2=Mathf.Abs(Mathf.Abs(gx2)+Mathf.Abs(gy2)-.075f);
+                float motif=Mathf.Max(Mathf.Exp(-diamond*diamond/0.000018f),Mathf.Max(Mathf.Exp(-circle*circle/0.000018f),Mathf.Exp(-diamond2*diamond2/0.000012f)));
+                wash=Color.Lerp(wash,new Color32(209,247,255,255),motif*.35f);
                 pixels[y*w+x]=wash;
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
@@ -557,58 +572,6 @@ namespace Within.Presentation
                 p[y*n+x]=new Color(1,1,1,a);
             }
             t.SetPixels(p);t.Apply(false,true);return t;
-        }
-        // Baked optical glass: translucent body, refracted edge, top reflection and lower depth.
-        // Generated once, no framebuffer capture or expensive blur pass during play.
-        private static Texture2D MakeGlass(int w,int h,int kind)
-        {
-            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[w*h];
-            float radius=kind==2?25:kind==1?19:31;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                float u=(x+.5f)/w,v=(y+.5f)/h;
-                float qx=Mathf.Abs(x+.5f-w*.5f)-(w*.5f-radius-2);
-                float qy=Mathf.Abs(y+.5f-h*.5f)-(h*.5f-radius-2);
-                float d=radius-Mathf.Sqrt(Mathf.Max(qx,0)*Mathf.Max(qx,0)+Mathf.Max(qy,0)*Mathf.Max(qy,0))-Mathf.Min(Mathf.Max(qx,qy),0);
-                float mask=Mathf.Clamp01(d+.5f);
-                float rim=Mathf.Exp(-Mathf.Pow((d-1.6f)/1.4f,2));
-                float bevel=Mathf.Exp(-Mathf.Max(0,d)/7);
-                float reflection=Mathf.Exp(-Mathf.Pow((v-.93f)/.14f,2));
-                float bloom=Mathf.Exp(-((u-.16f)*(u-.16f)*8+(v-.75f)*(v-.75f)*8));
-                Color col=Color.Lerp(new Color(.22f,.39f,.79f),new Color(.44f,.83f,.95f),v);
-                col=Color.Lerp(col,new Color(.83f,.69f,1),Mathf.Pow(u,3)*.52f);
-                if(kind==2)col=Color.Lerp(col,new Color(.72f,.91f,1),.54f);
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.48f+bevel*.28f+reflection*.20f+bloom*.25f));
-                col.a=mask*Mathf.Clamp01((kind==2?.43f:.58f)+rim*.28f+bevel*.14f+reflection*.12f);
-                pixels[y*w+x]=col;
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
-        }
-        private static Texture2D MakeTile()
-        {
-            const int n=192;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[n*n];
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float u=(x+.5f)/n,v=(y+.5f)/n;
-                float dx=Mathf.Max(Mathf.Abs(x+.5f-n*.5f)-63,0);
-                float dy=Mathf.Max(Mathf.Abs(y+.5f-n*.5f)-63,0);
-                float d=31-Mathf.Sqrt(dx*dx+dy*dy);
-                float mask=Mathf.Clamp01(d+.5f);
-                float rim=Mathf.Exp(-Mathf.Pow((d-1.8f)/1.5f,2));
-                float bevel=Mathf.Exp(-Mathf.Max(0,d)/8);
-                float shine=Mathf.Exp(-((u-.18f)*(u-.18f)*6+(v-.85f)*(v-.85f)*16));
-                Color col=Color.Lerp(new Color(.63f,.73f,.98f),new Color(.73f,.96f,1),v);
-                col=Color.Lerp(col,new Color(.85f,.74f,1),Mathf.Pow(1-u,3)*.24f);
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(rim*.50f+bevel*.44f+shine*.32f));
-                col.a=mask*Mathf.Clamp01(.74f+rim*.20f+bevel*.16f);
-                pixels[y*n+x]=col;
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static float Distance(Shape s,float x,float y)
         {
@@ -946,6 +909,45 @@ namespace Within.Presentation
         {
             var g=Pool(images,ref imageCursor);if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
         }
+        private void Glass(Rect r,GlassKind kind)
+        {
+            float radius=14,blur=4,tint=.24f,refraction=8;
+            Color color=new Color(.13f,.37f,.66f);
+            switch(kind)
+            {
+                case GlassKind.Card: radius=19;blur=4.5f;tint=.40f;refraction=11;break;
+                case GlassKind.Board: radius=17;blur=5;tint=.24f;refraction=10;color=new Color(.76f,.91f,1);break;
+                case GlassKind.Tile: radius=12;blur=4;tint=.54f;refraction=6;color=new Color(.79f,.89f,1);break;
+                case GlassKind.Primary: radius=13;blur=3;tint=.68f;refraction=7;color=new Color(.38f,.94f,.87f);break;
+                case GlassKind.Button: radius=12;blur=3;tint=.43f;refraction=7;break;
+                case GlassKind.Combo: radius=18;blur=3;tint=.80f;refraction=7;color=new Color(1,.32f,.22f);break;
+                case GlassKind.Legal: radius=12;blur=3;tint=.70f;refraction=7;color=new Color(.44f,1,.76f);break;
+            }
+            if(liquidGlassShader==null||!liquidGlassShader.isSupported)
+            {Rounded(r,color);return;}
+            int index=glassCursor;
+            var g=Pool(glassImages,ref glassCursor);
+            Place(g.rectTransform,r);
+            if(g.texture!=backdrop)g.texture=backdrop;
+            if(index==glassMaterials.Count)
+            {
+                var created=new Material(liquidGlassShader){name="INNEST Glass "+index,hideFlags=HideFlags.DontSave};
+                glassMaterials.Add(created);
+            }
+            var m=glassMaterials[index];
+            if(g.material!=m)g.material=m;
+            if(g.color!=Color.white)g.color=Color.white;
+            // Canvas is pixel-sized and the background covers the entire viewport.
+            // Convert this element's exact rectangle to background UV, including safe area.
+            float sw=Mathf.Max(1,Screen.width),sh=Mathf.Max(1,Screen.height);
+            float x=root.anchoredPosition.x+r.x*canvasScale;
+            float y=sh+root.anchoredPosition.y-(VisualY(r.y)+r.height)*canvasScale;
+            m.SetVector("_BackgroundRect",new Vector4(x/sw,y/sh,r.width*canvasScale/sw,r.height*canvasScale/sh));
+            m.SetVector("_PanelSize",new Vector4(r.width,r.height,canvasScale,0));
+            m.SetVector("_Optics",new Vector4(radius,blur,tint,refraction));
+            m.SetColor("_GlassTint",color);
+            m.SetColor("_ThemeTint",backgroundImage!=null?backgroundImage.color:Color.white);
+        }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1)
         {
             var g=Pool(texts,ref textCursor);
@@ -1076,8 +1078,7 @@ namespace Within.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false)
         {
-            var shadow=r;shadow.y+=3;Rounded(shadow,new Color32(39,70,147,75));
-            Fill(r,primary?new Color(.65f,1f,.95f,1):Color.white,r.width<70?glassBoard:glassButton);
+            Glass(r,primary?GlassKind.Primary:GlassKind.Button);
             Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(17,primary?new Color32(14,65,95,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1108,9 +1109,7 @@ namespace Within.Presentation
         {returnPage=page;Navigate(Page.Settings);}
         private void Card(Rect r,Color color)
         {
-            var shadow=r;shadow.y+=4;
-            Rounded(shadow,new Color32(39,70,147,65));
-            Fill(r,Color.white,r.height>=r.width*.65f?glassBoard:glass);
+            Glass(r,GlassKind.Card);
         }
         private void DrawGameplayDecorations()
         {
@@ -1308,7 +1307,7 @@ namespace Within.Presentation
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
-            imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
+            imageCursor=panelCursor=textCursor=buttonCursor=glassCursor=drawOrder=0;
             float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
             pageGroup.alpha=.84f+.16f*age;
             if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
@@ -1333,19 +1332,16 @@ namespace Within.Presentation
             if(game.Combo>0)
             {
                 Fill(Around(new Vector2(181,104),104),new Color(1,.48f,.23f,.25f),glow);
-                Rounded(new Rect(144,83,74,40),new Color32(255,226,155,255));
-                Rounded(new Rect(145,84,72,38),new Color32(255,105,87,255));
+                Glass(new Rect(144,83,74,40),GlassKind.Combo);
                 Label(new Rect(146,85,70,16),T("COMBO","КОМБО"),TextStyle(10,Ink,true));
                 Label(new Rect(146,100,70,22),"×"+game.Combo,TextStyle(19,new Color32(255,246,160,255),true));
             }
             else Label(new Rect(144,83,74,40),T("COMBO","КОМБО")+" —",TextStyle(10,Muted,true));
-            Card(new Rect(9,163,342,342),new Color32(161,226,250,146));
+            Glass(new Rect(9,163,342,342),GlassKind.Board);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);
-                Fill(r,Color.white,tile);
-                
-                if(hover==i && Legal(i)){Rounded(r,Accent);Rounded(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(179,253,228,255));}
+                Glass(r,hover==i&&Legal(i)?GlassKind.Legal:GlassKind.Tile);
                 var p=game.Board(i);
                 if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(hover==i && Legal(i)&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
@@ -1375,6 +1371,7 @@ namespace Within.Presentation
         private void FinishFrame()
         {
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
+            for(int i=glassCursor;i<glassImages.Count;i++)if(glassImages[i].gameObject.activeSelf)glassImages[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<panels.Count;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
             for(int i=textCursor;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
             for(int i=buttonCursor;i<uiButtons.Count;i++)if(uiButtons[i].gameObject.activeSelf)uiButtons[i].gameObject.SetActive(false);
@@ -1387,9 +1384,8 @@ namespace Within.Presentation
             if(brandMark!=null)Destroy(brandMark);
             if(panel!=null)Destroy(panel);
             if(backdrop!=null)Destroy(backdrop);
-            if(tile!=null)Destroy(tile);
             if(glow!=null)Destroy(glow);
-            if(glass!=null)Destroy(glass);if(glassButton!=null)Destroy(glassButton);if(glassBoard!=null)Destroy(glassBoard);
+            foreach(var material in glassMaterials)if(material!=null)Destroy(material);
             if(trayPlate!=null)Destroy(trayPlate);if(sparkle!=null)Destroy(sparkle);
             foreach(var t in sprites)if(t!=null)Destroy(t);
             if(audioSource!=null)audioSource.Stop();if(musicSource!=null)musicSource.Stop();
