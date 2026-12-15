@@ -1259,6 +1259,10 @@ namespace Within.Presentation
             if((page!=Page.End||!endInputLocked)&&clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}
             return false;
         }
+        private bool BackButton()
+        {
+            return Action(new Rect(45,592,270,48),T("Back","Назад"),false,ButtonColor,17);
+        }
         private void NewRequest()
         {
             if(hasSession){confirmReturn=page;Navigate(Page.ConfirmNew);}else Restart();
@@ -1442,7 +1446,7 @@ namespace Within.Presentation
                 IconLabel(new Rect(32,354,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
                 Label(new Rect(32,391,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
                 if(Action(new Rect(42,437,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
-                if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
+                if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
             {
@@ -1468,7 +1472,7 @@ namespace Within.Presentation
                 if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
                 if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),">")){achievementPage++;redraw=true;}
-                if(Action(new Rect(45,592,270,48),T("Back","Назад")))Navigate(Page.Home);
+                if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Settings)
             {
@@ -1491,7 +1495,7 @@ namespace Within.Presentation
                 for(int i=0;i<3;i++)Rounded(new Rect(49+i*27,434,24,26),previewPalette.cell,1f,Relief.Recessed);
                 Label(new Rect(138,429,177,36),T("Cell visibility","Видимость клеток"),caption);
                 if(returnPage==Page.Pause&&Action(new Rect(45,475,270,36),T("Reset theme","Сбросить тему"),silent:true))ResetCurrentTheme();
-                if(Action(new Rect(45,540,270,52),T("Back","Назад"),true))Navigate(returnPage);
+                if(BackButton())Navigate(returnPage);
             }
             else if(page==Page.Pause)
             {
@@ -1526,7 +1530,7 @@ namespace Within.Presentation
                     Label(new Rect(x+3,y+10,width-6,25),labels[i],smallCaps);
                     Label(new Rect(x+3,y+38,width-6,44),values[i],metric);
                 }
-                if(Action(new Rect(45,610,270,40),T("Back","Назад"),true))Navigate(statsReturn);
+                if(BackButton())Navigate(statsReturn);
             }
             else if(page==Page.End)
             {
