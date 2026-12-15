@@ -162,7 +162,7 @@ namespace Within.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient, russianFlag, englishFlag;
+        private Texture2D panel, glow, gear, menuGradient;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
@@ -222,7 +222,6 @@ namespace Within.Presentation
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=MakeMenuGradient();
-            russianFlag=MakeLanguageFlag(true);englishFlag=MakeLanguageFlag(false);
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -580,31 +579,6 @@ namespace Within.Presentation
                 Fill(Around(p,24),new Color(1,1,1,.7f),glow);
                 Fill(Around(p,8),Color.white,panel);
             }
-        }
-        private static Texture2D MakeLanguageFlag(bool ru)
-        {
-            const int w=120,h=80;
-            var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[w*h];
-            Color32 white=new Color32(255,255,255,255),blue=new Color32(1,33,105,255),red=new Color32(200,16,46,255);
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                float u=(x+.5f)/w,v=(y+.5f)/h;
-                Color32 col;
-                if(ru)col=v>=2f/3f?white:v>=1f/3f?new Color32(0,57,166,255):new Color32(213,43,30,255);
-                else
-                {
-                    float d1=Mathf.Abs(v-u),d2=Mathf.Abs(v-(1-u));
-                    col=blue;
-                    if(d1<.10f||d2<.10f)col=white;
-                    if(d1<.037f||d2<.037f)col=red;
-                    if(Mathf.Abs(u-.5f)<.135f||Mathf.Abs(v-.5f)<.20f)col=white;
-                    if(Mathf.Abs(u-.5f)<.08f||Mathf.Abs(v-.5f)<.12f)col=red;
-                }
-                pixels[y*w+x]=col;
-            }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
         private static Texture2D MakeMenuGradient()
         {
@@ -1275,12 +1249,7 @@ namespace Within.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.48f,buttonFace.g*.48f,buttonFace.b*.48f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            if(icon!=null)
-            {
-                float size=Mathf.Min(r.width,r.height)*.68f;
-                if(icon==russianFlag||icon==englishFlag)Fill(new Rect(r.center.x-size*.5f,r.center.y-size/3f,size,size*2f/3f),Ink,icon);
-                else Fill(Around(r.center,size),Ink,icon);
-            }
+            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             int id=buttonCursor++;
             Button button;
@@ -1461,7 +1430,7 @@ namespace Within.Presentation
             {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",false,vibration?new Color32(27,156,117,255):ButtonColor,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
-            if(Action(new Rect(242,top+72,56,56),"",false,ButtonColor,icon:russian?russianFlag:englishFlag))
+            if(Action(new Rect(242,top+72,56,56),russian?"RU":"EN",false,ButtonColor,22))
             {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
             Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
             Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
@@ -1882,7 +1851,6 @@ namespace Within.Presentation
 
 
             if(menuGradient!=null)Destroy(menuGradient);
-            if(russianFlag!=null)Destroy(russianFlag);if(englishFlag!=null)Destroy(englishFlag);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
             foreach(var t in sprites)if(t!=null)Destroy(t);
