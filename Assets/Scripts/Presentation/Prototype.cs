@@ -343,7 +343,7 @@ namespace Within.Presentation
                 bool same=PlayerPrefs.GetString("innest.daily.date","")==dailyDate;
                 if(same)long.TryParse(PlayerPrefs.GetString("innest.daily.best","0"),out dailyBest);
                 if(!same||restart||!Game.TryLoad(PlayerPrefs.GetString("innest.daily.save",""),out game))
-                    game=new Game(DailySeed(dailyDate));
+                    game=new Game(DailySeed(dailyDate),false);
                 over=game.IsOver;
             }
             else
@@ -351,7 +351,7 @@ namespace Within.Presentation
                 sprintMoves=PlayerPrefs.GetInt("innest.sprint.moves",0);
                 if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
                     !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver)
-                {game=new Game(NewSessionSeed());sprintMoves=0;}
+                {game=new Game(NewSessionSeed(),false);sprintMoves=0;}
                 over=false;
             }
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
