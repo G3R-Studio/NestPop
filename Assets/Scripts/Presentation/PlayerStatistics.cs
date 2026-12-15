@@ -20,7 +20,7 @@ namespace Within.Presentation
         private const string Key="within.stats.v1";
         public int completed, abandoned, maxCombo, totalClears;
         public double totalScore, totalSeconds;
-        public List<MatchRecord> history=new List<MatchRecord>();
+        
         public MatchRecord current=new MatchRecord();
         public bool active;
         public static PlayerStatistics Load()
@@ -28,7 +28,7 @@ namespace Within.Presentation
             try
             {
                 var s=JsonUtility.FromJson<PlayerStatistics>(PlayerPrefs.GetString(Key,""));
-                if(s!=null && s.history!=null && s.current!=null)return s;
+                if(s!=null && s.current!=null)return s;
             }
             catch(ArgumentException){}
             return new PlayerStatistics();
@@ -54,8 +54,6 @@ namespace Within.Presentation
             if(quit)abandoned++;else completed++;
             totalScore+=score;totalSeconds+=current.seconds;
             totalClears+=current.clears;maxCombo=Math.Max(maxCombo,current.combo);
-            history.Insert(0,current);
-            if(history.Count>20)history.RemoveRange(20,history.Count-20);
             current=new MatchRecord();
         }
         public void Save()
