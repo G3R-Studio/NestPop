@@ -8,6 +8,52 @@ namespace Within.Core
     {
         public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false, int trapChance = 0, int refillCount = 0)
         {
+            var tray=GenerateCandidate(board,next,score,risky,trapChance,refillCount);
+            return EnsureOpeningMove(board,tray,next,AvailableShapes(score));
+        }
+
+        // Preserve the original draw if any move is available, including a
+        // board merge that frees a slot. Otherwise replace only one tray piece.
+        private static Piece[] EnsureOpeningMove(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
+        {
+            foreach(var root in board)if(root==null)return tray;
+            foreach(var part in tray)
+                foreach(var root in board)
+                    if(Piece.CanJoin(part,root))return tray;
+            for(int i=0;i<board.Length;i++)
+                for(int j=i+1;j<board.Length;j++)
+                    if(Piece.CanJoin(board[i],board[j]))return tray;
+
+            var compatible=new List<Piece>(shapes*4);
+            for(int s=0;s<shapes;s++)
+            for(int n=0;n<4;n++)
+            {
+                var part=Piece.Cached((Shape)s,n,n);
+                foreach(var root in board)
+                    if(Piece.CanJoin(part,root)){compatible.Add(part);break;}
+            }
+            // Every incomplete root has an adjacent missing layer. Defensive
+            // fallback for externally supplied boards containing locked shapes.
+            if(compatible.Count==0)
+            {
+                foreach(var root in board)
+                {
+                    if(root==null||root.Complete)continue;
+                    int n=root.Inner>0?root.Inner-1:root.Outer+1;
+                    var part=Piece.Cached(root.Shape,n,n);
+                    if(!compatible.Contains(part))compatible.Add(part);
+                }
+            }
+            if(compatible.Count>0)
+            {
+                int slot=(int)(next()%(uint)tray.Length);
+                tray[slot]=compatible[(int)(next()%(uint)compatible.Count)];
+            }
+            return tray;
+        }
+
+        private static Piece[] GenerateCandidate(Piece[] board,Func<uint> next,long score,bool risky,int trapChance,int refillCount)
+        {
             int shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
             // A deliberate dead end is opt-in per session and only considered late.
@@ -18,8 +64,8 @@ namespace Within.Core
                 var trap=FindTwoMoveDeadEnd(board,next,shapes);
                 if(trap!=null)return trap;
             }
-            // One mutually exclusive draw policy. No guaranteed playable fallback.
-            // A random tray is never corrected based on the board.
+            // No guaranteed full-tray solution. Only the final opening-move
+            // safety check may replace one piece.
             var chances=DrawChances(score,occupied,board.Length,risky);
             uint roll=next()%100;
             if(roll<(uint)chances.recovery)

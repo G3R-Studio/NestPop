@@ -194,14 +194,7 @@ public class CoreTests
         }
     }
 
-    [Test] public void FullBoardRandomRefillCanMissEveryCompatibleLayer()
-    {
-        var board=new Piece[Game.BoardSize];
-        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
-        // Deliberately adversarial random stream: always generates an incompatible diamond.
-        var tray=SmartGenerator.Generate(board,()=>60u,3500,true);
-        Assert.IsFalse(System.Array.Exists(tray,p=>Piece.CanJoin(board[0],p)));
-    }
+
     [Test] public void PressureRefillRemainsDeterministic()
     {
         var board=new Piece[Game.BoardSize];
@@ -255,13 +248,7 @@ public class CoreTests
         Assert.AreEqual(risky,restored.RiskySession);
         Assert.AreEqual(g.Save(),restored.Save());
     }
-    [Test] public void NormalSessionCanAlsoReceiveUnplayableTray()
-    {
-        var board=new Piece[Game.BoardSize];
-        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
-        var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
-        Assert.IsFalse(System.Array.Exists(tray,p=>Piece.CanJoin(board[0],p)));
-    }
+
 
     [TestCase(0,14,30)]
     [TestCase(500,12,25)]
@@ -277,17 +264,7 @@ public class CoreTests
         Assert.Less(risk.guided,chances.guided);
     }
 
-    [Test] public void RawDrawDoesNotDependOnBoard()
-    {
-        var empty=new Piece[Game.BoardSize];
-        var full=new Piece[Game.BoardSize];
-        for(int i=0;i<full.Length;i++)full[i]=new Piece(Shape.Cross,3,1);
-        uint a=123,b=123;
-        var first=SmartGenerator.Generate(empty,()=>a==123?(a=99): (a=unchecked(a*1664525u+1013904223u)),3500);
-        var second=SmartGenerator.Generate(full,()=>b==123?(b=99): (b=unchecked(b*1664525u+1013904223u)),3500);
-        for(int i=0;i<first.Length;i++)Assert.AreEqual(first[i].ToString(),second[i].ToString());
-        Assert.AreEqual(a,b);
-    }
+
 
     [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
     {
@@ -526,5 +503,55 @@ public class CoreTests
         Assert.GreaterOrEqual(target,0);
         Assert.IsTrue(g.Move(true,0,target));
         Assert.AreEqual(g.Board(target)!=null,g.IsFixed(target));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void RefillRepairsExactlyOnePieceWhenNoMoveExists(bool risky)
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,risky);
+        Assert.AreEqual(1,System.Array.FindAll(tray,p=>Piece.CanJoin(board[0],p)).Length);
+        Assert.AreEqual(2,System.Array.FindAll(tray,p=>p.Shape==Shape.Diamond&&p.Inner==0).Length);
+    }
+    [Test] public void RefillPreservesRandomTrayIfBoardMergeIsAvailable()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,3);
+        board[0]=new Piece(Shape.Cross,2,2);
+        var tray=SmartGenerator.Generate(board,()=>99u,3500,false);
+        foreach(var p in tray){Assert.AreEqual(Shape.Circle,p.Shape);Assert.AreEqual(3,p.Inner);}
+    }
+    [Test] public void RefillPreservesRandomTrayIfEmptyCellExists()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length-1;i++)board[i]=new Piece(Shape.Cross,3,1);
+        var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
+        foreach(var p in tray){Assert.AreEqual(Shape.Diamond,p.Shape);Assert.AreEqual(0,p.Inner);}
+    }
+    [Test] public void LastTrayPlacementCannotImmediatelyEndClassicOrSprint()
+    {
+        foreach(bool risky in new[]{true,false})
+        for(uint seed=1;seed<=50;seed++)
+        {
+            var game=new Game(seed,risky);
+            for(int step=0;step<300&&!game.IsOver;step++)
+            {
+                bool moved=false;
+                int before=game.RefillCount;
+                for(int s=0;s<Game.TraySize&&!moved;s++)
+                    for(int j=0;j<Game.BoardSize&&!moved;j++)
+                        if(game.Tray(s)!=null&&Piece.CanJoin(game.Tray(s),game.Board(j)))moved=game.Move(true,s,j);
+                for(int s=0;s<Game.BoardSize&&!moved;s++)
+                    for(int j=0;j<Game.BoardSize&&!moved;j++)
+                        if(s!=j&&Piece.CanJoin(game.Board(s),game.Board(j)))moved=game.Move(false,s,j);
+                for(int s=0;s<Game.TraySize&&!moved;s++)
+                    for(int j=0;j<Game.BoardSize&&!moved;j++)
+                        if(game.Board(j)==null)moved=game.Move(true,s,j);
+                Assert.IsTrue(moved);
+                if(game.RefillCount!=before)Assert.IsFalse(game.IsOver,"Seed "+seed);
+            }
+        }
     }
 }
