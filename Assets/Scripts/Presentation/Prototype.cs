@@ -21,6 +21,7 @@ namespace Within.Presentation
         private int dailyWins,sprintWins;
         private bool automaticThemes=true;
         private int themeTarget;
+        private uint themeSeed=1;
         private float themeChangedAt=-10;
         private GameplayPalette themeFrom,themeCurrent;
         private RawImage backgroundImage;
@@ -173,6 +174,7 @@ namespace Within.Presentation
         }
         private void Awake()
         {
+            themeSeed=NewSessionSeed();
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
@@ -289,12 +291,17 @@ namespace Within.Presentation
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
+        private static uint NewSessionSeed()
+        {
+            uint seed=System.BitConverter.ToUInt32(System.Guid.NewGuid().ToByteArray(),0);
+            return seed==0?1u:seed;
+        }
         private void Restart()
         {
             if(mode!=Mode.Classic){StartChallenge(mode,true);return;}
             if(stats.active && game!=null)stats.Finish(game.Score,true);
             stats.Start();checkpoint=0;
-            game = new Game(unchecked((uint)System.Environment.TickCount));
+            game = new Game(NewSessionSeed());
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;
             hasSession=true; Persist(); Navigate(Page.Play);
@@ -344,7 +351,7 @@ namespace Within.Presentation
                 sprintMoves=PlayerPrefs.GetInt("innest.sprint.moves",0);
                 if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
                     !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver)
-                {game=new Game(unchecked((uint)System.Environment.TickCount));sprintMoves=0;}
+                {game=new Game(NewSessionSeed());sprintMoves=0;}
                 over=false;
             }
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
@@ -365,7 +372,7 @@ namespace Within.Presentation
         private int DesiredGameplayTheme()
         {
             return page==Page.Play&&!InLesson&&game!=null
-                ?GameplayThemeCycle.Index(game.Score,automaticThemes):0;
+                ?GameplayThemeCycle.Index(game.Score,automaticThemes,themeSeed):0;
         }
         private void SnapTheme()
         {
@@ -626,7 +633,7 @@ namespace Within.Presentation
             t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Trilinear;
             var pixels=new Color32[n*n];
             float radius=.25f+size*.24f;
-            float half=shape==Shape.Circle||shape==Shape.Square?.090f:shape==Shape.Diamond?.067f:.051f;
+            float half=shape==Shape.Circle||shape==Shape.Square?.090f:shape==Shape.Cross?.083f:shape==Shape.Diamond?.067f:.051f;
             float centerRadius=size==0?radius*.82f:radius-half;
             var points=ShapePolygon(shape);
             Vector2[] edges=null;float[] inverse=null;
@@ -1325,7 +1332,7 @@ namespace Within.Presentation
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,null,17,InLesson?null:gear)){if(InLesson)EndTutorial(false);else Navigate(Page.Pause);FinishFrame();return;}
             Label(new Rect(18,9,108,20),InLesson?T("LESSON","УРОК"):mode==Mode.Sprint?T("PIECES LEFT","ОСТАЛОСЬ"):T("BEST","РЕКОРД"),smallCaps);
             Label(new Rect(14,29,116,29),InLesson?(lesson+1)+"/5":mode==Mode.Sprint?(SprintLimit-sprintMoves).ToString():Number(mode==Mode.Daily?dailyBest:best),TextStyle(23,themeCurrent.accent,true));
-            Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):mode==Mode.Sprint?T("Sprint","Спринт"):"innest",TextStyle(20,Ink,true));
+            if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Daily","Испытание дня"):T("Sprint","Спринт"),TextStyle(20,Ink,true));
             Label(new Rect(0,61,360,22),T("SCORE","СЧЁТ"),smallCaps);
             float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
             Label(new Rect(14,80,332,66),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*scorePulse),Ink,true));
@@ -1356,6 +1363,12 @@ namespace Within.Presentation
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
+            if(themeAnimating&&!InLesson)
+            {
+                float phase=Mathf.Clamp01((now-themeChangedAt)/.65f);
+                float opacity=.13f*Mathf.Sin(phase*Mathf.PI);
+                Fill(new Rect(-40+phase*280,0,180,660+extraHeight),new Color(themeCurrent.accent.r,themeCurrent.accent.g,themeCurrent.accent.b,opacity),glow);
+            }
             // Drag is rendered independently above the board.
             
             FinishFrame();
