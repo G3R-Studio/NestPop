@@ -1278,6 +1278,20 @@ namespace Within.Presentation
                 tr.localRotation=Quaternion.Euler(0,0,rotation);
             }
         }
+        private void DrawStudioFooter()
+        {
+            // Compact companion to the studio splash, within the home safe area.
+            Color white=new Color32(244,247,252,255);
+            Color gold=new Color32(255,209,75,255);
+            Rounded(new Rect(119,602,122,50),new Color32(100,67,56,255),1f,Relief.Raised);
+            Label(new Rect(124,609,24,17),"by",TextStyle(10,new Color32(224,195,178,255),FontWeight.Medium));
+            const string name="G3R";
+            for(int i=0;i<name.Length;i++)
+                Label(new Rect(150+i*20,605,21,28),name[i].ToString(),TextStyle(24,i==1?gold:white,FontWeight.Black));
+            const string subtitle="STUDIO";
+            for(int i=0;i<subtitle.Length;i++)
+                Label(new Rect(151+i*10,632,10,14),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
+        }
         private void DrawStudioWordmark(float time)
         {
             // Independent, flat studio identity: the signature gold 3 is part of the name.
@@ -1405,7 +1419,7 @@ namespace Within.Presentation
                 if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,new Color32(209,76,151,255),18)){NewRequest();return;}
                 if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,new Color32(59,112,211,255),15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
                 if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,new Color32(59,112,211,255),14)){achievementPage=0;Navigate(Page.Achievements);return;}
-                Label(new Rect(0,625,360,25),"by G3R Studio",TextStyle(14,Ink,true));
+                DrawStudioFooter();
                 return;
             }
             if(page!=Page.End)DrawWordmark(new Vector2(180,49),.57f,1);
