@@ -1694,7 +1694,7 @@ namespace Within.Presentation
             Card(new Rect(24,156,312,280),Surface);
             IconLabel(new Rect(42,172,276,24),classic&&game.Score>0&&game.Score>=best?T("PERSONAL BEST","ЛИЧНЫЙ РЕКОРД"):T("FINAL SCORE","ИТОГОВЫЙ СЧЁТ"),smallCaps,trophyIcon,20);
             Label(new Rect(40,197,280,72),Number(t>=1?game.Score:(long)(game.Score*(double)t)),TextStyle(54,Ink,FontWeight.Black));
-            Label(new Rect(40,270,280,26),classic?T("BEST  ","РЕКОРД  ")+Number(best):!success?T("FAILED","ПРОВАЛЕНО"):mode==Mode.Sprint?T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal):T("SOLVED  ","РЕШЕНО  ")+Number(dailyWins),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
+            Label(new Rect(40,270,280,26),classic?T("BEST  ","РЕКОРД  ")+Number(best):!success?T("FAILED","ПРОВАЛЕНО"):mode==Mode.Sprint?T("GOAL  ","ЦЕЛЬ  ")+Number(SprintGoal):T("SOLVED","РЕШЕНО"),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
             Rounded(new Rect(44,304,272,1),new Color(1,1,1,.16f));
             EndMetric(new Rect(42,316,92,55),T("Best combo","Комбо"),"×"+summary.combo);
             EndMetric(new Rect(134,316,92,55),T("Cleared","Собрано"),Number(summary.clears));
