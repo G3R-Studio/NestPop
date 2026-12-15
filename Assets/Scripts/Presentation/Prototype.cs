@@ -1255,16 +1255,20 @@ namespace Within.Presentation
                 }
                 LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
                 if(i==2&&crownIcon!=null)Fill(Around(new Vector2(face.center.x+5*letterScale,face.center.y-49*letterScale),31*letterScale),new Color(1f,.82f,.29f,letterAlpha),crownIcon);
-                // Anchor a small golden finishing spark to the upper-right
-                // tip of T. Rotate the offset with the glyph, including during
-                // the animated wordmark transition, rather than floating it.
+                // The star balances the crown at the lower right of T.
+                // Keep its position and extrusion attached to the animated glyph.
                 if(i==5&&sparkleIcon!=null)
                 {
                     float angle=tilt*Mathf.Deg2Rad;
-                    float x=17*letterScale,y=-34*letterScale;
+                    float x=26*letterScale,y=26*letterScale;
                     var tip=face.center+new Vector2(x*Mathf.Cos(angle)+y*Mathf.Sin(angle),-x*Mathf.Sin(angle)+y*Mathf.Cos(angle));
-                    AccentIcon(Around(tip,21*letterScale),sparkleIcon,letterAlpha);
-                    images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-12);
+                    for(int depth=4;depth>=1;depth--)
+                    {
+                        Fill(Around(tip+new Vector2(depth*.23f,depth)*letterScale,25*letterScale),new Color(.58f,.39f,.08f,letterAlpha),sparkleIcon);
+                        images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-15);
+                    }
+                    AccentIcon(Around(tip,25*letterScale),sparkleIcon,letterAlpha);
+                    images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-15);
                 }
             }
         }
