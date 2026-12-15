@@ -364,9 +364,8 @@ public class CoreTests
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,0,0)};
         int budget=12000;
         Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
-        var trap=SmartGenerator.FindTwoMoveDeadEnd(board,()=>0u,6);
-        Assert.IsNotNull(trap);
-        budget=12000;Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,trap,ref budget));
+        budget=12000;
+        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
     }
     [Test] public void ProofAccountsForBoardMergesBeforeTrayPlacement()
     {
@@ -384,16 +383,16 @@ public class CoreTests
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
         Assert.AreEqual(-1,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
-    [Test] public void DeliberateTrapIsOnlyConsideredAfterOpening()
+    [Test] public void RiskDrawNeverReturnsKnownImpossibleTray()
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<14;i++)board[i]=new Piece(Shape.Cross,3,3);
-        // Roll zero triggers a recovery draw before the trap gate opens.
-        var early=SmartGenerator.Generate(board,()=>0u,3500,false,8,9);
-        int budget=12000;
-        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,early,ref budget));
-        var late=SmartGenerator.Generate(board,()=>0u,3500,false,8,10);
-        budget=12000;Assert.AreEqual(2,SmartGenerator.ProveMaxPlaced(board,late,ref budget));
+        foreach(int refill in new[]{9,10,20})
+        {
+            var tray=SmartGenerator.Generate(board,()=>0u,3500,true,100,refill);
+            int budget=12000;
+            Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
+        }
     }
 
     [Test] public void DailyPuzzleHasDeterministicConstructiveSolution()
@@ -497,28 +496,26 @@ public class CoreTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public void RefillRepairsExactlyOnePieceWhenNoMoveExists(bool risky)
+    public void RefillRepairsImpossibleDrawInBothProfiles(bool risky)
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
         var tray=SmartGenerator.Generate(board,()=>60u,3500,risky);
-        Assert.AreEqual(1,System.Array.FindAll(tray,p=>Piece.CanJoin(board[0],p)).Length);
-        Assert.AreEqual(2,System.Array.FindAll(tray,p=>p.Shape==Shape.Diamond&&p.Inner==0).Length);
+        int budget=12000;
+        Assert.AreEqual(3,SmartGenerator.ProveMaxPlaced(board,tray,ref budget));
     }
-    [Test] public void RefillPreservesRandomTrayIfBoardMergeIsAvailable()
+    [Test] public void PrecisionProofRejectsRecoverableWrongPlacement()
     {
         var board=new Piece[Game.BoardSize];
-        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,3);
-        board[0]=new Piece(Shape.Cross,2,2);
-        var tray=SmartGenerator.Generate(board,()=>99u,3500,false);
-        foreach(var p in tray){Assert.AreEqual(Shape.Circle,p.Shape);Assert.AreEqual(3,p.Inner);}
-    }
-    [Test] public void RefillPreservesRandomTrayIfEmptyCellExists()
-    {
-        var board=new Piece[Game.BoardSize];
-        for(int i=0;i<board.Length-1;i++)board[i]=new Piece(Shape.Cross,3,1);
-        var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
-        foreach(var p in tray){Assert.AreEqual(Shape.Diamond,p.Shape);Assert.AreEqual(0,p.Inner);}
+        // Two empty slots. Circle 0 can join the existing circle 1;
+        // the other two pieces cannot merge with anything.
+        for(int i=0;i<13;i++)board[i]=new Piece(Shape.Cross,3,3);
+        board[13]=new Piece(Shape.Circle,1,1);
+        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Square,0,0),new Piece(Shape.Triangle,0,0)};
+        // A circle placed in an empty slot can still merge later, so this
+        // is not a genuine trap. The proof must account for that escape.
+        int budget=12000;
+        Assert.IsFalse(SmartGenerator.IsPrecisionTray(board,tray,ref budget));
     }
     [Test] public void LastTrayPlacementCannotImmediatelyEndClassicOrSprint()
     {

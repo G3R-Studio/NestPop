@@ -8,82 +8,30 @@ namespace Within.Core
     {
         public static Piece[] Generate(Piece[] board, Func<uint> next, long score = 0, bool risky = false, int trapChance = 0, int refillCount = 0, bool sustainable = false)
         {
-            var tray=GenerateCandidate(board,next,score,risky,trapChance,refillCount);
-            if(sustainable)return EnsureFullSolution(board,tray,next,AvailableShapes(score));
-            return EnsureOpeningMove(board,tray,next,AvailableShapes(score));
+            // The risk roll now selects a skill challenge, never a forced loss.
+            int shapes=AvailableShapes(score);
+            if(trapChance>0&&refillCount>=10&&score>=500&&next()%100<(uint)trapChance)
+            {
+                var challenge=FindPrecisionTray(board,next,shapes);
+                if(challenge!=null)return challenge;
+            }
+            return EnsureFullSolution(board,GenerateCandidate(board,next,score,risky),next,shapes);
         }
 
-        // A sustainable draw always offers at least one full-tray solution.
-        // On a spacious board, three free slots are already a constructive proof.
         private static Piece[] EnsureFullSolution(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
         {
             int empty=0;foreach(var p in board)if(p==null)empty++;
             if(empty>=Game.TraySize)return tray;
             int budget=800;
             if(ProveMaxPlaced(board,tray,ref budget)==Game.TraySize)return tray;
-            // Construct a witness instead of relying on a bounded search.
-            // All live roots have an adjacent missing layer. The greedy
-            // construction may use legal board merges before consuming pieces.
-            var recovery=BuildRecovery(board,next,shapes);
-            if(recovery!=null)return recovery;
-            // Defensive path for boards with shapes outside the score unlocks.
-            return BuildRecovery(board,next,6)??EnsureOpeningMove(board,tray,next,shapes);
+            // Construct a witness when bounded search cannot establish a solution.
+            return BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6);
         }
 
-        // Preserve the original draw if any move is available, including a
-        // board merge that frees a slot. Otherwise replace only one tray piece.
-        private static Piece[] EnsureOpeningMove(Piece[] board,Piece[] tray,Func<uint> next,int shapes)
-        {
-            foreach(var root in board)if(root==null)return tray;
-            foreach(var part in tray)
-                foreach(var root in board)
-                    if(Piece.CanJoin(part,root))return tray;
-            for(int i=0;i<board.Length;i++)
-                for(int j=i+1;j<board.Length;j++)
-                    if(Piece.CanJoin(board[i],board[j]))return tray;
-
-            var compatible=new List<Piece>(shapes*4);
-            for(int s=0;s<shapes;s++)
-            for(int n=0;n<4;n++)
-            {
-                var part=Piece.Cached((Shape)s,n,n);
-                foreach(var root in board)
-                    if(Piece.CanJoin(part,root)){compatible.Add(part);break;}
-            }
-            // Every incomplete root has an adjacent missing layer. Defensive
-            // fallback for externally supplied boards containing locked shapes.
-            if(compatible.Count==0)
-            {
-                foreach(var root in board)
-                {
-                    if(root==null||root.Complete)continue;
-                    int n=root.Inner>0?root.Inner-1:root.Outer+1;
-                    var part=Piece.Cached(root.Shape,n,n);
-                    if(!compatible.Contains(part))compatible.Add(part);
-                }
-            }
-            if(compatible.Count>0)
-            {
-                int slot=(int)(next()%(uint)tray.Length);
-                tray[slot]=compatible[(int)(next()%(uint)compatible.Count)];
-            }
-            return tray;
-        }
-
-        private static Piece[] GenerateCandidate(Piece[] board,Func<uint> next,long score,bool risky,int trapChance,int refillCount)
+        private static Piece[] GenerateCandidate(Piece[] board,Func<uint> next,long score,bool risky)
         {
             int shapes=AvailableShapes(score),occupied=0;
             foreach(var p in board)if(p!=null)occupied++;
-            // A deliberate dead end is opt-in per draw and only considered late.
-            // Never classify a timeout as a proof of impossibility.
-            if(trapChance>0&&refillCount>=10&&score>=500&&occupied>=board.Length-4
-                &&next()%100<(uint)trapChance)
-            {
-                var trap=FindTwoMoveDeadEnd(board,next,shapes);
-                if(trap!=null)return trap;
-            }
-            // No guaranteed full-tray solution. Only the final opening-move
-            // safety check may replace one piece.
             var chances=DrawChances(score,occupied,board.Length,risky);
             uint roll=next()%100;
             if(roll<(uint)chances.recovery)
@@ -165,17 +113,93 @@ namespace Within.Core
             memo[key]=best;return best;
         }
 
-        public static Piece[] FindTwoMoveDeadEnd(Piece[] board,Func<uint> next,int shapes)
+        // Search all reachable states for a solvable tray with exactly one
+        // successful terminal board (up to interchangeable cells), and a
+        // genuine dead end after two placements. No result on budget exhaustion.
+        public static Piece[] FindPrecisionTray(Piece[] board,Func<uint> next,int shapes)
         {
-            // Search randomly selected candidates, proving the best possible result
-            // for each. Cap total work to avoid long main-thread stalls on mobile.
+            int empty=0;foreach(var p in board)if(p==null)empty++;
+            if(empty>=Game.TraySize)return null;
             int budget=12000;
             for(int attempt=0;attempt<24&&budget>0;attempt++)
             {
                 var candidate=RandomTray(next,shapes);
-                if(ProveMaxPlaced(board,candidate,ref budget)==2)return candidate;
+                if(IsPrecisionTray(board,candidate,ref budget))return candidate;
             }
             return null;
+        }
+
+        public static bool IsPrecisionTray(Piece[] board,Piece[] tray,ref int budget)
+        {
+            if(tray.Length!=Game.TraySize)return false;
+            foreach(var p in tray)if(p==null)return false;
+            var roots=new List<Piece>(board.Length);
+            foreach(var p in board)if(p!=null)roots.Add(p);
+            var visited=new HashSet<(ulong,ulong,ulong)>();
+            var winning=new HashSet<(ulong,ulong,ulong)>();
+            bool deadAfterTwo=false;
+            bool complete=ExplorePrecision(roots,tray,0,board.Length,visited,winning,ref deadAfterTwo,ref budget);
+            return complete&&winning.Count==1&&deadAfterTwo;
+        }
+
+        private static bool ExplorePrecision(List<Piece> roots,Piece[] tray,int mask,int capacity,
+            HashSet<(ulong,ulong,ulong)> visited,HashSet<(ulong,ulong,ulong)> winning,
+            ref bool deadAfterTwo,ref int budget)
+        {
+            var key=StateKey(roots,mask);
+            if(!visited.Add(key))return true;
+            if(budget<=0)return false;
+            budget--;
+            if(mask==(1<<tray.Length)-1)
+            {
+                winning.Add(key);
+                return winning.Count<=1;
+            }
+            bool legal=false;
+            // Board moves that merely change cell coordinates do not affect
+            // reachability. All actual board merges must be considered.
+            for(int i=0;i<roots.Count;i++)
+            for(int j=i+1;j<roots.Count;j++)
+            {
+                var a=roots[i];var b=roots[j];var merged=Piece.Join(a,b);
+                if(merged==null)continue;
+                legal=true;
+                roots.RemoveAt(j);roots.RemoveAt(i);
+                if(!merged.Complete)roots.Add(merged);
+                bool ok=ExplorePrecision(roots,tray,mask,capacity,visited,winning,ref deadAfterTwo,ref budget);
+                if(!merged.Complete)roots.RemoveAt(roots.Count-1);
+                roots.Insert(i,a);roots.Insert(j,b);
+                if(!ok)return false;
+            }
+            for(int i=0;i<tray.Length;i++)
+            {
+                if((mask&(1<<i))!=0)continue;
+                int nextMask=mask|(1<<i);
+                if(roots.Count<capacity)
+                {
+                    legal=true;roots.Add(tray[i]);
+                    bool ok=ExplorePrecision(roots,tray,nextMask,capacity,visited,winning,ref deadAfterTwo,ref budget);
+                    roots.RemoveAt(roots.Count-1);
+                    if(!ok)return false;
+                }
+                for(int j=0;j<roots.Count;j++)
+                {
+                    var previous=roots[j];var merged=Piece.Join(previous,tray[i]);
+                    if(merged==null)continue;
+                    legal=true;roots.RemoveAt(j);
+                    if(!merged.Complete)roots.Add(merged);
+                    bool ok=ExplorePrecision(roots,tray,nextMask,capacity,visited,winning,ref deadAfterTwo,ref budget);
+                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);
+                    roots.Insert(j,previous);
+                    if(!ok)return false;
+                }
+            }
+            if(!legal)
+            {
+                int used=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
+                if(used==2)deadAfterTwo=true;
+            }
+            return true;
         }
 
         public static (int recovery,int guided) DrawChances(long score,int occupied,int capacity,bool risky)
