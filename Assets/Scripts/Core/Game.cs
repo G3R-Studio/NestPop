@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 
 namespace Within.Core
 {
@@ -34,7 +35,7 @@ namespace Within.Core
             if (b.Inner == a.Outer + 1) return Cached(a.Shape, b.Outer, a.Inner);
             return null;
         }
-        public override string ToString() => ((int)Shape) + ":" + Outer + ":" + Inner;
+        public override string ToString() => string.Format(CultureInfo.InvariantCulture,"{0}:{1}:{2}",(int)Shape,Outer,Inner);
     }
 
     public sealed class Game
@@ -61,7 +62,7 @@ namespace Within.Core
             if(s=="-")return null;
             var fields=s.Split(':');
             if(fields.Length!=3)throw new FormatException();
-            var p=new Piece((Shape)int.Parse(fields[0]),int.Parse(fields[1]),int.Parse(fields[2]));
+            var p=new Piece((Shape)int.Parse(fields[0],CultureInfo.InvariantCulture),int.Parse(fields[1],CultureInfo.InvariantCulture),int.Parse(fields[2],CultureInfo.InvariantCulture));
             if(p.Complete)throw new FormatException();
             return p;
         }
@@ -74,7 +75,7 @@ namespace Within.Core
             {
                 var f=snapshot.Split(';');
                 if(f.Length!=6||(f[0]!="1"&&f[0]!="3"))return false;
-                var restored=new Game{rng=uint.Parse(f[1]),Score=long.Parse(f[2]),Combo=int.Parse(f[3])};
+                var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
                 if(restored.rng==0||restored.Score<0||restored.Combo<0)return false;
                 var b=f[4].Split(',');var t=f[5].Split(',');
                 bool legacy=f[0]=="1";
