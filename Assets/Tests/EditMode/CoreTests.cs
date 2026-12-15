@@ -32,13 +32,13 @@ public class CoreTests
     [Test] public void SeedIsDeterministicAndTrayRefills()
     {
         var a = new Game(42); var b = new Game(42);
-        for(int i=0;i<3;i++)
+        for(int i=0;i<Game.TraySize;i++)
         {
             Assert.AreEqual(a.Tray(i).ToString(),b.Tray(i).ToString());
             Assert.IsTrue(a.Move(true,i,i));
             Assert.IsTrue(b.Move(true,i,i));
         }
-        for(int i=0;i<3;i++) Assert.AreEqual(a.Tray(i).ToString(),b.Tray(i).ToString());
+        for(int i=0;i<Game.TraySize;i++) Assert.AreEqual(a.Tray(i).ToString(),b.Tray(i).ToString());
         Assert.IsFalse(a.IsOver);
     }
 
@@ -57,7 +57,7 @@ public class CoreTests
         var original=board[0];
         uint seed=7;
         var tray=SmartGenerator.Generate(board,()=>{seed=unchecked(seed*1664525u+1013904223u);return seed;});
-        Assert.AreEqual(3,tray.Length);
+        Assert.AreEqual(Game.TraySize,tray.Length);
         Assert.AreSame(original,board[0]);
         for(int i=1;i<9;i++)Assert.IsNull(board[i]);
     }
@@ -72,6 +72,8 @@ public class CoreTests
         Assert.IsTrue(restored.Move(true,1,1));
         Assert.IsTrue(original.Move(true,2,2));
         Assert.IsTrue(restored.Move(true,2,2));
+        Assert.IsTrue(original.Move(true,3,3));
+        Assert.IsTrue(restored.Move(true,3,3));
         Assert.AreEqual(original.Save(),restored.Save());
     }
     [TestCase("")]
@@ -84,6 +86,16 @@ public class CoreTests
         Assert.IsNull(restored);
     }
 
+    [Test] public void LegacyBoardMigrates()
+    {
+        Assert.IsTrue(Game.TryLoad("1;7;100;0;-,-,-,-,0:1:1,-,-,-,-;0:0:0,1:3:3,2:2:2",out var game));
+        Assert.AreEqual(16,Game.BoardSize);
+        Assert.AreEqual(4,Game.TraySize);
+        Assert.AreEqual(100,game.Score);
+        Assert.IsNotNull(game.Board(5));
+        Assert.IsNull(game.Tray(3));
+        Assert.IsTrue(game.Save().StartsWith("2;"));
+    }
     [TestCase(0,0)]
     [TestCase(499,0)]
     [TestCase(500,1)]
