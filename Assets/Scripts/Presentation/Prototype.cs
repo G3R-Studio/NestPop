@@ -22,7 +22,7 @@ namespace Within.Presentation
         private float flashTime;
         private Vector2 pointer;
         private long best;
-        private const string SaveKey = "within.session.v1";
+        private const string SaveKey = "innest.session.v2";
         private float moveTime = -10, trayTime = -10;
         private int moveTarget = -1;
         private Piece moving, completed, destinationBefore;
@@ -63,7 +63,7 @@ namespace Within.Presentation
         {
             Screen.orientation = ScreenOrientation.Portrait;
             Application.targetFrameRate = 60;
-            long.TryParse(PlayerPrefs.GetString("within.best","0"),out best);
+            long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             logo=new Piece(Shape.Square,3,1);
             decorHex=new Piece(Shape.Hexagon,3,3);decorDiamond=new Piece(Shape.Diamond,2,2);
@@ -72,11 +72,11 @@ namespace Within.Presentation
             backdrop=MakeBackdrop(); tile=MakeTile(); glow=MakeGlow();
             for(int s=0;s<8;s++) for(int n=0;n<4;n++)
                 sprites[s,n]=MakeShape((Shape)s,n);
-            sound=PlayerPrefs.GetInt("within.sound",1)!=0;
-            vibration=PlayerPrefs.GetInt("within.vibration",1)!=0;
-            learned=PlayerPrefs.GetInt("within.learned",0)!=0;
-            russian=PlayerPrefs.GetInt("within.ru",0)!=0;
-            tutorialDone=PlayerPrefs.GetInt("within.tutorial.v1",0)!=0;
+            sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
+            vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
+            learned=PlayerPrefs.GetInt("innest.learned",0)!=0;
+            russian=PlayerPrefs.GetInt("innest.ru",0)!=0;
+            tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
             audioSource=gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake=false;
             pickClip=Tone("Pick",520,680,0.07f);
@@ -104,7 +104,7 @@ namespace Within.Presentation
         {
             if(game==null||InLesson)return;
             PlayerPrefs.SetString(SaveKey,game.Save());
-            PlayerPrefs.SetString("within.best",best.ToString());
+            PlayerPrefs.SetString("innest.best",best.ToString());
             stats.Save();
             PlayerPrefs.Save();
         }
@@ -170,7 +170,7 @@ namespace Within.Presentation
             game=regularGame;over=regularOver;hasSession=regularSession;lesson=-1;
             regularGame=null;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;
-            if(finished){tutorialDone=true;PlayerPrefs.SetInt("within.tutorial.v1",1);PlayerPrefs.Save();}
+            if(finished){tutorialDone=true;PlayerPrefs.SetInt("innest.tutorial.v1",1);PlayerPrefs.Save();}
             Navigate(lessonReturn);
         }
         private string LessonHint()
@@ -352,7 +352,7 @@ namespace Within.Presentation
                 if(completed!=null)
                 {
                     flash=i;flashTime=moveTime;
-                    if(!InLesson){learned=true;PlayerPrefs.SetInt("within.learned",1);}
+                    if(!InLesson){learned=true;PlayerPrefs.SetInt("innest.learned",1);}
                     #if UNITY_ANDROID || UNITY_IOS
                     if(vibration)ShortHaptic();
                     #endif
@@ -547,11 +547,11 @@ namespace Within.Presentation
             {
                 GUI.Label(new Rect(0,145,360,55),T("Settings","Настройки"),menuTitle);
                 if(Action(new Rect(45,245,270,54),T("Sound: ","Звук: ")+(sound?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
-                {sound=!sound;PlayerPrefs.SetInt("within.sound",sound?1:0);PlayerPrefs.Save();}
+                {sound=!sound;PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,309,270,54),T("Vibration: ","Вибрация: ")+(vibration?T("ON","ВКЛ"):T("OFF","ВЫКЛ"))))
-                {vibration=!vibration;PlayerPrefs.SetInt("within.vibration",vibration?1:0);PlayerPrefs.Save();}
+                {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,373,270,54),T("Language: English","Язык: Русский")))
-                {russian=!russian;PlayerPrefs.SetInt("within.ru",russian?1:0);PlayerPrefs.Save();}
+                {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
                 if(Action(new Rect(45,437,270,54),T("Tutorial","Обучение")))BeginTutorial();
                 if(Action(new Rect(45,505,270,54),T("Back","Назад"),true))Navigate(returnPage);
             }
