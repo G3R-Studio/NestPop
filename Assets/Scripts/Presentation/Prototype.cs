@@ -699,13 +699,13 @@ namespace Within.Presentation
             }
             t.SetPixels32(pixels);t.Apply(true,true);return t;
         }
-        private const float BoardCell=61, BoardPitch=65;
-        private static Rect BoardRect(int i)=>new Rect(19.5f+i%Game.BoardWidth*BoardPitch,174+i/Game.BoardWidth*BoardPitch,BoardCell,BoardCell);
+        private const float BoardCell=77, BoardPitch=81;
+        private static Rect BoardRect(int i)=>new Rect(20+i%Game.BoardWidth*BoardPitch,174+i/Game.BoardWidth*BoardPitch,BoardCell,BoardCell);
         private Rect TrayRect(int i)
         {
             var safe=Screen.safeArea;
             float scale=Mathf.Max(.001f,Mathf.Min(safe.width/360f,safe.height/660f));
-            return new Rect(20+i*81,520+Mathf.Max(0,safe.height/scale-660)*.30f,77,85);
+            return new Rect(60.5f+i*81,520+Mathf.Max(0,safe.height/scale-660)*.30f,77,85);
         }
         private int Hit(Vector2 p,bool tray)
         {
