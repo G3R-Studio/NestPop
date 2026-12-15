@@ -12,9 +12,9 @@ namespace Within.Editor
 {
     public static class WithinAndroidBuild
     {
-        public const string Version = "0.9.7";
+        public const string Version = "1.0.0";
         public const string PackageId = "com.g3rstudio.innest";
-        public const string Output = "Builds/Android/INNEST-0.9.7-beta.apk";
+        public const string Output = "Builds/Android/INNEST-1.0.0-beta.apk";
 
         [MenuItem("INNEST/Android/Apply Beta Settings")]
         public static void Configure()
@@ -23,7 +23,7 @@ namespace Within.Editor
             PlayerSettings.productName = "INNEST";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 16;
+            PlayerSettings.Android.bundleVersionCode = 17;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
@@ -47,6 +47,26 @@ namespace Within.Editor
             InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
             Debug.Log("INNEST Android Beta settings applied. Debug signing only; not a store release.");
+        }
+
+        [MenuItem("INNEST/Android/Release Preflight")]
+        public static void ReleasePreflight()
+        {
+            var issues=new System.Collections.Generic.List<string>();
+            if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android,BuildTarget.Android))
+                issues.Add("Android Build Support unavailable.");
+            if(!EditorBuildSettings.scenes.Any(s=>s.enabled&&File.Exists(s.path)))
+                issues.Add("No enabled game scene.");
+            if(!File.Exists("Assets/Branding/INNEST-Custom-Icon.png"))
+                issues.Add("Launcher icon missing.");
+            string keystore=Environment.GetEnvironmentVariable("INNEST_KEYSTORE");
+            if(string.IsNullOrWhiteSpace(keystore)||!File.Exists(keystore))
+                issues.Add("Upload keystore not configured.");
+            foreach(string key in new[]{"INNEST_KEYSTORE_PASSWORD","INNEST_KEY_ALIAS","INNEST_KEY_PASSWORD"})
+                if(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(key)))
+                    issues.Add(key+" not configured.");
+            if(issues.Count>0)Debug.LogWarning("INNEST release preflight: "+string.Join("; ",issues));
+            else Debug.Log("INNEST release preflight: local prerequisites found. Signature, SDK, tests and store compliance still require verification.");
         }
 
         private static void PrepareOutput(string path)
@@ -102,7 +122,7 @@ namespace Within.Editor
             var scenes=EditorBuildSettings.scenes.Where(s=>s.enabled&&File.Exists(s.path)).Select(s=>s.path).ToArray();
             if(scenes.Length==0)throw new BuildFailedException("No enabled game scene.");
             Configure();
-            const string output="Builds/Android/INNEST-0.9.7-release-candidate.aab";
+            const string output="Builds/Android/INNEST-1.0.0-release-candidate.aab";
             PrepareOutput(output);
             try
             {
