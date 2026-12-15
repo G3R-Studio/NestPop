@@ -22,7 +22,7 @@ namespace Within.Presentation
         private float flashTime;
         private Vector2 pointer;
         private long best;
-        private const string SaveKey = "innest.session.v2";
+        private const string SaveKey = "innest.session.v3";
         private float moveTime = -10, trayTime = -10;
         private int moveTarget = -1;
         private Piece moving, completed, destinationBefore;
@@ -45,7 +45,7 @@ namespace Within.Presentation
         
         private GUIStyle menuTitle, menuButton, primaryButton;
         private string T(string en,string ru)=>russian?ru:en;
-        private readonly Texture2D[,] sprites = new Texture2D[8,4];
+        private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, backdrop, tile, glow;
         private GUIStyle smallCaps, comboStyle;
         private GUIStyle heading, scoreStyle, caption;
@@ -66,11 +66,11 @@ namespace Within.Presentation
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             logo=new Piece(Shape.Square,3,1);
-            decorHex=new Piece(Shape.Hexagon,3,3);decorDiamond=new Piece(Shape.Diamond,2,2);
-            decorCircle=new Piece(Shape.Circle,3,2);decorPentagon=new Piece(Shape.Pentagon,3,3);
+            decorHex=new Piece(Shape.Star,3,3);decorDiamond=new Piece(Shape.Diamond,2,2);
+            decorCircle=new Piece(Shape.Circle,3,2);decorPentagon=new Piece(Shape.Cross,3,3);
             panel = MakePanel();
             backdrop=MakeBackdrop(); tile=MakeTile(); glow=MakeGlow();
-            for(int s=0;s<8;s++) for(int n=0;n<4;n++)
+            for(int s=0;s<6;s++) for(int n=0;n<4;n++)
                 sprites[s,n]=MakeShape((Shape)s,n);
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
@@ -158,8 +158,8 @@ namespace Within.Presentation
         private void LoadLesson(int step)
         {
             string board=LessonBoards[step];
-            if(step==4)board="0:3:1,1:2:2,2:3:2,3:1:1,1:0:0,2:1:1,0:2:2,4:2:2,2:0:0,1:3:3,0:1:1,5:1:1,6:2:2,7:3:3,3:0:0,4:0:0";
-            string snapshot=step==4?"2;7;0;0;"+board+";"+LessonTrays[step]+",-":"1;7;0;0;"+board+";"+LessonTrays[step];
+            if(step==4)board="0:3:1,1:2:2,2:3:2,3:1:1,1:0:0,2:1:1,0:2:2,4:2:2,2:0:0,1:3:3,0:1:1,5:1:1,4:2:2,5:3:3,3:0:0,4:0:0";
+            string snapshot=step==4?"3;7;0;0;"+board+";"+LessonTrays[step]+",-":"1;7;0;0;"+board+";"+LessonTrays[step];
             if(!Game.TryLoad(snapshot,out var demo)){EndTutorial(false);return;}
             lesson=step;game=demo;over=false;source=hover=flash=moveTarget=-1;
             moving=completed=destinationBefore=null;moveTime=-10;
@@ -274,14 +274,21 @@ namespace Within.Presentation
         {
             if(s==Shape.Circle) return Mathf.Sqrt(x*x+y*y);
             if(s==Shape.Diamond)return Mathf.Abs(x)+Mathf.Abs(y);
-            if(s==Shape.Capsule){float a=Mathf.Abs(x),b=Mathf.Abs(y);if(a<=.45f*b/.55f)return b/.55f;return (a*a+b*b)/Mathf.Max(.00001f,.45f*a+Mathf.Sqrt(.2025f*a*a+.10f*(a*a+b*b)));}
-            if(s==Shape.Hexagon||s==Shape.Pentagon||s==Shape.Octagon)
+            if(s==Shape.Cross)
             {
-                int sides=s==Shape.Hexagon?6:s==Shape.Pentagon?5:8;
-                float angle=Mathf.Atan2(y,x)+Mathf.PI/2;
-                float sector=2*Mathf.PI/sides;
-                float local=Mathf.Repeat(angle+sector/2,sector)-sector/2;
-                return Mathf.Sqrt(x*x+y*y)*Mathf.Cos(local)/Mathf.Cos(Mathf.PI/sides);
+                float a=Mathf.Abs(x),b=Mathf.Abs(y);
+                return Mathf.Min(Mathf.Max(a,b/.38f),Mathf.Max(a/.38f,b));
+            }
+            if(s==Shape.Star)
+            {
+                // Radial intersection with one edge of a regular five-point star.
+                float angle=Mathf.Repeat(Mathf.Atan2(x,y),2*Mathf.PI/5);
+                float half=Mathf.PI/5;
+                float theta=angle<=half?angle:2*half-angle;
+                const float inner=.58f;
+                float radius=inner*Mathf.Sin(half)/
+                    (inner*Mathf.Sin(half-theta)+Mathf.Sin(theta));
+                return Mathf.Sqrt(x*x+y*y)/radius;
             }
             if(s==Shape.Square) { float a=Mathf.Abs(x),b=Mathf.Abs(y); return Mathf.Max(a,b)+.12f*Mathf.Max(0,Mathf.Min(a,b)-.85f*Mathf.Max(a,b)); }
             // Equilateral triangle with common centroid for every layer.
