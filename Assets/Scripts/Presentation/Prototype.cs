@@ -31,6 +31,13 @@ namespace Within.Presentation
         private Piece moving, completed, destinationBefore;
         private Vector2 moveStart;
         private long gain;
+        private float grabTime=-10,returnTime=-10,scoreTime=-10;
+        private Piece returning;
+        private int returnSlot=-1;
+        private bool returnTray;
+        private Vector2 returnStart;
+        private long scoreFrom,scoreTo;
+        private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f;
         private AudioSource audioSource;
         private AudioClip pickClip, mergeClip, clearClip;
         private bool sound = true, vibration = true;
@@ -366,6 +373,7 @@ namespace Within.Presentation
         {
             if(!Legal(i))return;
             long old=game.Score;
+            long visibleScore=DisplayedScore();
             var held=Held();
             var before=game.Board(i);
             var result=before==null?held:Piece.Join(held,before);
@@ -377,6 +385,7 @@ namespace Within.Presentation
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
                 moving=held;destinationBefore=before;completed=result.Complete?result:null;
                 gain=game.Score-old;
+                if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;}
                 if(refill)trayTime=Time.unscaledTime;
                 Play(completed!=null?clearClip:before!=null?mergeClip:pickClip);
                 if(completed!=null)
@@ -466,18 +475,18 @@ namespace Within.Presentation
             if(page!=Page.Play||game==null||over||(InLesson&&moveTarget>=0))return;
             if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))return;
             var pos=Logical(screen);
-            if(down && Time.unscaledTime-moveTime>=.20f)
+            if(down && Time.unscaledTime-moveTime>=MoveDuration+.20f && !ReturningNow())
             {
                 int t=Hit(pos,true),b=Hit(pos,false);
                 if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null){source=t;fromTray=true;}
                 else if(b>=0&&LessonSource(false,b)&&game.Board(b)!=null){source=b;fromTray=false;}
                 else return;
-                activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;Play(pickClip);
+                activeFinger=touch?0:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;returning=null;Play(pickClip);
             }
             if(source<0)return;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
-            if(up){Drop(hover);source=hover=activeFinger=-1;}
-            else if(!held){source=hover=activeFinger=-1;}
+            if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
+            else if(!held){BeginReturn();source=hover=activeFinger=-1;}
         }
         private TGraphic Pool<TGraphic>(List<TGraphic> list,ref int cursor) where TGraphic:Graphic
         {
@@ -531,41 +540,83 @@ namespace Within.Presentation
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
         }
+        private static float Ease(float t){t=Mathf.Clamp01(t);return 1-Mathf.Pow(1-t,3);}
+        private static float Bounce(float t)
+        {
+            t=Mathf.Clamp01(t);float v=t-1;return 1+2.25f*v*v*v+1.25f*v*v;
+        }
+        private bool ReturningNow()=>returning!=null && Time.unscaledTime-returnTime<ReturnDuration;
+        private void BeginReturn()
+        {
+            returning=Held();returnSlot=source;returnTray=fromTray;returnStart=pointer;returnTime=Time.unscaledTime;
+        }
+        private bool ReturningAt(bool tray,int slot)=>ReturningNow()&&returnTray==tray&&returnSlot==slot;
+        private void DrawReturn()
+        {
+            if(!ReturningNow()){returning=null;return;}
+            float t=Mathf.Clamp01((Time.unscaledTime-returnTime)/ReturnDuration);
+            var target=(returnTray?TrayRect(returnSlot):BoardRect(returnSlot)).center;
+            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),77*(1+.08f*(1-t))));
+        }
+        private void ResetFeel()
+        {
+            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=-10;
+            scoreFrom=scoreTo=game==null?0:game.Score;
+        }
+        private long DisplayedScore()
+        {
+            if(game==null)return 0;
+            if(scoreTo!=game.Score||Time.unscaledTime-scoreTime>=.48f)return game.Score;
+            double t=Ease((Time.unscaledTime-scoreTime)/.48f);
+            return scoreFrom+(long)((scoreTo-scoreFrom)*t);
+        }
         private static Rect Around(Vector2 center,float size)
         {return new Rect(center.x-size/2,center.y-size/2,size,size);}
         private void DrawMotion(Rect r)
         {
             float age=Time.unscaledTime-moveTime;
-            if(age<0.20f)
+            if(age<MoveDuration)
             {
-                float t=Mathf.Clamp01(age/0.20f);
-                t=1-Mathf.Pow(1-t,3);
+                float t=Mathf.Clamp01(age/MoveDuration),travel=Ease(t);
                 DrawPiece(destinationBefore,r);
-                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,t),77));
+                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),77*(1+.08f*(1-t))));
+                return;
             }
-            else if(completed!=null && age<0.85f)
+            float elapsed=age-MoveDuration;
+            if(completed==null)
             {
-                float t=age-0.20f;
-                if(t<0.20f)DrawPiece(completed,Around(r.center,77*(1-t/0.20f)));
-                float p=Mathf.Clamp01((t-0.12f)/0.53f);
-                if(t>=0.12f)
+                if(elapsed<.20f && moving!=null)
                 {
-                    for(int j=0;j<24;j++)
-                    {
-                        float angle=j*2.399963f;
-                        float distance=(25+j%5*7)*p;
-                        Vector2 pos=r.center+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*distance;
-                        Color col=Colors[j%4];col.a=1-p;
-                        Fill(Around(pos,6*(1-p)+1),col,panel);
-                    }
+                    float t=elapsed/.20f;
+                    DrawPiece(game.Board(moveTarget),Around(r.center,77*(1+.09f*Mathf.Sin(t*Mathf.PI)*(1-t))));
                 }
-                Label(new Rect(r.x-12,r.y+28-35*p,r.width+24,40),"+"+gain,heading,1-p);
+                return;
             }
+            if(age>=ClearDuration)return;
+            float burst=Mathf.Clamp01(elapsed/.55f);
+            if(elapsed<.18f)
+            {
+                float t=elapsed/.18f;
+                DrawPiece(completed,Around(r.center,77*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
+            }
+            // Small, muted fragments and a soft halo rather than a full-screen flash.
+            float p=Ease(burst);
+            Color halo=Colors[completed.Outer];halo.a=.17f*(1-burst);
+            Fill(Around(r.center,65+65*p),halo,glow);
+            for(int j=0;j<20;j++)
+            {
+                float angle=j*2.399963f;
+                float distance=(22+j%5*7)*p;
+                Vector2 pos=r.center+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*distance;
+                Color col=Colors[j%4];col.a=(1-burst)*(1-burst)*.9f;
+                Rounded(Around(pos,2+5*(1-burst)),col);
+            }
+            Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
         private TypeStyle TextStyle(int size,Color color,bool bold=false)=>new TypeStyle{size=size,color=color,bold=bold};
         private void Navigate(Page next)
         {
-            source=hover=activeFinger=-1;page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
+            source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
         }
         private void Rounded(Rect r,Color color)
         {
@@ -723,11 +774,12 @@ namespace Within.Presentation
             Label(new Rect(18,9,125,36),"innest",heading);
             Card(new Rect(20,54,320,99),Surface);
             Label(new Rect(29,60,162,20),T("SCORE","СЧЁТ"),smallCaps);
-            Label(new Rect(28,78,164,62),game.Score.ToString("N0"),scoreStyle);
+            float scorePulse=1+.065f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.48f));
+            Label(new Rect(28,78-3*(scorePulse-1),164,62),DisplayedScore().ToString("N0"),TextStyle(Mathf.RoundToInt(scoreStyle.size*scorePulse),Ink,true));
             Rounded(new Rect(199,66,1,74),Edge);
             Label(new Rect(204,64,126,22),InLesson?T("LESSON","УРОК"):T("BEST","РЕКОРД"),smallCaps);
             Label(new Rect(204,86,126,37),InLesson?(lesson+1)+"/5":best.ToString("N0"),metric);
-            if(game.Combo>0)Label(new Rect(204,122,126,23),"×"+game.Combo,comboStyle);
+            if(game.Combo>0){float pulse=1+.20f*Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-scoreTime)/.45f));Label(new Rect(204,122,126,23),"×"+game.Combo,TextStyle(Mathf.RoundToInt(comboStyle.size*pulse),comboStyle.color,true));}
             Card(new Rect(12,166,336,336),new Color32(44,57,73,255));
             for(int i=0;i<Game.BoardSize;i++)
             {
@@ -736,12 +788,12 @@ namespace Within.Presentation
                 
                 if(hover==i && Legal(i)){Rounded(r,Accent);Rounded(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(64,110,109,255));}
                 var p=game.Board(i);
-                if(p!=null && (fromTray||source!=i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=0.20f)) DrawPiece(p,r);
+                if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(hover==i && Legal(i)&&p!=null)DrawPiece(Piece.Join(Held(),p),r,0.65f);
                 if(flash==i)
                 {
                     float f=1-(Time.unscaledTime-flashTime)/0.5f;
-                    if(f>0)Fill(r,new Color(.47f,.80f,.69f,f*.32f),panel);
+                    if(f>0)Fill(r,new Color(.47f,.80f,.69f,f*.13f),panel);
                 }
             }
             if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
@@ -750,11 +802,12 @@ namespace Within.Presentation
             {
                 Rect r=TrayRect(i);
                 float appear=Mathf.Clamp01((Time.unscaledTime-trayTime-i*0.045f)/0.24f);
-                if(!fromTray||source!=i)DrawPiece(game.Tray(i),Around(r.center,77*(0.6f+0.4f*appear)),appear);
+                if((!fromTray||source!=i)&&!ReturningAt(true,i))DrawPiece(game.Tray(i),Around(r.center,77*(0.65f+.35f*Bounce(appear))),appear);
             }
             if(InLesson)Label(new Rect(0,620,360,26),LessonHint(),caption);
             LessonGuide();
-            if(Held()!=null)DrawPiece(Held(),Around(pointer,77));
+            DrawReturn();
+            if(Held()!=null)DrawPiece(Held(),Around(pointer,77*(1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f))));
             
             FinishFrame();
         }
@@ -777,7 +830,7 @@ namespace Within.Presentation
             foreach(var t in sprites)if(t!=null)Destroy(t);
             foreach(var clip in new[]{pickClip,mergeClip,clearClip})if(clip!=null)Destroy(clip);
         }
-        private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;clickedButton=-1;Persist();}}
-        private void OnApplicationPause(bool paused){if(paused){source=hover=activeFinger=-1;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
+        private void OnApplicationFocus(bool focus){if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();}}
+        private void OnApplicationPause(bool paused){if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(page==Page.Play&&!over&&!InLesson)Navigate(Page.Pause);}}
     }
 }
