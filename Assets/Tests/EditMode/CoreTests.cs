@@ -72,8 +72,6 @@ public class CoreTests
         Assert.IsTrue(restored.Move(true,1,1));
         Assert.IsTrue(original.Move(true,2,2));
         Assert.IsTrue(restored.Move(true,2,2));
-        Assert.IsTrue(original.Move(true,3,3));
-        Assert.IsTrue(restored.Move(true,3,3));
         Assert.AreEqual(original.Save(),restored.Save());
     }
     [TestCase("")]
@@ -90,11 +88,10 @@ public class CoreTests
     {
         Assert.IsTrue(Game.TryLoad("1;7;100;0;-,-,-,-,0:1:1,-,-,-,-;0:0:0,1:3:3,2:2:2",out var game));
         Assert.AreEqual(16,Game.BoardSize);
-        Assert.AreEqual(4,Game.TraySize);
+        Assert.AreEqual(3,Game.TraySize);
         Assert.AreEqual(100,game.Score);
         Assert.IsNotNull(game.Board(5));
-        Assert.IsNull(game.Tray(3));
-        Assert.IsTrue(game.Save().StartsWith("4;"));
+        Assert.IsTrue(game.Save().StartsWith("6;"));
     }
     [TestCase(0,3)]
     [TestCase(499,3)]
@@ -153,13 +150,13 @@ public class CoreTests
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
         b[0]="0:3:2";b[1]="0:1:0";
-        Assert.IsTrue(Game.TryLoad("3;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0,2:0:0",out var g));
+        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0",out var g));
         Assert.IsFalse(g.IsOver);Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(100,g.Score);Assert.IsNull(g.Board(1));Assert.IsNull(g.Board(0));
     }
     [Test] public void FullBoardWithoutMergeIsOver()
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
-        Assert.IsTrue(Game.TryLoad("3;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0,2:0:0",out var g));
+        Assert.IsTrue(Game.TryLoad("6;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0,2:0:0",out var g));
         Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(true,0,0));Assert.AreEqual(before,g.Save());
     }
     [Test] public void ScoreSaturatesInsteadOfOverflowing()
@@ -271,7 +268,7 @@ public class CoreTests
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,1);
         var tray=SmartGenerator.Generate(board,()=>60u,3500,false);
-        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),430);
+        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),330);
     }
 
     [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
@@ -283,19 +280,36 @@ public class CoreTests
         Assert.IsTrue(g.Move(true,2,1));Assert.AreEqual(130,g.Score);
         Assert.IsNull(g.Board(1));
     }
-    [Test] public void RecoveryDrawCanCompleteFourStacks()
+    [Test] public void RecoveryDrawCanCompleteThreeStacks()
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<8;i++)board[i]=new Piece(Shape.Cross,3,1);
         var tray=SmartGenerator.Generate(board,()=>0u,3500,false);
         foreach(var p in tray)Assert.IsTrue(Piece.CanJoin(board[0],p));
-        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),430);
+        Assert.GreaterOrEqual(SmartGenerator.Evaluate(board,tray),330);
     }
-    [Test] public void AssistedOpeningOffersCompleteStack()
+    [Test] public void AssistedOpeningOffersThreeCompatibleLayers()
     {
         var tray=SmartGenerator.Generate(new Piece[Game.BoardSize],()=>0u,0,true);
         var layers=new System.Collections.Generic.HashSet<int>();
         foreach(var p in tray){Assert.AreEqual(tray[0].Shape,p.Shape);layers.Add(p.Outer);}
-        Assert.AreEqual(4,layers.Count);
+        Assert.AreEqual(3,layers.Count);
+    }
+
+    [Test] public void FourPieceSaveMigratesWithoutLosingExtraPiece()
+    {
+        var b=new string[16];for(int i=0;i<b.Length;i++)b[i]="-";
+        Assert.IsTrue(Game.TryLoad("4;42;100;0;"+string.Join(",",b)+";0:0:0,1:1:1,2:2:2,0:3:3;1",out var g));
+        Assert.AreEqual(100,g.Score);Assert.IsTrue(g.RiskySession);
+        Assert.AreEqual("0:3:3",g.Board(0).ToString());
+        Assert.AreEqual("2:2:2",g.Tray(2).ToString());
+    }
+    [Test] public void FiveByFiveSaveMigratesWhenPiecesFit()
+    {
+        var b=new string[25];for(int i=0;i<b.Length;i++)b[i]="-";
+        b[24]="0:3:3";b[6]="1:1:1";
+        Assert.IsTrue(Game.TryLoad("5;42;100;0;"+string.Join(",",b)+";0:0:0,1:1:1,2:2:2,-;0",out var g));
+        Assert.AreEqual("1:1:1",g.Board(5).ToString());
+        Assert.AreEqual("0:3:3",g.Board(0).ToString());
     }
 }
