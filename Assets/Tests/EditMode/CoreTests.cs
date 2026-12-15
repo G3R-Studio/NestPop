@@ -180,11 +180,11 @@ public class CoreTests
 
     [Test] public void GameplayThemesShuffleWithoutAdjacentRepeats()
     {
-        long[] thresholds={15,35,60,90,125,165,205,245,285,325};
+        long[] thresholds={6,14,24,36,50,66,82,98,114,130};
         for(uint seed=1;seed<=20;seed++)
         {
             var seen=new System.Collections.Generic.HashSet<int>();
-            Assert.AreEqual(0,GameplayThemeCycle.Index(14,true,seed));
+            Assert.AreEqual(0,GameplayThemeCycle.Index(5,true,seed));
             for(int i=0;i<9;i++)
             {
                 long clears=thresholds[i];
@@ -195,7 +195,7 @@ public class CoreTests
                 Assert.AreEqual(0,GameplayThemeCycle.Index(clears,false,seed));
                 Assert.AreEqual(i+1,GameplayThemeCycle.Stage(clears));
             }
-            Assert.AreEqual(GameplayThemeCycle.Index(15,true,seed),GameplayThemeCycle.Index(325,true,seed));
+            Assert.AreEqual(GameplayThemeCycle.Index(6,true,seed),GameplayThemeCycle.Index(130,true,seed));
         }
     }
     [Test] public void GameplayThemeSelectionHandlesClearLimits()

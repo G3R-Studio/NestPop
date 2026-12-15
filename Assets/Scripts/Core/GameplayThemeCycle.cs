@@ -4,11 +4,11 @@ namespace Within.Core
     public static class GameplayThemeCycle
     {
         public const int Count=10;
-        private static readonly int[] Thresholds={15,35,60,90,125};
+        private static readonly int[] Thresholds={6,14,24,36,50};
         public static long Stage(long clears)
         {
             for(int i=0;i<Thresholds.Length;i++)if(clears<Thresholds[i])return i;
-            return 5+(clears-125)/40;
+            return 5+(clears-50)/16;
         }
         public static int Index(long clears,bool automatic,uint seed=1)
         {
