@@ -19,7 +19,7 @@ Shader "INNEST/UI/LiquidGlass"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 2.0
+            #pragma target 3.0
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _BackgroundRect, _PanelSize, _Optics;
