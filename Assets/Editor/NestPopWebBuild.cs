@@ -73,9 +73,7 @@ namespace Within.Editor
                 PlayerSettings.SetIl2CppCodeGeneration(web,Il2CppCodeGeneration.OptimizeSize);
                 PlayerSettings.SetManagedStrippingLevel(web,ManagedStrippingLevel.High);
                 // The Web module is optional on Android-only editor installations.
-                var webSettings=AppDomain.CurrentDomain.GetAssemblies()
-                    .Select(assembly=>assembly.GetType("UnityEditor.WebGL.UserBuildSettings",false))
-                    .FirstOrDefault(type=>type!=null);
+                var webSettings=Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions",false);
                 var optimization=webSettings?.GetProperty("codeOptimization",System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Static);
                 if(optimization!=null && optimization.CanWrite && optimization.PropertyType.IsEnum &&
                     Enum.GetNames(optimization.PropertyType).Contains("DiskSizeLTO"))
