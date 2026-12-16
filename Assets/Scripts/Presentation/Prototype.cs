@@ -522,14 +522,14 @@ namespace Within.Presentation
         private static readonly string[] LessonBoards={
             "-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-",
             "-,-,-,-,-,0:1:1,-,-,-,-,-,-,-,-,-,-",
-            "1:3:2,-,-,-,-,1:1:0,-,-,-,-,-,-,-,-,-,-",
+            "-,-,-,-,-,1:1:0,-,-,-,-,-,-,-,-,-,-",
             "-,-,-,-,-,2:3:1,-,-,-,-,-,-,-,-,-,-",
             "0:3:1,1:2:2,2:3:2,3:1:1,1:0:0,2:1:1,0:2:2,4:2:2,2:0:0,1:3:3,0:1:1,5:1:1,4:2:2,5:3:3,3:0:0,4:0:0"
         };
         private static readonly string[] LessonTrays={
             "0:3:3,1:2:2,2:1:1",
             "0:0:0,1:3:3,2:2:2",
-            "0:1:1,2:2:2,0:0:0",
+            "1:2:2,2:2:2,0:0:0",
             "2:0:0,1:1:1,0:2:2",
             "0:0:0,1:1:1,2:2:2"
         };
@@ -564,20 +564,19 @@ namespace Within.Presentation
             {
                 case 0:return T("Drag the blue ring to the highlighted cell","Перетащи синее кольцо в выделенную клетку");
                 case 1:return T("Put the small core inside the ring","Вложи ядро внутрь кольца");
-                case 2:return T("Merge the two stacks","Объедини две конструкции");
+                case 2:return T("Add a layer from the tray; placed pieces stay fixed","Добавь слой из лотка. Фигуры на поле неподвижны");
                 case 3:return T("Complete all four layers","Собери четыре слоя");
                 default:return T("Free space on the full board","Освободи место на полном поле");
             }
         }
-        private bool LessonSource(bool tray,int i)=>!InLesson||(lesson==2?!tray&&i==0:tray&&i==0);
+        private bool LessonSource(bool tray,int i)=>tray&&(!InLesson||i==0);
         private void LessonGuide()
         {
             if(!InLesson)return;
-            var a=lesson==2?BoardRect(0):TrayRect(0);
+            var a=TrayRect(0);
             var b=BoardRect(LessonTarget(lesson));
             float pulse=.35f+.25f*Mathf.Sin(Time.unscaledTime*5);
-            if(lesson==2)Fill(a,new Color(.4f,.7f,1,pulse),panel);
-            else Fill(Around(a.center,76),new Color(.4f,.7f,1,pulse),glow);
+            Fill(Around(a.center,76),new Color(.4f,.7f,1,pulse),glow);
             Fill(b,new Color(.35f,1,.75f,pulse),panel);
             if(source<0)
             {
@@ -947,12 +946,9 @@ namespace Within.Presentation
             var pos=Logical(screen);
             if(down && source<0)
             {
-                int t=Hit(pos,true),b=Hit(pos,false);
+                int t=Hit(pos,true);
                 if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null){source=t;fromTray=true;}
-                else if(b>=0&&LessonSource(false,b)&&game.CanMoveBoard(b)){source=b;fromTray=false;}
                 else return;
-                // Finish only an animation that conflicts with the newly grabbed piece.
-                if(!fromTray && source==moveTarget && completed==null)moveTime=-10;
                 if(ReturningAt(fromTray,source))returning=null;
                 activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
