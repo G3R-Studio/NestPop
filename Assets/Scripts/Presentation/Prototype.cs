@@ -142,6 +142,33 @@ namespace Within.Presentation
         private static extern void NestPopMenuReady();
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern double NestPopWasmHeapBytes();
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void NestPopGraphicsInfo();
+        private readonly float[] frameSamples=new float[4096];
+        private int frameCount,slowFrames,verySlowFrames,redrawnFrames;
+        private double frameWindow,frameLast;
+        private Page measuredPage;
+        private void SampleWebFrame()
+        {
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(!bootReady||appPaused||!Application.isFocused||frameLast==0||measuredPage!=page||now-frameLast>1)
+            {
+                frameCount=slowFrames=verySlowFrames=redrawnFrames=0;
+                frameWindow=frameLast=now;measuredPage=page;return;
+            }
+            float ms=(float)((now-frameLast)*1000);frameLast=now;
+            if(frameCount<frameSamples.Length)frameSamples[frameCount++]=ms;
+            if(ms>33.333f)slowFrames++;
+            if(ms>50f)verySlowFrames++;
+            double elapsed=now-frameWindow;
+            if(elapsed<10)return;
+            System.Array.Sort(frameSamples,0,frameCount);
+            float p95=frameSamples[Mathf.Clamp(Mathf.CeilToInt(frameCount*.95f)-1,0,frameCount-1)];
+            Debug.Log("[NestPop Frames] "+page+" | FPS: "+(frameCount/elapsed).ToString("F1")+
+                " | p95: "+p95.ToString("F1")+" ms | max: "+frameSamples[frameCount-1].ToString("F1")+
+                " ms | >33ms: "+slowFrames+" | >50ms: "+verySlowFrames+" | UI redraws: "+redrawnFrames);
+            frameCount=slowFrames=verySlowFrames=redrawnFrames=0;frameWindow=now;
+        }
 #endif
         private double perfStart;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -445,12 +472,14 @@ namespace Within.Presentation
             Perf("Main menu ready",perfStart);
 #if UNITY_WEBGL && !UNITY_EDITOR
             ReportWebMemory("Main menu");
+            NestPopGraphicsInfo();
             NestPopMenuReady();
 #endif
         }
         private void Update()
         {
             #if UNITY_WEBGL && !UNITY_EDITOR
+            SampleWebFrame();
             if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
             #endif
             if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
@@ -865,8 +894,10 @@ namespace Within.Presentation
             float w=Mathf.Max(1,Screen.width),h=Mathf.Max(1,Screen.height);
             float unit=Mathf.Min(w/360f,h/660f);
             float tile=Mathf.Max(1,340f*unit);
-            grainLayer.uvRect=new Rect(0,0,w/128f,h/128f);
-            patternLayer.uvRect=new Rect(.08f,.12f,w/tile,h/tile);
+            var grainUV=new Rect(0,0,w/128f,h/128f);
+            var patternUV=new Rect(.08f,.12f,w/tile,h/tile);
+            if(grainLayer.uvRect!=grainUV)grainLayer.uvRect=grainUV;
+            if(patternLayer.uvRect!=patternUV)patternLayer.uvRect=patternUV;
             grainLayer.color=new Color(1,1,1,.028f*strength);
             // Keep the playfield free of decorative shapes; retain grain and ambient lighting.
             patternLayer.enabled=visible&&!play;
@@ -877,8 +908,9 @@ namespace Within.Presentation
             warm.a=.115f*strength;cool.a=.09f*strength;
             lightWarm.color=warm;lightCool.color=cool;
             float diameter=Mathf.Max(w,h)*1.12f;
-            lightWarm.rectTransform.sizeDelta=new Vector2(diameter,diameter);
-            lightCool.rectTransform.sizeDelta=new Vector2(diameter,diameter);
+            var lightSize=new Vector2(diameter,diameter);
+            if(lightWarm.rectTransform.sizeDelta!=lightSize)lightWarm.rectTransform.sizeDelta=lightSize;
+            if(lightCool.rectTransform.sizeDelta!=lightSize)lightCool.rectTransform.sizeDelta=lightSize;
             lightWarm.rectTransform.anchoredPosition=new Vector2(w*(-.27f+.08f*Mathf.Sin(t*.19f)),h*(.31f+.065f*Mathf.Cos(t*.16f)));
             lightCool.rectTransform.anchoredPosition=new Vector2(w*(.32f+.07f*Mathf.Cos(t*.14f)),h*(-.34f+.06f*Mathf.Sin(t*.18f)));
         }
@@ -2377,6 +2409,9 @@ namespace Within.Presentation
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            redrawnFrames++;
+#endif
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
             pageGroup.alpha=.84f+.16f*age;
