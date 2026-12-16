@@ -96,7 +96,7 @@ namespace Within.Presentation
         private readonly AudioClip[] mergeClips=new AudioClip[6];
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash }
+        private enum Page { Home, Play, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash, NestXO }
         private Page page=Page.Home, confirmReturn=Page.Home;
         private bool settingsOpen, drawingSettings;
         private int settingsFirstButton=int.MaxValue;
@@ -157,7 +157,7 @@ namespace Within.Presentation
                 case Page.ConfirmNew:Navigate(confirmReturn);break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
-                case Page.Modes:case Page.Achievements:Navigate(Page.Home);break;
+                case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
@@ -311,6 +311,7 @@ namespace Within.Presentation
                 if(sprintSaveClock>=5f&&source<0){sprintSaveClock=0;Persist(false);}
             }
             if(page==Page.Play&&!InLesson&&!over&&!appPaused&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
+            if(page==Page.NestXO){TickNestXO();return;}
             HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
@@ -1298,10 +1299,12 @@ namespace Within.Presentation
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
-        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false)
+        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false,bool invisible=false)
         {
             Color buttonFace=face??(primary?Accent:drawingSettings&&page==Page.Play?GameplaySettingsButtonColor():ButtonColor);
             // One raised button style across every page, including compact icon buttons.
+            if(!invisible)
+            {
             float depth=Mathf.Clamp(r.height*.055f,2f,3f);
             Rounded(new Rect(r.x,r.y+depth+1f,r.width,r.height),
                 new Color(.10f,.06f,.05f,.24f*buttonFace.a),.85f);
@@ -1312,6 +1315,7 @@ namespace Within.Presentation
             Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
             if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
+            }
             int id=buttonCursor++;
             Button button;
             if(id==uiButtons.Count)
@@ -1381,7 +1385,111 @@ namespace Within.Presentation
             const string subtitle="Studio";
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
+            var hintColor=new Color32(255,209,75,255);
+            Label(new Rect(207,638,85,18),T("*click*","*нажми*"),TextStyle(12,hintColor,true));
+            texts[textCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,12);
+            if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
+
+        // Independent, session-only Easter egg: each side keeps its three newest marks.
+        private readonly int[] xoBoard=new int[9];
+        private readonly List<int> xoPlayer=new List<int>(3),xoBot=new List<int>(3);
+        private static readonly int[,] XoLines={{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
+        private int xoWins,xoLosses,xoWinner,xoMoves;
+        private float xoBotAt=-1;
+        private bool xoBotPending;
+        private void ResetNestXO()
+        {
+            System.Array.Clear(xoBoard,0,9);xoPlayer.Clear();xoBot.Clear();
+            xoWinner=0;xoMoves=0;xoBotPending=false;xoBotAt=-1;redraw=true;
+        }
+        private static bool XoWon(int[] board,int side)
+        {
+            for(int i=0;i<8;i++)
+                if(board[XoLines[i,0]]==side&&board[XoLines[i,1]]==side&&board[XoLines[i,2]]==side)return true;
+            return false;
+        }
+        private static void XoPlace(int[] board,List<int> order,int cell,int side)
+        {
+            if(order.Count==3){board[order[0]]=0;order.RemoveAt(0);}
+            board[cell]=side;order.Add(cell);
+        }
+        private void XoMove(int cell,int side)
+        {
+            if(xoBoard[cell]!=0||xoWinner!=0)return;
+            XoPlace(xoBoard,side==1?xoPlayer:xoBot,cell,side);xoMoves++;
+            if(XoWon(xoBoard,side)){xoWinner=side;if(side==1)xoWins++;else xoLosses++;}
+            redraw=true;
+        }
+        private int XoChoose()
+        {
+            // Prefer a win, then avoid every immediate player win when possible.
+            int bestValue=int.MinValue;var choices=new List<int>();
+            for(int i=0;i<9;i++)
+            {
+                if(xoBoard[i]!=0)continue;
+                var board=(int[])xoBoard.Clone();
+                XoPlace(board,new List<int>(xoBot),i,2);
+                int value=i==4?3:i%2==0?2:1;
+                if(XoWon(board,2))value+=1000;
+                else for(int j=0;j<9;j++)
+                {
+                    if(board[j]!=0)continue;
+                    var reply=(int[])board.Clone();
+                    XoPlace(reply,new List<int>(xoPlayer),j,1);
+                    if(XoWon(reply,1))value-=100;
+                }
+                if(value>bestValue){choices.Clear();bestValue=value;}
+                if(value==bestValue)choices.Add(i);
+            }
+            return choices.Count==0?-1:choices[UnityEngine.Random.Range(0,choices.Count)];
+        }
+        private void TickNestXO()
+        {
+            if(!xoBotPending||Time.unscaledTime<xoBotAt)return;
+            xoBotPending=false;int cell=XoChoose();if(cell>=0)XoMove(cell,2);redraw=true;
+        }
+        private void DrawNestXO()
+        {
+            Color pink=new Color32(255,112,161,255),blue=new Color32(63,206,244,255),gold=new Color32(255,209,75,255);
+            Label(new Rect(0,28,360,27),T("G3R STUDIO  ·  SECRET GAME","G3R STUDIO  ·  ПАСХАЛКА"),TextStyle(12,gold,true));
+            Label(new Rect(35,65,194,65),"NEST",TextStyle(49,Accent,FontWeight.Black));
+            Label(new Rect(222,65,100,65),"XO",TextStyle(49,pink,FontWeight.Black));
+            Label(new Rect(15,133,330,24),T("Endless tic-tac-toe","Бесконечные крестики-нолики"),heading);
+            Card(new Rect(36,174,140,61),Surface);Card(new Rect(184,174,140,61),Surface);
+            Label(new Rect(36,178,140,20),T("YOU","ТЫ"),TextStyle(12,Accent,true));
+            Label(new Rect(36,198,140,31),Number(xoWins),TextStyle(26,Ink,true));
+            Label(new Rect(184,178,140,20),T("BOT","БОТ"),TextStyle(12,pink,true));
+            Label(new Rect(184,198,140,31),Number(xoLosses),TextStyle(26,Ink,true));
+            string status=xoWinner==1?T("You win!","Ты победил!"):xoWinner==2?T("Bot wins!","Бот победил!"):xoBotPending?T("Bot is thinking...","Бот думает..."):T("Your turn","Твой ход");
+            Label(new Rect(15,244,330,30),status,TextStyle(21,xoWinner==2?pink:Accent,true));
+            Rounded(new Rect(36,285,288,288),Surface,.85f,Relief.Recessed);
+            for(int i=0;i<9;i++)
+            {
+                var r=new Rect(45+(i%3)*92,294+(i/3)*92,86,86);
+                Rounded(r,ButtonColor,.85f,Relief.Raised);
+                int mark=xoBoard[i];
+                bool oldest=xoWinner==0&&((mark==1&&xoPlayer.Count==3&&xoPlayer[0]==i)||(mark==2&&xoBot.Count==3&&xoBot[0]==i));
+                if(mark!=0)
+                {
+                    Color tint=mark==1?blue:pink;
+                    Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,new Color(.20f,.10f,.10f,.8f),FontWeight.Black));
+                    Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black),oldest?.52f:1f);
+                    if(oldest)Label(new Rect(r.x+60,r.y+4,20,18),"*",TextStyle(15,gold,true));
+                }
+                if(Action(r,"",silent:true,invisible:true)&&mark==0&&!xoBotPending&&xoWinner==0)
+                {
+                    XoMove(i,1);Play(placeClip);
+                    if(xoWinner==0){xoBotPending=true;xoBotAt=Time.unscaledTime+.32f;}
+                    // Stop drawing after a state change; the following frame refreshes all cells.
+                    return;
+                }
+            }
+            Label(new Rect(18,575,324,20),T("Your oldest mark fades before the fourth.","Четвёртый знак заменяет самый старый."),TextStyle(11,Muted));
+            if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15))ResetNestXO();
+            if(Action(new Rect(184,603,140,42),T("Back","Назад"),false,null,15))Navigate(Page.Home);
+        }
+
         private void DrawStudioWordmark(float time)
         {
             // Independent, flat studio identity: the signature gold 3 is part of the name.
@@ -1549,6 +1657,7 @@ namespace Within.Presentation
                 DrawStudioFooter();
                 return;
             }
+            if(page==Page.NestXO){DrawNestXO();return;}
             if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);
             else if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
             if(page==Page.Modes)
