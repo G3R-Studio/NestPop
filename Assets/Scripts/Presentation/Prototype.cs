@@ -166,6 +166,8 @@ namespace Within.Presentation
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
         private Texture2D panel, glow, gear, menuGradient, closeIcon;
+        private Texture2D atmosphereGrain, atmospherePattern;
+        private RawImage grainLayer, patternLayer, lightWarm, lightCool;
         private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
@@ -226,6 +228,7 @@ namespace Within.Presentation
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=MakeMenuGradient();closeIcon=MakeCloseIcon();
+            atmosphereGrain=MakeAtmosphereGrain();atmospherePattern=MakeAtmospherePattern();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -241,6 +244,7 @@ namespace Within.Presentation
         }
         private void RefreshDragBeforeRender()
         {
+            UpdateAtmosphere(Time.unscaledTime);
             // Animate the hint independently of the throttled menu redraw and pixel snapping.
             if(page==Page.Home&&studioHintTransform!=null&&studioHintTransform.gameObject.activeInHierarchy)
                 UpdateStudioHintMotion();
@@ -620,6 +624,95 @@ namespace Within.Presentation
             }
             t.SetPixels(pixels);t.Apply(false,true);return t;
         }
+        // Small reusable procedural textures; no external assets or per-frame allocations.
+        private static Texture2D MakeAtmosphereGrain()
+        {
+            const int n=128;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Repeat;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            uint seed=0x9E3779B9u;
+            for(int i=0;i<pixels.Length;i++)
+            {
+                seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+                byte shade=(byte)((seed&1u)==0?0:255);
+                pixels[i]=new Color32(shade,shade,shade,(byte)(70+(seed>>8)%150));
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
+        }
+        private static Texture2D MakeAtmospherePattern()
+        {
+            const int n=512;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,true);
+            t.wrapMode=TextureWrapMode.Repeat;t.filterMode=FilterMode.Trilinear;
+            var pixels=new Color32[n*n];
+            var centers=new[]{new Vector2(105,115),new Vector2(365,95),new Vector2(250,300),new Vector2(485,405),new Vector2(25,395),new Vector2(140,480)};
+            for(int k=0;k<centers.Length;k++)
+            {
+                var polygon=ShapePolygon((Shape)k);
+                Vector2[] edges=null;float[] inverse=null;
+                if(polygon!=null)
+                {
+                    edges=new Vector2[polygon.Length];inverse=new float[polygon.Length];
+                    for(int i=0,j=polygon.Length-1;i<polygon.Length;j=i++)
+                    {edges[i]=polygon[i]-polygon[j];inverse[i]=1f/edges[i].sqrMagnitude;}
+                }
+                float radius=k%2==0?48f:38f;
+                int extent=Mathf.CeilToInt(radius+3);
+                for(int y=-extent;y<=extent;y++)for(int x=-extent;x<=extent;x++)
+                {
+                    var p=new Vector2(x+.5f,y+.5f)/radius;
+                    float d=100f;
+                    for(int ring=0;ring<3;ring++)
+                    {
+                        float r=1f-ring*.29f;
+                        var q=p/r;
+                        float sd=polygon==null?q.magnitude-1f:PolygonSdf(q,polygon,edges,inverse);
+                        d=Mathf.Min(d,Mathf.Abs(sd)*r*radius);
+                    }
+                    byte alpha=(byte)Mathf.RoundToInt(255*Mathf.Clamp01(1.7f-d));
+                    int px=((int)centers[k].x+x+n)%n,py=((int)centers[k].y+y+n)%n;
+                    int index=py*n+px;
+                    if(alpha>pixels[index].a)pixels[index]=new Color32(255,255,255,alpha);
+                }
+            }
+            t.SetPixels32(pixels);t.Apply(true,true);return t;
+        }
+        private static RawImage AtmosphereLayer(Transform parent,string name,Texture texture,bool stretch)
+        {
+            var obj=new GameObject(name,typeof(RectTransform),typeof(RawImage));
+            obj.transform.SetParent(parent,false);
+            var rect=(RectTransform)obj.transform;
+            rect.anchorMin=stretch?Vector2.zero:new Vector2(.5f,.5f);
+            rect.anchorMax=stretch?Vector2.one:new Vector2(.5f,.5f);
+            rect.offsetMin=rect.offsetMax=Vector2.zero;
+            var image=obj.GetComponent<RawImage>();image.texture=texture;image.raycastTarget=false;
+            return image;
+        }
+        private void UpdateAtmosphere(float now)
+        {
+            if(grainLayer==null)return;
+            bool play=page==Page.Play;
+            bool visible=page!=Page.Studio&&page!=Page.Splash;
+            float strength=visible?(play?.65f:1f):0f;
+            float w=Mathf.Max(1,Screen.width),h=Mathf.Max(1,Screen.height);
+            float unit=Mathf.Min(w/360f,h/660f);
+            float tile=Mathf.Max(1,340f*unit);
+            grainLayer.uvRect=new Rect(0,0,w/128f,h/128f);
+            patternLayer.uvRect=new Rect(.08f,.12f,w/tile,h/tile);
+            grainLayer.color=new Color(1,1,1,.028f*strength);
+            patternLayer.color=new Color(1,1,1,.045f*strength);
+            float t=reducedEffects?0f:now;
+            Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(1f,.77f,.52f);
+            Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.83f,.47f,.48f);
+            warm.a=.115f*strength;cool.a=.09f*strength;
+            lightWarm.color=warm;lightCool.color=cool;
+            float diameter=Mathf.Max(w,h)*1.12f;
+            lightWarm.rectTransform.sizeDelta=new Vector2(diameter,diameter);
+            lightCool.rectTransform.sizeDelta=new Vector2(diameter,diameter);
+            lightWarm.rectTransform.anchoredPosition=new Vector2(w*(-.27f+.08f*Mathf.Sin(t*.19f)),h*(.31f+.065f*Mathf.Cos(t*.16f)));
+            lightCool.rectTransform.anchoredPosition=new Vector2(w*(.32f+.07f*Mathf.Cos(t*.14f)),h*(-.34f+.06f*Mathf.Sin(t*.18f)));
+        }
         private static Texture2D LoadIcon(string name)
         {
             var texture=Resources.Load<Texture2D>("UI/Icons/ic_"+name+"_fill");
@@ -889,6 +982,11 @@ namespace Within.Presentation
             bg.transform.SetParent(obj.transform,false);
             var br=(RectTransform)bg.transform;br.anchorMin=Vector2.zero;br.anchorMax=Vector2.one;br.offsetMin=br.offsetMax=Vector2.zero;
             var bi=bg.GetComponent<RawImage>();bi.texture=Texture2D.whiteTexture;bi.color=GameplayPalettes[0].background;bi.raycastTarget=false;backgroundImage=bi;
+            lightWarm=AtmosphereLayer(obj.transform,"Ambient warm light",glow,false);
+            lightCool=AtmosphereLayer(obj.transform,"Ambient cool light",glow,false);
+            patternLayer=AtmosphereLayer(obj.transform,"Nested shape pattern",atmospherePattern,true);
+            grainLayer=AtmosphereLayer(obj.transform,"Fine grain",atmosphereGrain,true);
+            UpdateAtmosphere(0);
             var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup));
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
@@ -2213,6 +2311,8 @@ namespace Within.Presentation
 
 
             if(menuGradient!=null)Destroy(menuGradient);
+            if(atmosphereGrain!=null)Destroy(atmosphereGrain);
+            if(atmospherePattern!=null)Destroy(atmospherePattern);
             if(closeIcon!=null)Destroy(closeIcon);
             if(panel!=null)Destroy(panel);
             if(glow!=null)Destroy(glow);
