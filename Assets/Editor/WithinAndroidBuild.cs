@@ -67,7 +67,6 @@ namespace Within.Editor
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             InnestBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
-            Debug.Log("Nest Pop Android settings applied. Existing signing configuration preserved.");
         }
 
         private static void ValidateReleaseSigning()
@@ -153,7 +152,6 @@ namespace Within.Editor
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
             string output=Path.GetFullPath(bundle?BundleOutput:Output);
             string format=bundle?"AAB":"APK";
-            Debug.Log("Nest Pop: starting Android build to "+output);
             PrepareOutput(output);
             BuildReport report;
             bool previousBundle=EditorUserBuildSettings.buildAppBundle;
@@ -187,7 +185,6 @@ namespace Within.Editor
                 foreach(string dir in Directory.GetDirectories(Path.GetDirectoryName(output),"NestPop*_BurstDebugInformation_DoNotShip"))Directory.Delete(dir,true);
                 if(File.Exists(output+".idsig"))File.Delete(output+".idsig");
             }
-            Debug.Log("Nest Pop "+format+": " + Path.GetFullPath(output) + " (" + report.summary.totalSize + " bytes)");
         }
     }
 }

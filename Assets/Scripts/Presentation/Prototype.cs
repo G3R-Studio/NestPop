@@ -141,84 +141,30 @@ namespace Within.Presentation
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void NestPopMenuReady();
         [System.Runtime.InteropServices.DllImport("__Internal")]
-        private static extern double NestPopWasmHeapBytes();
-        [System.Runtime.InteropServices.DllImport("__Internal")]
-        private static extern void NestPopGraphicsInfo();
-        [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void NestPopFrameQuality(double fps,double p95,int slow);
-        private double uiWorkMs,uiWorkMax;
-        private int idleSamples,dragSamples;
+        // Only sample frames needed by adaptive resolution, never emit telemetry.
         private readonly float[] frameSamples=new float[4096];
-        private int frameCount,slowFrames,verySlowFrames,redrawnFrames;
+        private int frameCount,slowFrames;
         private double frameWindow,frameLast;
-        private Page measuredPage;
-        private void SampleWebFrame()
+        private void UpdateWebResolution()
         {
             double now=Time.realtimeSinceStartupAsDouble;
-            if(!bootReady||appPaused||!Application.isFocused||frameLast==0||measuredPage!=page||now-frameLast>1)
+            if(!bootReady||appPaused||!Application.isFocused||page!=Page.Play||settingsOpen||source>=0||frameLast==0||now-frameLast>1)
             {
-                frameCount=slowFrames=verySlowFrames=redrawnFrames=idleSamples=dragSamples=0;
-                uiWorkMs=uiWorkMax=0;
-                frameWindow=frameLast=now;measuredPage=page;return;
+                frameCount=slowFrames=0;
+                frameWindow=frameLast=now;return;
             }
             float ms=(float)((now-frameLast)*1000);frameLast=now;
             if(frameCount<frameSamples.Length)frameSamples[frameCount++]=ms;
-            if(page==Page.Play&&source>=0)dragSamples++;else if(page==Page.Play&&!wasAnimating&&!settingsOpen)idleSamples++;
             if(ms>33.333f)slowFrames++;
-            if(ms>50f)verySlowFrames++;
             double elapsed=now-frameWindow;
             if(elapsed<10)return;
             System.Array.Sort(frameSamples,0,frameCount);
             float p95=frameSamples[Mathf.Clamp(Mathf.CeilToInt(frameCount*.95f)-1,0,frameCount-1)];
-            Debug.Log("[NestPop Frames] "+page+" | FPS: "+(frameCount/elapsed).ToString("F1")+
-                " | p95: "+p95.ToString("F1")+" ms | max: "+frameSamples[frameCount-1].ToString("F1")+
-                " ms | >33ms: "+slowFrames+" | >50ms: "+verySlowFrames+" | UI redraws: "+redrawnFrames+" | idle: "+idleSamples+" | drag: "+dragSamples+
-                " | LateUpdate avg: "+(uiWorkMs/Mathf.Max(1,frameCount)).ToString("F2")+" ms | peak: "+uiWorkMax.ToString("F2")+" ms");
-            if(page==Page.Play&&!settingsOpen&&source<0)NestPopFrameQuality(frameCount/elapsed,p95,slowFrames);
-            uiWorkMs=uiWorkMax=0;idleSamples=dragSamples=0;
-            frameCount=slowFrames=verySlowFrames=redrawnFrames=0;frameWindow=now;
+            NestPopFrameQuality(frameCount/elapsed,p95,slowFrames);
+            frameCount=slowFrames=0;frameWindow=now;
         }
 #endif
-        private double perfStart;
-#if UNITY_WEBGL && !UNITY_EDITOR
-        private static string MiB(double bytes)=>bytes<0?"unavailable":(bytes/1048576d).ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" MiB";
-        private void ReportWebMemory(string stage)
-        {
-            long shapes=0;
-            var formats=new Dictionary<string,int>();
-            foreach(var texture in sprites)
-            {
-                if(texture==null)continue;
-                var format=texture.graphicsFormat;
-                string name=format.ToString();
-                formats.TryGetValue(name,out int count);formats[name]=count+1;
-                int bw=(int)UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockWidth(format);
-                int bh=(int)UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockHeight(format);
-                int block=(int)UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockSize(format);
-                if(bw<=0||bh<=0||block<=0)continue;
-                for(int mip=0;mip<texture.mipmapCount;mip++)
-                {
-                    int w=Mathf.Max(1,texture.width>>mip),h=Mathf.Max(1,texture.height>>mip);
-                    shapes+=(long)((w+bw-1)/bw)*((h+bh-1)/bh)*block;
-                }
-            }
-            var formatSummary=new System.Text.StringBuilder();
-            foreach(var pair in formats){if(formatSummary.Length>0)formatSummary.Append(", ");formatSummary.Append(pair.Key).Append(" x").Append(pair.Value);}
-            Debug.Log("[NestPop Memory] "+stage+" | ETC2 support: "+SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8)+" | Shape formats: "+formatSummary);
-            Debug.Log("[NestPop Memory] "+stage+
-                " | WASM capacity: "+MiB(NestPopWasmHeapBytes())+
-                " | Unity allocated: "+MiB(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong())+
-                " | Unity reserved: "+MiB(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong())+
-                " | Managed used: "+MiB(System.GC.GetTotalMemory(false))+
-                " | Shape payload estimate: "+MiB(shapes)+
-                " | Texture current: "+MiB(Texture.currentTextureMemory));
-        }
-#endif
-        private void Perf(string stage,double start)
-        {
-            Debug.Log("[NestPop Performance] "+stage+": "+((Time.realtimeSinceStartupAsDouble-start)*1000).ToString("F1")+" ms");
-        }
-        
         private int activeFinger=-1;
         private Vector2 touchOffset;
         
@@ -373,7 +319,6 @@ namespace Within.Presentation
         }
         private void Awake()
         {
-            perfStart=Time.realtimeSinceStartupAsDouble;
             themeSeed=NewSessionSeed();
 #if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
@@ -390,10 +335,6 @@ namespace Within.Presentation
             menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             BuildCanvas();Navigate(Page.Studio);
-            Perf("UI initialization",perfStart);
-#if UNITY_WEBGL && !UNITY_EDITOR
-            ReportWebMemory("UI initialized");
-#endif
             StartCoroutine(InitializeGame());
         }
         private static void ConfigureFramePacing()
@@ -418,7 +359,6 @@ namespace Within.Presentation
         }
         private System.Collections.IEnumerator InitializeGame()
         {
-            double textureStart=Time.realtimeSinceStartupAsDouble;
             // Render the studio wordmark first; prepare its four loader sprites across frames.
             yield return null;
             for(int n=0;n<4;n++)
@@ -437,8 +377,6 @@ namespace Within.Presentation
                 yield return null;
             }
             yield return null;
-            Perf("Texture phase (including studio screen)",textureStart);
-            double stateStart=Time.realtimeSinceStartupAsDouble;
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
             // Web browsers require a user gesture before initializing game audio.
@@ -469,26 +407,20 @@ namespace Within.Presentation
             PlayerPrefs.DeleteKey("innest.theme.resetStage");
             achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
-            Perf("State initialization",stateStart);
-            double achievementStart=Time.realtimeSinceStartupAsDouble;
             yield return StartCoroutine(PrewarmAchievements());
-            Perf("Achievements prewarm (elapsed)",achievementStart);
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
             Navigate(Page.Home);
             yield return new WaitForEndOfFrame();
-            Perf("Main menu ready",perfStart);
 #if UNITY_WEBGL && !UNITY_EDITOR
-            ReportWebMemory("Main menu");
-            NestPopGraphicsInfo();
             NestPopMenuReady();
 #endif
         }
         private void Update()
         {
             #if UNITY_WEBGL && !UNITY_EDITOR
-            SampleWebFrame();
+            UpdateWebResolution();
             if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
             #endif
             if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
@@ -561,7 +493,6 @@ namespace Within.Presentation
         }
         private void BuildAudio()
         {
-            double audioStart=Time.realtimeSinceStartupAsDouble;
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
             pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);
             placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);
@@ -570,10 +501,6 @@ namespace Within.Presentation
             clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);
             for(int i=0;i<mergeClips.Length;i++)
                 mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
-            Perf("Audio initialization",audioStart);
-#if UNITY_WEBGL && !UNITY_EDITOR
-            ReportWebMemory("Audio initialized");
-#endif
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
@@ -2399,19 +2326,6 @@ namespace Within.Presentation
         }
         private void LateUpdate()
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            double start=Time.realtimeSinceStartupAsDouble;
-            try { RenderFrame(); }
-            finally {
-                double ms=(Time.realtimeSinceStartupAsDouble-start)*1000;
-                uiWorkMs+=ms;uiWorkMax=System.Math.Max(uiWorkMax,ms);
-            }
-#else
-            RenderFrame();
-#endif
-        }
-        private void RenderFrame()
-        {
             if(root==null)return;
             Rect safe=Screen.safeArea;float scale=Mathf.Min(safe.width/360f,safe.height/660f);
             if(scale<=0)return;
@@ -2435,9 +2349,6 @@ namespace Within.Presentation
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            redrawnFrames++;
-#endif
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
             pageGroup.alpha=.84f+.16f*age;

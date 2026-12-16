@@ -80,12 +80,9 @@ namespace Within.Editor
                     Enum.GetNames(optimization.PropertyType).Contains("DiskSizeLTO"))
                     optimization.SetValue(null,Enum.Parse(optimization.PropertyType,"DiskSizeLTO"));
                 else Debug.LogWarning("Nest Pop: Web Disk Size LTO setting unavailable; keeping current optimization.");
-                Debug.Log("Nest Pop Web settings: IL2CPP="+PlayerSettings.GetIl2CppCodeGeneration(web)+
-                    ", stripping="+PlayerSettings.GetManagedStrippingLevel(web)+
-                    ", WASM="+(optimization?.GetValue(null)?.ToString()??"default"));
 
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
-                    buildProfile=profile,locationPathName=output,options=BuildOptions.DetailedBuildReport
+                    buildProfile=profile,locationPathName=output,options=BuildOptions.None
                 });
                 if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Web build failed: "+report.summary.result);
             }
@@ -194,31 +191,6 @@ namespace Within.Editor
                 string sw=Path.Combine(root,"sw.js");
                 File.WriteAllText(sw,File.ReadAllText(sw).Replace("__BUILD_ID__",id).Replace("__PRECACHE_URLS__",urls.ToString()));
             }
-            var sizeReport=new StringBuilder("Nest Pop Web build size (on disk):");
-            long total=0;
-            foreach(string file in Directory.GetFiles(buildDir,"*",SearchOption.AllDirectories).OrderByDescending(file=>new FileInfo(file).Length))
-            {
-                long bytes=new FileInfo(file).Length;total+=bytes;
-                sizeReport.Append("\n").Append(Path.GetFileName(file)).Append(": ").Append(bytes.ToString("N0")).Append(" bytes");
-            }
-            sizeReport.Append("\nTotal Build/: ").Append(total.ToString("N0")).Append(" bytes");
-            Debug.Log(sizeReport.ToString());
-            var resourceReport=new StringBuilder("Nest Pop packed assets (before outer Brotli compression):");
-            var entries=report.packedAssets.SelectMany(asset=>asset.contents)
-                .GroupBy(entry=>string.IsNullOrEmpty(entry.sourceAssetPath)?"<internal>":entry.sourceAssetPath)
-                .Select(group=>new { path=group.Key, bytes=group.Aggregate(0UL,(sum,entry)=>sum+entry.packedSize) })
-                .OrderByDescending(entry=>entry.bytes).ToArray();
-            foreach(var entry in entries.Take(25))
-                resourceReport.Append("\n").Append(entry.bytes.ToString("N0")).Append(" bytes | ").Append(entry.path);
-            ulong generated=entries.Where(entry=>entry.path.StartsWith("Assets/Resources/NestPopGenerated/",StringComparison.Ordinal))
-                .Aggregate(0UL,(sum,entry)=>sum+entry.bytes);
-            resourceReport.Append("\nGenerated textures total: ").Append(generated.ToString("N0")).Append(" bytes");
-            if(entries.Length==0)resourceReport.Append("\nNo packed asset entries available.");
-            Debug.Log(resourceReport.ToString());
-            // Keep internal asset paths out of the public Cloudflare deployment.
-            File.WriteAllText(Path.GetFullPath("Builds/NestPop-Web-Assets.txt"),sizeReport.ToString()+"\n\n"+resourceReport.ToString());
-
-            Debug.Log("Nest Pop PWA ready: "+root);
         }
     }
 }

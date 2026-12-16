@@ -28,14 +28,13 @@
   let next=density;
   if(bad>=2)next=Math.max(Math.min(1.5,ceiling),density-.5);
   else if(good>=6)next=Math.min(ceiling,density+.5);
-  if(next!==density){density=next;bad=good=0;resize();console.info('[NestPop Graphics] Adaptive DPR: '+density);}
+  if(next!==density){density=next;bad=good=0;resize();}
  };
  // Start offline preparation only after the actual game menu is ready.
  let started=false;
  window.nestPopMenuReady=function(){
   if(started)return;
   started=true;
-  console.info('[NestPop Performance] Navigation to menu: '+Math.round(performance.now())+' ms');
   if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
   const register=()=>navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Nest Pop offline cache registration failed:',error));
   if('requestIdleCallback' in window)window.requestIdleCallback(register,{timeout:3000});
