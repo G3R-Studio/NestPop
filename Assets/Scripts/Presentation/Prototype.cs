@@ -1471,7 +1471,11 @@ namespace Within.Presentation
                 float size=(24+4*(j%3))*(1-.65f*t);
                 Color tint=Colors[j%4];tint.a=fade*.9f;
                 float tilt=j*31+(j%2==0?1:-1)*t*100;
-                LogoGlyph(Around(pos,size*1.5f),glyph,tint,tilt,size/76f);
+                Label(Around(pos,size*1.5f),glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(size)),tint,FontWeight.Regular),1,true);
+                var tr=texts[textCursor-1].rectTransform;
+                tr.pivot=new Vector2(.5f,.5f);
+                tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
+                tr.localRotation=Quaternion.Euler(0,0,tilt);
             }
         }
         private void DrawNestXO()
