@@ -214,7 +214,9 @@ namespace Within.Presentation
         private void Awake()
         {
             themeSeed=NewSessionSeed();
+#if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
+#endif
             ConfigureFramePacing();
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
