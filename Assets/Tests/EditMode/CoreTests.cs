@@ -111,12 +111,12 @@ public class CoreTests
     }
 
 
-    [Test] public void FullBoardWithBoardMergeIsNotOver()
+    [Test] public void FullBoardWithOnlyBoardMergeIsOver()
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
         b[0]="0:3:2";b[1]="0:1:0";
         Assert.IsTrue(Game.TryLoad("10;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;-;0",out var g));
-        Assert.IsFalse(g.IsOver);Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(100,g.Score);Assert.IsNull(g.Board(1));Assert.IsNull(g.Board(0));
+        Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(false,0,1));Assert.AreEqual(before,g.Save());
     }
     [Test] public void FullBoardWithoutMergeIsOver()
     {
@@ -232,14 +232,14 @@ public class CoreTests
 
 
 
-    [Test] public void PartialMergesRewardProgressButRearrangementDoesNot()
+    [Test] public void PartialMergesRewardProgressAndRearrangementIsForbidden()
     {
         Assert.IsTrue(Game.TryLoad("10;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(10,g.Score);
-        Assert.IsTrue(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
-        Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(30,g.Score);
-        Assert.IsTrue(g.Move(true,2,1));Assert.AreEqual(130,g.Score);
-        Assert.IsNull(g.Board(1));
+        Assert.IsFalse(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
+        Assert.IsTrue(g.Move(true,1,0));Assert.AreEqual(30,g.Score);
+        Assert.IsTrue(g.Move(true,2,0));Assert.AreEqual(130,g.Score);
+        Assert.IsNull(g.Board(0));
     }
 
 
@@ -319,14 +319,15 @@ public class CoreTests
         var analysis=SmartGenerator.AnalyzeTray(board,tray,ref budget);
         Assert.IsTrue(analysis.Complete);Assert.AreEqual(0,analysis.WinningFirstMoves);
     }
-    [Test] public void ProofAccountsForBoardMergesBeforeTrayPlacement()
+    [Test] public void ProofRejectsSequencesRequiringBoardMerges()
     {
         var board=new Piece[Game.BoardSize];
         for(int i=0;i<16;i++)board[i]=new Piece(Shape.Cross,3,3);
         board[0]=new Piece(Shape.Cross,2,0);
         var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
         int budget=12000;
-        Assert.AreEqual(3,SmartGenerator.AnalyzeTray(board,tray,ref budget).MaxPlaced);
+        var analysis=SmartGenerator.AnalyzeTray(board,tray,ref budget);
+        Assert.AreEqual(0,analysis.MaxPlaced);Assert.AreEqual(0,analysis.WinningFirstMoves);Assert.IsTrue(analysis.Complete);
     }
 
     [Test] public void DailyPuzzleHasDeterministicConstructiveSolution()
@@ -430,14 +431,14 @@ public class CoreTests
         Assert.IsFalse(copy.IsOver);
         Assert.IsFalse(copy.CanMoveBoard(empty));
     }
-    [Test] public void ClassicAndSprintStillAllowBoardRelocation()
+    [Test] public void ClassicAndSprintRejectBoardRelocation()
     {
         foreach(bool risk in new[]{true,false})
         {
             var g=new Game(42,risk);
             Assert.IsTrue(g.Move(true,0,0));
-            Assert.IsTrue(g.CanMoveBoard(0));
-            Assert.IsTrue(g.Move(false,0,1));
+            string before=g.Save();Assert.IsFalse(g.CanMoveBoard(0));
+            Assert.IsFalse(g.Move(false,0,1));Assert.AreEqual(before,g.Save());
         }
     }
     [Test] public void PuzzleRootUnlocksOnlyAfterClear()
@@ -474,9 +475,6 @@ public class CoreTests
                 for(int s=0;s<Game.TraySize&&!moved;s++)
                     for(int j=0;j<Game.BoardSize&&!moved;j++)
                         if(game.Tray(s)!=null&&Piece.CanJoin(game.Tray(s),game.Board(j)))moved=game.Move(true,s,j);
-                for(int s=0;s<Game.BoardSize&&!moved;s++)
-                    for(int j=0;j<Game.BoardSize&&!moved;j++)
-                        if(s!=j&&Piece.CanJoin(game.Board(s),game.Board(j)))moved=game.Move(false,s,j);
                 for(int s=0;s<Game.TraySize&&!moved;s++)
                     for(int j=0;j<Game.BoardSize&&!moved;j++)
                         if(game.Board(j)==null)moved=game.Move(true,s,j);
