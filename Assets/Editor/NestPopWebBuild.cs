@@ -58,14 +58,27 @@ namespace Within.Editor
             if(!html.Contains(marker)){
                 int head=html.IndexOf("</head>",StringComparison.OrdinalIgnoreCase);
                 if(head<0)throw new BuildFailedException("Web template has no head.");
-                html=html.Insert(head,marker+"\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-180.png\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"theme-color\" content=\"#805f52\">\n<link rel=\"stylesheet\" href=\"pwa.css\">\n<script defer src=\"pwa.js\"></script>\n");
+                html=html.Insert(head,marker+"\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-180.png\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"theme-color\" content=\"#805f52\">\n<link rel=\"stylesheet\" href=\"pwa.css\">\n<script defer src=\"pwa.js\"></script>\n");
                 File.WriteAllText(index,html);
             }
+            // Cloudflare Pages needs explicit MIME and encoding for Unity precompressed assets.
+            var headers=new StringBuilder();
+            foreach(string file in Directory.GetFiles(root,"*",SearchOption.AllDirectories))
+            {
+                string rel=file.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Replace('\\','/');
+                string encoding=rel.EndsWith(".br")?"br":rel.EndsWith(".gz")?"gzip":null;
+                if(encoding==null)continue;
+                string bare=rel.Substring(0,rel.Length-3);
+                string mime=bare.EndsWith(".js")?"application/javascript":bare.EndsWith(".wasm")?"application/wasm":"application/octet-stream";
+                headers.Append('/').Append(rel).Append("\n  Content-Type: ").Append(mime).Append("\n  Content-Encoding: ").Append(encoding).Append("\n  Cache-Control: no-cache\n\n");
+            }
+            headers.Append("/sw.js\n  Cache-Control: no-cache\n\n/index.html\n  Cache-Control: no-cache\n");
+            File.WriteAllText(Path.Combine(root,"_headers"),headers.ToString());
             // Hash every build asset; a new release gets a new offline cache.
             var files=Directory.GetFiles(root,"*",SearchOption.AllDirectories)
-                .Where(p=>!p.EndsWith(".map")&&!p.EndsWith(".DS_Store")&&Path.GetFileName(p)!="sw.js")
+                .Where(p=>!p.EndsWith(".map")&&!p.EndsWith(".DS_Store")&&Path.GetFileName(p)!="sw.js"&&Path.GetFileName(p)!="_headers")
                 .OrderBy(p=>p,StringComparer.Ordinal).ToArray();
-            var urls=new StringBuilder();var hashes=new StringBuilder();
+            var urls=new StringBuilder();var hashes=new StringBuilder(headers.ToString());
             using(var sha=SHA256.Create()){
                 foreach(string file in files){
                     string rel=file.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Replace('\\','/');
