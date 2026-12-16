@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.Build.Profile;
 using UnityEngine;
 
 namespace Within.Editor
@@ -108,15 +109,51 @@ namespace Within.Editor
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new BuildFailedException("Install Android Build Support, SDK/NDK and OpenJDK for this Unity version in Unity Hub.");
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android &&
-                !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
-                throw new BuildFailedException("Could not switch to Android.");
+            if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android || BuildProfile.GetActiveBuildProfile()!=null)
+            {
+                SessionState.SetInt(PendingKey,bundle?2:1);
+                try
+                {
+                    if(BuildProfile.GetActiveBuildProfile()!=null)BuildProfile.SetActiveBuildProfile(null);
+                    if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android &&
+                       !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android,BuildTarget.Android))
+                        throw new BuildFailedException("Could not switch to Android.");
+                }
+                catch { SessionState.EraseInt(PendingKey);throw; }
+                QueuePending();
+                return;
+            }
+            BuildActive(bundle);
+        }
+
+        private const string PendingKey="NestPop.AndroidBuild.Pending";
+        [InitializeOnLoadMethod]
+        private static void QueuePending()
+        {
+            if(SessionState.GetInt(PendingKey,0)==0)return;
+            EditorApplication.update-=ResumeBuild;
+            EditorApplication.update+=ResumeBuild;
+        }
+        private static void ResumeBuild()
+        {
+            if(EditorApplication.isCompiling||EditorApplication.isUpdating||BuildPipeline.isBuildingPlayer)return;
+            EditorApplication.update-=ResumeBuild;
+            int pending=SessionState.GetInt(PendingKey,0);
+            SessionState.EraseInt(PendingKey);
+            if(pending==0)return;
+            if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
+                throw new BuildFailedException("Android switch did not complete. Select Android in Build Profiles and retry.");
+            BuildActive(pending==2);
+        }
+        private static void BuildActive(bool bundle)
+        {
             ValidateReleaseSigning();
             Configure();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
-            string output=bundle?BundleOutput:Output;
+            string output=Path.GetFullPath(bundle?BundleOutput:Output);
             string format=bundle?"AAB":"APK";
+            Debug.Log("Nest Pop: starting Android build to "+output);
             PrepareOutput(output);
             BuildReport report;
             bool previousBundle=EditorUserBuildSettings.buildAppBundle;
@@ -141,6 +178,8 @@ namespace Within.Editor
                 PrepareOutput(output);
                 throw new BuildFailedException("Nest Pop "+format+" build failed: " + report.summary.result);
             }
+            if(!File.Exists(output)||new FileInfo(output).Length==0)
+                throw new BuildFailedException("Unity reported success but the Android artifact is missing: "+output);
             if(!bundle)
             {
                 foreach(string file in Directory.GetFiles(Path.GetDirectoryName(output),"NestPop*.symbols.zip"))File.Delete(file);
