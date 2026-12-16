@@ -100,6 +100,9 @@ namespace Within.Presentation
         private Page page=Page.Home, confirmReturn=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
+        private Texture2D popupBlur;
+        private bool popupBlurReady,popupBlurPending;
+        private int popupBlurGeneration;
         private int settingsFirstButton=int.MaxValue;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -1284,6 +1287,7 @@ namespace Within.Presentation
         {
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
+            InvalidatePopupBlur();
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
@@ -1362,6 +1366,7 @@ namespace Within.Presentation
         private void CloseSettings()
         {
             settingsOpen=false;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
+            InvalidatePopupBlur();
             foreach(var button in uiButtons)button.interactable=false;
         }
         private void Card(Rect r,Color color)
@@ -1643,13 +1648,77 @@ namespace Within.Presentation
         private void CancelNewPopup()
         {
             bool restore=confirmFromSettings;confirmNewOpen=confirmFromSettings=false;
-            CloseSettings();if(restore){settingsOpen=true;redraw=true;}
+            if(restore){settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;foreach(var b in uiButtons)b.interactable=false;}
+            else CloseSettings();
+        }
+        private void InvalidatePopupBlur()
+        {
+            popupBlurGeneration++;popupBlurPending=popupBlurReady=false;
+            if(popupBlur!=null){Destroy(popupBlur);popupBlur=null;}
+        }
+        private System.Collections.IEnumerator CapturePopupBlur(int generation)
+        {
+            // Capture the fully rendered overlay UI, before drawing the modal.
+            yield return new WaitForEndOfFrame();
+            if(generation!=popupBlurGeneration||!settingsOpen)yield break;
+            RenderTexture full=null,small=null,previous=RenderTexture.active;
+            Texture2D result=null;
+            try
+            {
+                int w=Mathf.Max(1,Mathf.RoundToInt(Screen.width/(Mathf.Max(.01f,canvasScale)*2f)));
+                int h=Mathf.Max(1,Mathf.RoundToInt(Screen.height/(Mathf.Max(.01f,canvasScale)*2f)));
+                full=RenderTexture.GetTemporary(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32);
+                small=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
+                full.filterMode=FilterMode.Bilinear;
+                ScreenCapture.CaptureScreenshotIntoRenderTexture(full);
+                Graphics.Blit(full,small);
+                RenderTexture.active=small;
+                result=new Texture2D(w,h,TextureFormat.RGBA32,false);
+                result.ReadPixels(new Rect(0,0,w,h),0,0,false);
+                var pixels=result.GetPixels32();var tmp=new Color32[pixels.Length];
+                // Separable five-tap Gaussian, at half logical resolution.
+                BlurPopupPixels(pixels,tmp,w,h,true);
+                BlurPopupPixels(tmp,pixels,w,h,false);
+                result.SetPixels32(pixels);result.filterMode=FilterMode.Bilinear;result.wrapMode=TextureWrapMode.Clamp;
+                result.Apply(false,true);
+                popupBlur=result;result=null;
+            }
+            catch(System.Exception ex){Debug.LogWarning("Nest Pop popup blur: "+ex.Message);}
+            finally
+            {
+                RenderTexture.active=previous;
+                if(full!=null)RenderTexture.ReleaseTemporary(full);
+                if(small!=null)RenderTexture.ReleaseTemporary(small);
+                if(result!=null)Destroy(result);
+            }
+            popupBlurPending=false;popupBlurReady=true;redraw=true;
+        }
+        private static void BlurPopupPixels(Color32[] src,Color32[] dst,int w,int h,bool horizontal)
+        {
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                int r=0,g=0,b=0;
+                for(int k=-2;k<=2;k++)
+                {
+                    int weight=k==0?6:Mathf.Abs(k)==1?4:1;
+                    int sx=horizontal?Mathf.Clamp(x+k,0,w-1):x;
+                    int sy=horizontal?y:Mathf.Clamp(y+k,0,h-1);
+                    Color32 c=src[sy*w+sx];r+=c.r*weight;g+=c.g*weight;b+=c.b*weight;
+                }
+                dst[y*w+x]=new Color32((byte)(r/16),(byte)(g/16),(byte)(b/16),255);
+            }
+        }
+        private void DrawPopupBackdrop()
+        {
+            float width=Screen.width/canvasScale,height=Screen.height/canvasScale;
+            var rect=new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,height);
+            if(popupBlur!=null)Fill(rect,Color.white,popupBlur);
+            Fill(rect,new Color(0,0,0,.62f),Texture2D.whiteTexture);
         }
         private void DrawNewPopup()
         {
             drawingSettings=true;settingsFirstButton=buttonCursor;
-            float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
-            Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
+            DrawPopupBackdrop();
             bool paused=page==Page.Play;
             const float height=218;float top=(660-height)*.5f+(paused?extraHeight*.30f:0);
             Color face=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
@@ -1669,11 +1738,15 @@ namespace Within.Presentation
         }
         private void DrawSettingsPopup()
         {
+            if(!popupBlurReady)
+            {
+                if(!popupBlurPending){popupBlurPending=true;StartCoroutine(CapturePopupBlur(popupBlurGeneration));}
+                return;
+            }
             if(confirmNewOpen){DrawNewPopup();return;}
             drawingSettings=true;settingsFirstButton=buttonCursor;
             // Cover the complete display, including safe-area margins.
-            float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
-            Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
+            DrawPopupBackdrop();
             bool paused=page==Page.Play;
             float height=paused?386:227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
@@ -2003,6 +2076,7 @@ namespace Within.Presentation
             canvasScale=scale;
             if(layoutChanged)
             {
+                if(settingsOpen)InvalidatePopupBlur();
                 lastSafe=safe;lastWidth=Screen.width;lastHeight=Screen.height;
                 extraHeight=Mathf.Max(0,safe.height/scale-660);
                 root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax));
@@ -2119,6 +2193,7 @@ namespace Within.Presentation
         private void OnDestroy()
         {
             Application.onBeforeRender -= RefreshDragBeforeRender;
+            InvalidatePopupBlur();
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
