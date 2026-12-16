@@ -1457,6 +1457,23 @@ namespace Within.Presentation
             if(!xoBotPending||Time.unscaledTime<xoBotAt)return;
             xoBotPending=false;int cell=XoChoose();if(cell>=0)XoMove(cell,2);redraw=true;
         }
+        private void DrawXoShapeBurst(Vector2 center,string glyph,float t)
+        {
+            if(reducedEffects)return;
+            const int count=12;
+            float travel=Ease(t),fade=(1-t)*(1-t);
+            for(int j=0;j<count;j++)
+            {
+                float angle=j*Mathf.PI*2/count-Mathf.PI*.5f;
+                Vector2 dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                float reach=(29+40*travel)*(.82f+.18f*(j%3));
+                Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
+                float size=(24+4*(j%3))*(1-.65f*t);
+                Color tint=Colors[j%4];tint.a=fade*.9f;
+                float tilt=j*31+(j%2==0?1:-1)*t*100;
+                LogoGlyph(Around(pos,size*1.5f),glyph,tint,tilt,size/76f);
+            }
+        }
         private void DrawNestXO()
         {
             Color pink=new Color32(255,112,161,255),blue=new Color32(63,206,244,255),gold=new Color32(255,209,75,255);
@@ -1507,7 +1524,7 @@ namespace Within.Presentation
                     Label(Around(center,86*(1-Ease(q))),side==0?"X":"O",TextStyle(Mathf.Max(1,Mathf.RoundToInt(57*(1-Ease(q)))),tint,FontWeight.Black),1-q);
                 }
                 DrawFxRing(center,18+48*p,tint,.8f*(1-t),20);
-                DrawFxFragments(center,tint,t,20,65,6,false);
+                DrawXoShapeBurst(center,side==0?"X":"O",t);
             }
             Label(new Rect(18,575,324,20),T("Your oldest mark breaks before the fourth.","Четвёртый знак разрушает самый старый."),TextStyle(11,Muted));
             if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15))ResetNestXO();
