@@ -144,6 +144,10 @@ namespace Within.Presentation
         private static extern double NestPopWasmHeapBytes();
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void NestPopGraphicsInfo();
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void NestPopFrameQuality(double fps,double p95,int slow);
+        private double uiWorkMs,uiWorkMax;
+        private int idleSamples,dragSamples;
         private readonly float[] frameSamples=new float[4096];
         private int frameCount,slowFrames,verySlowFrames,redrawnFrames;
         private double frameWindow,frameLast;
@@ -153,11 +157,13 @@ namespace Within.Presentation
             double now=Time.realtimeSinceStartupAsDouble;
             if(!bootReady||appPaused||!Application.isFocused||frameLast==0||measuredPage!=page||now-frameLast>1)
             {
-                frameCount=slowFrames=verySlowFrames=redrawnFrames=0;
+                frameCount=slowFrames=verySlowFrames=redrawnFrames=idleSamples=dragSamples=0;
+                uiWorkMs=uiWorkMax=0;
                 frameWindow=frameLast=now;measuredPage=page;return;
             }
             float ms=(float)((now-frameLast)*1000);frameLast=now;
             if(frameCount<frameSamples.Length)frameSamples[frameCount++]=ms;
+            if(page==Page.Play&&source>=0)dragSamples++;else if(page==Page.Play&&!wasAnimating&&!settingsOpen)idleSamples++;
             if(ms>33.333f)slowFrames++;
             if(ms>50f)verySlowFrames++;
             double elapsed=now-frameWindow;
@@ -166,7 +172,10 @@ namespace Within.Presentation
             float p95=frameSamples[Mathf.Clamp(Mathf.CeilToInt(frameCount*.95f)-1,0,frameCount-1)];
             Debug.Log("[NestPop Frames] "+page+" | FPS: "+(frameCount/elapsed).ToString("F1")+
                 " | p95: "+p95.ToString("F1")+" ms | max: "+frameSamples[frameCount-1].ToString("F1")+
-                " ms | >33ms: "+slowFrames+" | >50ms: "+verySlowFrames+" | UI redraws: "+redrawnFrames);
+                " ms | >33ms: "+slowFrames+" | >50ms: "+verySlowFrames+" | UI redraws: "+redrawnFrames+" | idle: "+idleSamples+" | drag: "+dragSamples+
+                " | LateUpdate avg: "+(uiWorkMs/Mathf.Max(1,frameCount)).ToString("F2")+" ms | peak: "+uiWorkMax.ToString("F2")+" ms");
+            if(page==Page.Play&&!settingsOpen&&source<0)NestPopFrameQuality(frameCount/elapsed,p95,slowFrames);
+            uiWorkMs=uiWorkMax=0;idleSamples=dragSamples=0;
             frameCount=slowFrames=verySlowFrames=redrawnFrames=0;frameWindow=now;
         }
 #endif
@@ -1169,7 +1178,7 @@ namespace Within.Presentation
         {
             var obj=new GameObject("Nest Pop Canvas",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             obj.transform.SetParent(transform,false);
-            canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=100;canvas.pixelPerfect=false;
+            canvas=obj.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=99;canvas.pixelPerfect=false;
             var scaler=obj.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ConstantPixelSize;
             fallbackFont=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             uiFont=Resources.Load<Font>("Fonts/Rubik-Regular")??fallbackFont;
@@ -1188,10 +1197,12 @@ namespace Within.Presentation
             patternLayer=AtmosphereLayer(obj.transform,"Nested shape pattern",atmospherePattern,true);
             grainLayer=AtmosphereLayer(obj.transform,"Fine grain",atmosphereGrain,true);
             UpdateAtmosphere(0);
-            var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup));
+            // Isolate moving ambient graphics from the pooled foreground UI.
+            var pageObject=new GameObject("Safe area content",typeof(RectTransform),typeof(CanvasGroup),typeof(Canvas),typeof(GraphicRaycaster));
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
             pageGroup=pageObject.GetComponent<CanvasGroup>();
+            var contentCanvas=pageObject.GetComponent<Canvas>();contentCanvas.overrideSorting=true;contentCanvas.sortingOrder=100;
             var dragObject=new GameObject("Nest Pop Drag Overlay",typeof(RectTransform),typeof(Canvas));
             dragRoot=(RectTransform)dragObject.transform;dragRoot.SetParent(obj.transform,false);
             dragRoot.anchorMin=dragRoot.anchorMax=new Vector2(0,1);dragRoot.pivot=new Vector2(.5f,.5f);
@@ -1326,7 +1337,8 @@ namespace Within.Presentation
         }
         private void Place(RectTransform t,Rect r)
         {
-            t.anchorMin=t.anchorMax=new Vector2(0,1);t.pivot=new Vector2(0,1);
+            var anchor=new Vector2(0,1);
+            if(t.anchorMin!=anchor)t.anchorMin=anchor;if(t.anchorMax!=anchor)t.anchorMax=anchor;if(t.pivot!=anchor)t.pivot=anchor;
             var pos=new Vector2(r.x,-VisualY(r.y));var size=new Vector2(r.width,r.height);
             if(t.anchoredPosition!=pos)t.anchoredPosition=pos;if(t.sizeDelta!=size)t.sizeDelta=size;
         }
@@ -1337,7 +1349,8 @@ namespace Within.Presentation
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false)
         {
             var g=Pool(texts,ref textCursor);
-            var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(0,1);
+            var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;
+            var anchor=new Vector2(0,1);if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=anchor)tr.pivot=anchor;
             float pixelScale=Mathf.Max(.01f,canvasScale);
             Vector2 origin=root.anchoredPosition;
             var pos=new Vector2((Mathf.Round(origin.x+r.x*pixelScale)-origin.x)/pixelScale,
@@ -2386,6 +2399,19 @@ namespace Within.Presentation
         }
         private void LateUpdate()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            double start=Time.realtimeSinceStartupAsDouble;
+            try { RenderFrame(); }
+            finally {
+                double ms=(Time.realtimeSinceStartupAsDouble-start)*1000;
+                uiWorkMs+=ms;uiWorkMax=System.Math.Max(uiWorkMax,ms);
+            }
+#else
+            RenderFrame();
+#endif
+        }
+        private void RenderFrame()
+        {
             if(root==null)return;
             Rect safe=Screen.safeArea;float scale=Mathf.Min(safe.width/360f,safe.height/660f);
             if(scale<=0)return;
@@ -2403,7 +2429,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&((DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=(page==Page.Modes||(page!=Page.Play&&page!=Page.Studio&&!reducedEffects))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/(reducedEffects?20f:30f);
             bool clicked=clickedButton>=0;
