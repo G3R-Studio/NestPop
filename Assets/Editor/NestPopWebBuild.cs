@@ -69,6 +69,22 @@ namespace Within.Editor
                 Within.Presentation.Prototype.BakeStaticTextures();
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
                 PlayerSettings.WebGL.decompressionFallback = false;
+                var web=NamedBuildTarget.WebGL;
+                PlayerSettings.SetIl2CppCodeGeneration(web,Il2CppCodeGeneration.OptimizeSize);
+                PlayerSettings.SetManagedStrippingLevel(web,ManagedStrippingLevel.High);
+                // The Web module is optional on Android-only editor installations.
+                var webSettings=AppDomain.CurrentDomain.GetAssemblies()
+                    .Select(assembly=>assembly.GetType("UnityEditor.WebGL.UserBuildSettings",false))
+                    .FirstOrDefault(type=>type!=null);
+                var optimization=webSettings?.GetProperty("codeOptimization",System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Static);
+                if(optimization!=null && optimization.CanWrite && optimization.PropertyType.IsEnum &&
+                    Enum.GetNames(optimization.PropertyType).Contains("DiskSizeLTO"))
+                    optimization.SetValue(null,Enum.Parse(optimization.PropertyType,"DiskSizeLTO"));
+                else Debug.LogWarning("Nest Pop: Web Disk Size LTO setting unavailable; keeping current optimization.");
+                Debug.Log("Nest Pop Web settings: IL2CPP="+PlayerSettings.GetIl2CppCodeGeneration(web)+
+                    ", stripping="+PlayerSettings.GetManagedStrippingLevel(web)+
+                    ", WASM="+(optimization?.GetValue(null)?.ToString()??"default"));
+
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
                     buildProfile=profile,locationPathName=output,options=BuildOptions.None
                 });
@@ -179,6 +195,15 @@ namespace Within.Editor
                 string sw=Path.Combine(root,"sw.js");
                 File.WriteAllText(sw,File.ReadAllText(sw).Replace("__BUILD_ID__",id).Replace("__PRECACHE_URLS__",urls.ToString()));
             }
+            var sizeReport=new StringBuilder("Nest Pop Web build size (on disk):");
+            long total=0;
+            foreach(string file in Directory.GetFiles(buildDir,"*",SearchOption.AllDirectories).OrderByDescending(file=>new FileInfo(file).Length))
+            {
+                long bytes=new FileInfo(file).Length;total+=bytes;
+                sizeReport.Append("\n").Append(Path.GetFileName(file)).Append(": ").Append(bytes.ToString("N0")).Append(" bytes");
+            }
+            sizeReport.Append("\nTotal Build/: ").Append(total.ToString("N0")).Append(" bytes");
+            Debug.Log(sizeReport.ToString());
             Debug.Log("Nest Pop PWA ready: "+root);
         }
     }
