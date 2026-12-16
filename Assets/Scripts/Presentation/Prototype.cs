@@ -235,6 +235,7 @@ namespace Within.Presentation
             // Mobile frame pacing follows the active display, including 90/120 Hz.
             // Avoid the desktop vSync setting overriding the requested frame rate.
             QualitySettings.vSyncCount=0;
+            QualitySettings.globalTextureMipmapLimit=0;
             double refresh=Screen.currentResolution.refreshRateRatio.value;
             Application.targetFrameRate=refresh>=59?Mathf.Clamp(Mathf.RoundToInt((float)refresh),60,144):60;
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
@@ -633,22 +634,22 @@ namespace Within.Presentation
         }
         private static Texture2D MakePanel(int relief=0)
         {
-            const int n=128;
+            const int n=256;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
             t.wrapMode=TextureWrapMode.Clamp;
             t.filterMode=FilterMode.Bilinear;
             var pixels=new Color[n*n];
             for(int y=0;y<n;y++) for(int x=0;x<n;x++)
             {
-                float dx=Mathf.Max(Mathf.Abs((x+0.5f)*.5f-32)-23,0);
-                float dy=Mathf.Max(Mathf.Abs((y+0.5f)*.5f-32)-23,0);
+                float dx=Mathf.Max(Mathf.Abs((x+0.5f)*64f/n-32)-23,0);
+                float dy=Mathf.Max(Mathf.Abs((y+0.5f)*64f/n-32)-23,0);
                 float distance=9-Mathf.Sqrt(dx*dx+dy*dy);
-                float alpha=Mathf.Clamp01(distance*2f);
+                float alpha=Mathf.Clamp01(distance*n/64f);
                 float value=1f;
                 if(relief!=0)
                 {
                     // Inset bevel is entirely inside the same rounded alpha mask.
-                    float px=(x+.5f)*.5f-32,py=(y+.5f)*.5f-32;
+                    float px=(x+.5f)*64f/n-32,py=(y+.5f)*64f/n-32;
                     float light;
                     if(dx>0||dy>0)
                         light=Vector2.Dot(new Vector2(dx*Mathf.Sign(px),dy*Mathf.Sign(py)).normalized,new Vector2(-.35f,.94f));
@@ -722,7 +723,7 @@ namespace Within.Presentation
         }
         private static Texture2D MakeShape(Shape shape,int size)
         {
-            const int n=256;
+            const int n=512;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,true);
             t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Trilinear;
             var pixels=new Color32[n*n];
@@ -1045,7 +1046,7 @@ namespace Within.Presentation
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
             // Supersample small UI glyphs and keep large glyphs within a practical atlas size.
             float density=Mathf.Max(1,canvasScale)*(logo?2.5f:1.5f);
-            density=Mathf.Min(density,(logo?384f:240f)/Mathf.Max(1,style.size));
+            density=Mathf.Min(density,(logo?512f:384f)/Mathf.Max(1,style.size));
             int physicalSize=Mathf.CeilToInt(style.size*density);
             var textScale=new Vector3(1/density,1/density,1);
             if(g.rectTransform.localScale!=textScale)g.rectTransform.localScale=textScale;
@@ -1065,7 +1066,7 @@ namespace Within.Presentation
         private void IconLabel(Rect r,string value,TypeStyle style,Texture2D icon,float size,float gap=6)
         {
             if(icon==null){Label(r,value,style);return;}
-            float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,240f/Mathf.Max(1,style.size));
+            float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,384f/Mathf.Max(1,style.size));
             var font=ResolveFont(style,value);
             var settings=new TextGenerationSettings
             {
@@ -1293,7 +1294,8 @@ namespace Within.Presentation
         }
         private static Sprite PanelSprite(Texture2D texture)
         {
-            return Sprite.Create(texture,new Rect(0,0,128,128),new Vector2(.5f,.5f),200,0,SpriteMeshType.FullRect,new Vector4(30,30,30,30));
+            float scale=texture.width/128f;
+            return Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),200*scale,0,SpriteMeshType.FullRect,new Vector4(30,30,30,30)*scale);
         }
         private void Rounded(Rect r,Color color,float cornerScale=1f,Relief relief=Relief.Flat)
         {
