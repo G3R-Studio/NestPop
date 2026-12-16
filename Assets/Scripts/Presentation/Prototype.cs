@@ -1439,7 +1439,13 @@ namespace Within.Presentation
         }
         private int XoChoose()
         {
-            // Prefer a win, then avoid every immediate player win when possible.
+            // Casual opponent: sometimes misses tactics instead of playing perfectly.
+            var free=new List<int>();
+            for(int i=0;i<9;i++)if(xoBoard[i]==0)free.Add(i);
+            if(free.Count==0)return -1;
+            float decision=UnityEngine.Random.value;
+            if(decision<.35f)return free[UnityEngine.Random.Range(0,free.Count)];
+            bool defend=decision>=.55f;
             int bestValue=int.MinValue;var choices=new List<int>();
             for(int i=0;i<9;i++)
             {
@@ -1449,7 +1455,7 @@ namespace Within.Presentation
                 board[i]=2;
                 int value=i==4?3:i%2==0?2:1;
                 if(XoWon(board,2))value+=1000;
-                else for(int j=0;j<9;j++)
+                else if(defend)for(int j=0;j<9;j++)
                 {
                     if(board[j]!=0)continue;
                     var reply=(int[])board.Clone();
