@@ -23,6 +23,8 @@ namespace Within.Editor
                 throw new BuildFailedException("Switch to the Web profile first.");
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("No enabled scenes.");
+            if(EditorUserBuildSettings.development || EditorUserBuildSettings.allowDebugging)
+                throw new BuildFailedException("Disable Development Build and Script Debugging in the Web profile for a protected release.");
             var report = BuildPipeline.BuildPlayer(scenes, "Builds/Web", BuildTarget.WebGL, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Web build failed.");
         }
@@ -84,6 +86,15 @@ namespace Within.Editor
             }
             headers.Append("/sw.js\n  Cache-Control: no-cache\n\n/index.html\n  Cache-Control: no-cache\n");
             File.WriteAllText(Path.Combine(root,"_headers"),headers.ToString());
+            // Debug sidecars must never be published with the executable release.
+            foreach(string file in Directory.GetFiles(root,"*",SearchOption.AllDirectories))
+            {
+                string name=Path.GetFileName(file).ToLowerInvariant();
+                if(name.EndsWith(".map")||name.EndsWith(".pdb")||name.EndsWith(".mdb")||
+                   name.Contains(".symbols.json")||name.EndsWith(".wasm.debug")||
+                   name.EndsWith(".wasm.debug.br")||name.EndsWith(".wasm.debug.gz"))
+                    File.Delete(file);
+            }
             // Hash every build asset; a new release gets a new offline cache.
             var files=Directory.GetFiles(root,"*",SearchOption.AllDirectories)
                 .Where(p=>!p.EndsWith(".map")&&!p.EndsWith(".DS_Store")&&Path.GetFileName(p)!="sw.js"&&Path.GetFileName(p)!="_headers")
