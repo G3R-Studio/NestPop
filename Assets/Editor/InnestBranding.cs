@@ -9,7 +9,6 @@ namespace Within.Editor
     public static class InnestBranding
     {
         private const string IconPath="Assets/Branding/INNEST-Custom-Icon.png";
-        [MenuItem("Nest Pop/Branding/Apply Icon")]
         public static void ApplyIcon()
         {
             if(!File.Exists(IconPath))
