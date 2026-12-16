@@ -99,6 +99,7 @@ namespace Within.Presentation
         private enum Page { Home, Play, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash, NestXO }
         private Page page=Page.Home, confirmReturn=Page.Home;
         private bool settingsOpen, drawingSettings;
+        private bool confirmNewOpen,confirmFromSettings;
         private int settingsFirstButton=int.MaxValue;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -150,6 +151,7 @@ namespace Within.Presentation
         }
         private void HandleBack()
         {
+            if(confirmNewOpen){CancelNewPopup();return;}
             if(settingsOpen){CloseSettings();return;}
             switch(page)
             {
@@ -1281,6 +1283,7 @@ namespace Within.Presentation
         private void Navigate(Page next)
         {
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
+            confirmNewOpen=confirmFromSettings=false;
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
@@ -1344,7 +1347,10 @@ namespace Within.Presentation
         }
         private void NewRequest()
         {
-            if(hasSession){confirmReturn=page;Navigate(Page.ConfirmNew);}else Restart();
+            if(!hasSession&&page!=Page.Play&&page!=Page.NestXO){Restart();return;}
+            confirmFromSettings=settingsOpen&&!confirmNewOpen;confirmNewOpen=true;settingsOpen=true;
+            settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
+            foreach(var button in uiButtons)button.interactable=false;
         }
         private void Settings()
         {
@@ -1531,7 +1537,7 @@ namespace Within.Presentation
                 DrawXoShapeBurst(center,side==0?"X":"O",t);
             }
             Label(new Rect(18,575,324,20),T("Your oldest mark breaks before the fourth.","Четвёртый знак разрушает самый старый."),TextStyle(11,Muted));
-            if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15))ResetNestXO();
+            if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15)){if(xoWinner==0)NewRequest();else ResetNestXO();}
             if(Action(new Rect(184,603,140,42),T("Back","Назад"),false,null,15))Navigate(Page.Home);
         }
 
@@ -1634,8 +1640,36 @@ namespace Within.Presentation
             }
         }
         private Color GameplaySettingsButtonColor()=>Color.Lerp(themeCurrent.cell,themeCurrent.background,.42f);
+        private void CancelNewPopup()
+        {
+            bool restore=confirmFromSettings;confirmNewOpen=confirmFromSettings=false;
+            CloseSettings();if(restore){settingsOpen=true;redraw=true;}
+        }
+        private void DrawNewPopup()
+        {
+            drawingSettings=true;settingsFirstButton=buttonCursor;
+            float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
+            Fill(new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,heightScreen),new Color(0,0,0,.62f),Texture2D.whiteTexture);
+            bool paused=page==Page.Play;
+            const float height=218;float top=(660-height)*.5f+(paused?extraHeight*.30f:0);
+            Color face=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
+            Color shadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
+            Color button=paused?GameplaySettingsButtonColor():ButtonColor;
+            Rounded(new Rect(24,top+5,312,height),shadow,1f);Card(new Rect(24,top,312,height),face);
+            Label(new Rect(42,top+12,248,42),T("Start over?","Начать заново?"),TextStyle(25,Ink,true));
+            if(Action(new Rect(289,top+12,34,34),"",false,button,icon:closeIcon)){CancelNewPopup();drawingSettings=false;return;}
+            Label(new Rect(40,top+61,280,42),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
+            if(Action(new Rect(55,top+116,250,42),page==Page.Home?T("New game","Новая игра"):T("Restart","Начать заново"),true))
+            {
+                if(page==Page.NestXO){confirmNewOpen=confirmFromSettings=false;CloseSettings();ResetNestXO();}else Restart();
+                drawingSettings=false;return;
+            }
+            if(Action(new Rect(55,top+166,250,36),T("Cancel","Отмена"),false,button)){CancelNewPopup();drawingSettings=false;return;}
+            drawingSettings=false;
+        }
         private void DrawSettingsPopup()
         {
+            if(confirmNewOpen){DrawNewPopup();return;}
             drawingSettings=true;settingsFirstButton=buttonCursor;
             // Cover the complete display, including safe-area margins.
             float width=Screen.width/canvasScale,heightScreen=Screen.height/canvasScale;
