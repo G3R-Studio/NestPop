@@ -1,0 +1,83 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Within.Editor
+{
+    // Postprocess every Web build, including builds launched from Build Profiles.
+    public sealed class NestPopWebBuild : IPostprocessBuildWithReport
+    {
+        public int callbackOrder => 1000;
+        [MenuItem("Nest Pop/Web/Build PWA")]
+        public static void Build()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+                throw new BuildFailedException("Install Web Build Support in Unity Hub.");
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+                throw new BuildFailedException("Switch to the Web profile first.");
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.Length == 0) throw new BuildFailedException("No enabled scenes.");
+            var report = BuildPipeline.BuildPlayer(scenes, "Builds/Web", BuildTarget.WebGL, BuildOptions.None);
+            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Web build failed.");
+        }
+        public void OnPostprocessBuild(BuildReport report)
+        {
+            if (report.summary.platform != BuildTarget.WebGL) return;
+            string root = Path.GetFullPath(report.summary.outputPath);
+            string source = Path.Combine(Application.dataPath, "WebSupport");
+            foreach (string file in new[]{"manifest.webmanifest","sw.js","pwa.css","pwa.js"})
+                File.Copy(Path.Combine(source,file),Path.Combine(root,file),true);
+            // Generate opaque, correctly sized icons from the original studio artwork.
+            var original = new Texture2D(2,2);
+            try
+            {
+                if (!original.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath,"Branding/INNEST-Custom-Icon.png"))))
+                    throw new BuildFailedException("Could not read Nest Pop icon.");
+                foreach (int size in new[]{180,192,512})
+                {
+                    var icon=new Texture2D(size,size,TextureFormat.RGB24,false);
+                    try {
+                        var pixels=new Color[size*size];
+                        for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+                            Color c=original.GetPixelBilinear((x+.5f)/size,(y+.5f)/size);
+                            pixels[y*size+x]=Color.Lerp(new Color(.35f,.23f,.20f),c,c.a);
+                        }
+                        icon.SetPixels(pixels);icon.Apply();File.WriteAllBytes(Path.Combine(root,"icon-"+size+".png"),icon.EncodeToPNG());
+                    } finally { UnityEngine.Object.DestroyImmediate(icon); }
+                }
+            } finally { UnityEngine.Object.DestroyImmediate(original); }
+            string index=Path.Combine(root,"index.html");
+            string html=File.ReadAllText(index);
+            const string marker="<!-- Nest Pop PWA -->";
+            if(!html.Contains(marker)){
+                int head=html.IndexOf("</head>",StringComparison.OrdinalIgnoreCase);
+                if(head<0)throw new BuildFailedException("Web template has no head.");
+                html=html.Insert(head,marker+"\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-180.png\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"theme-color\" content=\"#805f52\">\n<link rel=\"stylesheet\" href=\"pwa.css\">\n<script defer src=\"pwa.js\"></script>\n");
+                File.WriteAllText(index,html);
+            }
+            // Hash every build asset; a new release gets a new offline cache.
+            var files=Directory.GetFiles(root,"*",SearchOption.AllDirectories)
+                .Where(p=>!p.EndsWith(".map")&&!p.EndsWith(".DS_Store")&&Path.GetFileName(p)!="sw.js")
+                .OrderBy(p=>p,StringComparer.Ordinal).ToArray();
+            var urls=new StringBuilder();var hashes=new StringBuilder();
+            using(var sha=SHA256.Create()){
+                foreach(string file in files){
+                    string rel=file.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Replace('\\','/');
+                    if(urls.Length>0)urls.Append(',');
+                    urls.Append('"').Append(Uri.EscapeDataString(rel).Replace("%2F","/")).Append('"');
+                    using(var stream=File.OpenRead(file)) hashes.Append(Convert.ToBase64String(sha.ComputeHash(stream)));
+                }
+                string id=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(hashes.ToString()))).Replace("-","").Substring(0,20);
+                string sw=Path.Combine(root,"sw.js");
+                File.WriteAllText(sw,File.ReadAllText(sw).Replace("__BUILD_ID__",id).Replace("__PRECACHE_URLS__",urls.ToString()));
+            }
+            Debug.Log("Nest Pop PWA ready: "+root);
+        }
+    }
+}
