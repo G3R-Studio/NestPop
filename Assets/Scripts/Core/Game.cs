@@ -179,18 +179,15 @@ namespace Within.Core
         }
         public bool CanMove(bool fromTray,int source,int target)
         {
-            var origin=fromTray?tray:board;
-            return !DailySolved&&source>=0&&source<origin.Length&&target>=0&&target<BoardSize
-                &&fromTray&&origin[source]!=null
-                &&(board[target]==null||Piece.CanJoin(origin[source],board[target]));
+            return fromTray&&!DailySolved&&source>=0&&source<TraySize&&target>=0&&target<BoardSize
+                &&tray[source]!=null&&(board[target]==null||Piece.CanJoin(tray[source],board[target]));
         }
         public bool Move(bool fromTray, int source, int target)
         {
             if(!CanMove(fromTray,source,target))return false;
-            var origin = fromTray ? tray : board;
             bool joining=board[target]!=null;
-            var result = !joining ? origin[source] : Piece.Join(origin[source], board[target]);
-            origin[source] = null;
+            var result = !joining ? tray[source] : Piece.Join(tray[source], board[target]);
+            tray[source] = null;
             board[target] = result.Complete ? null : result;
             if(result.Complete)fixedRoots&=~(1u<<target);
             if (result.Complete)
@@ -207,7 +204,7 @@ namespace Within.Core
                 long gain=joining?(result.Outer-result.Inner+1==3?20L:10L):0L;
                 Score=Score>long.MaxValue-gain?long.MaxValue:Score+gain;
             }
-            if (fromTray && tray.All(p => p == null)) Refill();
+            if (tray.All(p => p == null)) Refill();
             return true;
         }
         public bool IsOver => DailySolved||!Reachable(board, tray);
