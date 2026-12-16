@@ -77,6 +77,14 @@ namespace Within.Editor
                 throw;
             }
         }
+        private static bool IsUnusedTemplateImage(string root,string path)
+        {
+            if(!string.Equals(Path.GetDirectoryName(path),Path.Combine(root,"TemplateData"),StringComparison.OrdinalIgnoreCase))return false;
+            string name=Path.GetFileName(path);
+            return name.StartsWith("unity-logo",StringComparison.OrdinalIgnoreCase)||
+                   name.StartsWith("progress-bar-",StringComparison.OrdinalIgnoreCase)||
+                   name=="favicon.ico"||name=="fullscreen-button.png"||name=="MemoryProfiler.png"||name=="webmemd-icon.png";
+        }
         public void OnPostprocessBuild(BuildReport report)
         {
             if (report.summary.platform != BuildTarget.WebGL) return;
@@ -154,7 +162,7 @@ namespace Within.Editor
             }
             // Hash every build asset; a new release gets a new offline cache.
             var files=Directory.GetFiles(root,"*",SearchOption.AllDirectories)
-                .Where(p=>!p.EndsWith(".map")&&!p.EndsWith(".DS_Store")&&Path.GetFileName(p)!="sw.js"&&Path.GetFileName(p)!="_headers")
+                .Where(p=>!IsUnusedTemplateImage(root,p)&&!p.EndsWith(".map")&&!p.EndsWith(".DS_Store")&&Path.GetFileName(p)!="sw.js"&&Path.GetFileName(p)!="_headers")
                 .OrderBy(p=>p,StringComparer.Ordinal).ToArray();
             var urls=new StringBuilder();var hashes=new StringBuilder(headers.ToString());
             using(var sha=SHA256.Create()){

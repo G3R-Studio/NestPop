@@ -228,7 +228,7 @@ namespace Within.Presentation
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=MakeMenuGradient();closeIcon=MakeCloseIcon();
-            atmosphereGrain=MakeAtmosphereGrain();atmospherePattern=MakeAtmospherePattern();
+            atmosphereGrain=MakeAtmosphereGrain();
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -264,6 +264,7 @@ namespace Within.Presentation
             while(Time.unscaledTime-pageEntered<.85f||appPaused)yield return null;
             Navigate(Page.Splash);
             yield return null;
+            yield return StartCoroutine(BuildAtmospherePattern());
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
                 if(s==(int)Shape.Square)continue;
@@ -647,7 +648,7 @@ namespace Within.Presentation
             }
             t.SetPixels32(pixels);t.Apply(false,true);return t;
         }
-        private static Texture2D MakeAtmospherePattern()
+        private System.Collections.IEnumerator BuildAtmospherePattern()
         {
             const int n=512;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,true);
@@ -666,7 +667,9 @@ namespace Within.Presentation
                 }
                 float radius=k%2==0?48f:38f;
                 int extent=Mathf.CeilToInt(radius+3);
-                for(int y=-extent;y<=extent;y++)for(int x=-extent;x<=extent;x++)
+                for(int y=-extent;y<=extent;y++)
+                {
+                for(int x=-extent;x<=extent;x++)
                 {
                     var p=new Vector2(x+.5f,y+.5f)/radius;
                     float d=100f;
@@ -682,8 +685,11 @@ namespace Within.Presentation
                     int index=py*n+px;
                     if(alpha>pixels[index].a)pixels[index]=new Color32(255,255,255,alpha);
                 }
+                if((y+extent)%12==11)yield return null;
+                }
             }
-            t.SetPixels32(pixels);t.Apply(true,true);return t;
+            t.SetPixels32(pixels);t.Apply(true,true);
+            atmospherePattern=t;patternLayer.texture=t;
         }
         private static RawImage AtmosphereLayer(Transform parent,string name,Texture texture,bool stretch)
         {
@@ -701,7 +707,9 @@ namespace Within.Presentation
             if(grainLayer==null)return;
             bool play=page==Page.Play;
             bool visible=page!=Page.Studio&&page!=Page.Splash;
-            float strength=visible?(play?.65f:1f):0f;
+            if(!visible){grainLayer.enabled=patternLayer.enabled=lightWarm.enabled=lightCool.enabled=false;return;}
+            grainLayer.enabled=lightWarm.enabled=lightCool.enabled=true;
+            float strength=play?.65f:1f;
             float w=Mathf.Max(1,Screen.width),h=Mathf.Max(1,Screen.height);
             float unit=Mathf.Min(w/360f,h/660f);
             float tile=Mathf.Max(1,340f*unit);
