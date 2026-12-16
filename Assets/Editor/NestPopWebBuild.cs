@@ -103,6 +103,7 @@ namespace Within.Editor
             } finally { UnityEngine.Object.DestroyImmediate(original); }
             string index=Path.Combine(root,"index.html");
             string html=File.ReadAllText(index);
+            html=System.Text.RegularExpressions.Regex.Replace(html, @"<title>[^<]*</title>", "<title>Nest Pop</title>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             // Remove the Unity template favicon before adding studio icons.
             html=System.Text.RegularExpressions.Regex.Replace(html,
                 @"<link\b(?=[^>]*\brel\s*=\s*[""'](?:shortcut\s+)?icon[""'])[^>]*>", "",

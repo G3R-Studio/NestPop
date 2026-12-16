@@ -11,10 +11,15 @@ html,body{margin:0!important;padding:0!important;width:100%;height:100%;overflow
  display:block!important;margin:0!important;padding:0!important;box-sizing:border-box!important;
  width:var(--game-width)!important;height:calc(var(--game-width)*1.833333333)!important;
  min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
- outline:none!important;border:0!important;border-radius:12px;background:#805f52;box-shadow:0 12px 48px #0006;touch-action:none;
+ outline:none!important;border:0!important;border-radius:12px;background:#805f52;box-shadow:none;touch-action:none;
 }
 @media (orientation:portrait) and (pointer:coarse){#unity-container #unity-canvas{width:100vw!important;height:100vh!important;height:100dvh!important;border-radius:0;box-shadow:none}}
 #unity-footer{display:none!important}
 #unity-loading-bar{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;z-index:2}
 #unity-warning{z-index:4}
-#nest-pop-status{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;text-align:center;color:#fff;font:12px system-ui,sans-serif;pointer-events:none;z-index:10;text-shadow:0 1px 3px #33221d}
+#nest-pop-status{display:none!important}
+
+/* Keep the native Unity progress callback, but not the template logo. */
+#unity-logo{display:none!important}
+#unity-progress-bar-empty{width:140px!important;height:8px!important;margin:0!important;background:#493129!important;border:0!important;border-radius:8px;overflow:hidden}
+#unity-progress-bar-full{height:100%!important;background:#68d9a1!important;border:0!important;border-radius:8px}
