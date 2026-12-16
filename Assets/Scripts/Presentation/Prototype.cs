@@ -1387,7 +1387,7 @@ namespace Within.Presentation
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
             var hintColor=Color.white;
             float hintFloat=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
-            Label(new Rect(174,667+hintFloat,85,18),T("*click*","*нажми*"),TextStyle(8,hintColor,true));
+            Label(new Rect(174,667+hintFloat,85,18),T("*click*","*клик*"),TextStyle(8,hintColor,true));
             texts[textCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,38);
             if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
@@ -1453,9 +1453,7 @@ namespace Within.Presentation
         private void DrawNestXO()
         {
             Color pink=new Color32(255,112,161,255),blue=new Color32(63,206,244,255),gold=new Color32(255,209,75,255);
-            Label(new Rect(0,28,360,27),T("G3R STUDIO  ·  SECRET GAME","G3R STUDIO  ·  ПАСХАЛКА"),TextStyle(12,gold,true));
-            Label(new Rect(35,65,194,65),"NEST",TextStyle(49,Accent,FontWeight.Black));
-            Label(new Rect(222,65,100,65),"XO",TextStyle(49,pink,FontWeight.Black));
+            DrawWordmark(new Vector2(180,69),.76f,1,xo:true);
             Label(new Rect(15,133,330,24),T("Endless tic-tac-toe","Бесконечные крестики-нолики"),heading);
             Card(new Rect(36,174,140,61),Surface);Card(new Rect(184,174,140,61),Surface);
             Label(new Rect(36,178,140,20),T("YOU","ТЫ"),TextStyle(12,Accent,true));
@@ -1523,11 +1521,11 @@ namespace Within.Presentation
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
         private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,166),1,1);
-        private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1)
+        private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1,bool xo=false)
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.
-            const string name="NESTPOP";
-            float[] offsets={-83,-28,28,83,-59,0,59};
+            string name=xo?"NESTXO":"NESTPOP";
+            float[] offsets=xo?new float[]{-83,-28,28,83,-30,30}:new float[]{-83,-28,28,83,-59,0,59};
             for(int i=0;i<name.Length;i++)
             {
                 float rowScale=i<4?1f:1.04f;
@@ -1572,7 +1570,7 @@ namespace Within.Presentation
                 }
                 // The star balances the crown at the lower right of T.
                 // Keep its position and extrusion attached to the animated glyph.
-                if(i==6&&sparkleIcon!=null)
+                if(i==name.Length-1&&sparkleIcon!=null)
                 {
                     float angle=tilt*Mathf.Deg2Rad;
                     float x=24*letterScale,y=29*letterScale;
