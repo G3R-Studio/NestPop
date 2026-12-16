@@ -1392,16 +1392,21 @@ namespace Within.Presentation
             if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
 
-        // Independent, session-only classic tic-tac-toe Easter egg.
+        // Independent, session-only endless tic-tac-toe Easter egg.
         private readonly int[] xoBoard=new int[9];
         private static readonly int[,] XoLines={{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
-        private int xoWins,xoLosses,xoWinner,xoMoves;
+        private int xoWins,xoLosses,xoWinner;
+        private readonly List<int> xoPlayer=new List<int>(3),xoBot=new List<int>(3);
+        private readonly int[] xoDestroyed={-1,-1};
+        private readonly float[] xoDestroyedAt={-10f,-10f};
+        private const float XoBurstDuration=.55f;
         private float xoBotAt=-1;
         private bool xoBotPending;
         private void ResetNestXO()
         {
-            System.Array.Clear(xoBoard,0,9);
-            xoWinner=0;xoMoves=0;xoBotPending=false;xoBotAt=-1;redraw=true;
+            System.Array.Clear(xoBoard,0,9);xoPlayer.Clear();xoBot.Clear();
+            for(int i=0;i<2;i++){xoDestroyed[i]=-1;xoDestroyedAt[i]=-10f;}
+            xoWinner=0;xoBotPending=false;xoBotAt=-1;redraw=true;
         }
         private static bool XoWon(int[] board,int side)
         {
@@ -1412,9 +1417,14 @@ namespace Within.Presentation
         private void XoMove(int cell,int side)
         {
             if(xoBoard[cell]!=0||xoWinner!=0)return;
-            xoBoard[cell]=side;xoMoves++;
+            var order=side==1?xoPlayer:xoBot;
+            if(order.Count==3)
+            {
+                int old=order[0];order.RemoveAt(0);xoBoard[old]=0;
+                xoDestroyed[side-1]=old;xoDestroyedAt[side-1]=Time.unscaledTime;Play(clearClip);
+            }
+            xoBoard[cell]=side;order.Add(cell);
             if(XoWon(xoBoard,side)){xoWinner=side;if(side==1)xoWins++;else xoLosses++;}
-            else if(xoMoves==9)xoWinner=3;
             redraw=true;
         }
         private int XoChoose()
@@ -1425,6 +1435,7 @@ namespace Within.Presentation
             {
                 if(xoBoard[i]!=0)continue;
                 var board=(int[])xoBoard.Clone();
+                if(xoBot.Count==3)board[xoBot[0]]=0;
                 board[i]=2;
                 int value=i==4?3:i%2==0?2:1;
                 if(XoWon(board,2))value+=1000;
@@ -1432,6 +1443,7 @@ namespace Within.Presentation
                 {
                     if(board[j]!=0)continue;
                     var reply=(int[])board.Clone();
+                    if(xoPlayer.Count==3)reply[xoPlayer[0]]=0;
                     reply[j]=1;
                     if(XoWon(reply,1))value-=100;
                 }
@@ -1449,14 +1461,14 @@ namespace Within.Presentation
         {
             Color pink=new Color32(255,112,161,255),blue=new Color32(63,206,244,255),gold=new Color32(255,209,75,255);
             DrawWordmark(new Vector2(180,78),.90f,1,xo:true);
-            Label(new Rect(15,133,330,24),T("Tic-tac-toe","Крестики-нолики"),heading);
+            Label(new Rect(15,133,330,24),T("Endless tic-tac-toe","Бесконечные крестики-нолики"),heading);
             Card(new Rect(36,174,140,61),Surface);Card(new Rect(184,174,140,61),Surface);
             Label(new Rect(36,178,140,20),T("YOU","ТЫ"),TextStyle(12,Accent,true));
             Label(new Rect(36,198,140,31),Number(xoWins),TextStyle(26,Ink,true));
             Label(new Rect(184,178,140,20),T("BOT","БОТ"),TextStyle(12,pink,true));
             Label(new Rect(184,198,140,31),Number(xoLosses),TextStyle(26,Ink,true));
-            string status=xoWinner==1?T("You win!","Ты победил!"):xoWinner==2?T("Bot wins!","Бот победил!"):xoWinner==3?T("Draw!","Ничья!"):xoBotPending?T("Bot is thinking...","Бот думает..."):T("Your turn","Твой ход");
-            Label(new Rect(15,244,330,30),status,TextStyle(21,xoWinner==2?pink:xoWinner==3?gold:Accent,true));
+            string status=xoWinner==1?T("You win!","Ты победил!"):xoWinner==2?T("Bot wins!","Бот победил!"):xoBotPending?T("Bot is thinking...","Бот думает..."):T("Your turn","Твой ход");
+            Label(new Rect(15,244,330,30),status,TextStyle(21,xoWinner==2?pink:Accent,true));
             Rounded(new Rect(36,285,288,288),Surface,.85f,Relief.Recessed);
             for(int i=0;i<9;i++)
             {
@@ -1466,8 +1478,11 @@ namespace Within.Presentation
                 if(mark!=0)
                 {
                     Color tint=mark==1?blue:pink;
-                    Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,new Color(.20f,.10f,.10f,.8f),FontWeight.Black));
-                    Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black));
+                    var order=mark==1?xoPlayer:xoBot;
+                    bool oldest=xoWinner==0&&order.Count==3&&order[0]==i;
+                    float opacity=oldest?.55f:1f;
+                    Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,new Color(.20f,.10f,.10f,.8f),FontWeight.Black),opacity);
+                    Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black),opacity);
                 }
                 if(Action(r,"",silent:true,invisible:true)&&mark==0&&!xoBotPending&&xoWinner==0)
                 {
@@ -1477,7 +1492,24 @@ namespace Within.Presentation
                     return;
                 }
             }
-            Label(new Rect(18,575,324,20),T("Get three in a row to win.","Собери три знака в ряд для победы."),TextStyle(11,Muted));
+            for(int side=0;side<2;side++)
+            {
+                int cell=xoDestroyed[side];float age=Time.unscaledTime-xoDestroyedAt[side];
+                if(cell<0||age>=XoBurstDuration||reducedEffects)continue;
+                float t=Mathf.Clamp01(age/XoBurstDuration),p=Ease(t);
+                Vector2 center=new Vector2(88+(cell%3)*92,337+(cell/3)*92);
+                Color tint=side==0?blue:pink;
+                Color halo=tint;halo.a=.25f*(1-t);
+                Fill(Around(center,55+75*p),halo,glow);
+                if(age<.18f)
+                {
+                    float q=age/.18f;
+                    Label(Around(center,86*(1-Ease(q))),side==0?"X":"O",TextStyle(Mathf.Max(1,Mathf.RoundToInt(57*(1-Ease(q)))),tint,FontWeight.Black),1-q);
+                }
+                DrawFxRing(center,18+48*p,tint,.8f*(1-t),20);
+                DrawFxFragments(center,tint,t,20,65,6,false);
+            }
+            Label(new Rect(18,575,324,20),T("Your oldest mark breaks before the fourth.","Четвёртый знак разрушает самый старый."),TextStyle(11,Muted));
             if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15))ResetNestXO();
             if(Action(new Rect(184,603,140,42),T("Back","Назад"),false,null,15))Navigate(Page.Home);
         }
@@ -1921,7 +1953,7 @@ namespace Within.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
+            bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=(page==Page.Modes||(page==Page.Home&&!reducedEffects&&!settingsOpen))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/(page==Page.Home?30f:20f);
