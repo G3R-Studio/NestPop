@@ -1392,16 +1392,15 @@ namespace Within.Presentation
             if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
 
-        // Independent, session-only Easter egg: each side keeps its three newest marks.
+        // Independent, session-only classic tic-tac-toe Easter egg.
         private readonly int[] xoBoard=new int[9];
-        private readonly List<int> xoPlayer=new List<int>(3),xoBot=new List<int>(3);
         private static readonly int[,] XoLines={{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
         private int xoWins,xoLosses,xoWinner,xoMoves;
         private float xoBotAt=-1;
         private bool xoBotPending;
         private void ResetNestXO()
         {
-            System.Array.Clear(xoBoard,0,9);xoPlayer.Clear();xoBot.Clear();
+            System.Array.Clear(xoBoard,0,9);
             xoWinner=0;xoMoves=0;xoBotPending=false;xoBotAt=-1;redraw=true;
         }
         private static bool XoWon(int[] board,int side)
@@ -1410,16 +1409,12 @@ namespace Within.Presentation
                 if(board[XoLines[i,0]]==side&&board[XoLines[i,1]]==side&&board[XoLines[i,2]]==side)return true;
             return false;
         }
-        private static void XoPlace(int[] board,List<int> order,int cell,int side)
-        {
-            if(order.Count==3){board[order[0]]=0;order.RemoveAt(0);}
-            board[cell]=side;order.Add(cell);
-        }
         private void XoMove(int cell,int side)
         {
             if(xoBoard[cell]!=0||xoWinner!=0)return;
-            XoPlace(xoBoard,side==1?xoPlayer:xoBot,cell,side);xoMoves++;
+            xoBoard[cell]=side;xoMoves++;
             if(XoWon(xoBoard,side)){xoWinner=side;if(side==1)xoWins++;else xoLosses++;}
+            else if(xoMoves==9)xoWinner=3;
             redraw=true;
         }
         private int XoChoose()
@@ -1430,14 +1425,14 @@ namespace Within.Presentation
             {
                 if(xoBoard[i]!=0)continue;
                 var board=(int[])xoBoard.Clone();
-                XoPlace(board,new List<int>(xoBot),i,2);
+                board[i]=2;
                 int value=i==4?3:i%2==0?2:1;
                 if(XoWon(board,2))value+=1000;
                 else for(int j=0;j<9;j++)
                 {
                     if(board[j]!=0)continue;
                     var reply=(int[])board.Clone();
-                    XoPlace(reply,new List<int>(xoPlayer),j,1);
+                    reply[j]=1;
                     if(XoWon(reply,1))value-=100;
                 }
                 if(value>bestValue){choices.Clear();bestValue=value;}
@@ -1453,28 +1448,26 @@ namespace Within.Presentation
         private void DrawNestXO()
         {
             Color pink=new Color32(255,112,161,255),blue=new Color32(63,206,244,255),gold=new Color32(255,209,75,255);
-            DrawWordmark(new Vector2(180,69),.76f,1,xo:true);
-            Label(new Rect(15,133,330,24),T("Endless tic-tac-toe","Бесконечные крестики-нолики"),heading);
+            DrawWordmark(new Vector2(180,78),.90f,1,xo:true);
+            Label(new Rect(15,133,330,24),T("Tic-tac-toe","Крестики-нолики"),heading);
             Card(new Rect(36,174,140,61),Surface);Card(new Rect(184,174,140,61),Surface);
             Label(new Rect(36,178,140,20),T("YOU","ТЫ"),TextStyle(12,Accent,true));
             Label(new Rect(36,198,140,31),Number(xoWins),TextStyle(26,Ink,true));
             Label(new Rect(184,178,140,20),T("BOT","БОТ"),TextStyle(12,pink,true));
             Label(new Rect(184,198,140,31),Number(xoLosses),TextStyle(26,Ink,true));
-            string status=xoWinner==1?T("You win!","Ты победил!"):xoWinner==2?T("Bot wins!","Бот победил!"):xoBotPending?T("Bot is thinking...","Бот думает..."):T("Your turn","Твой ход");
-            Label(new Rect(15,244,330,30),status,TextStyle(21,xoWinner==2?pink:Accent,true));
+            string status=xoWinner==1?T("You win!","Ты победил!"):xoWinner==2?T("Bot wins!","Бот победил!"):xoWinner==3?T("Draw!","Ничья!"):xoBotPending?T("Bot is thinking...","Бот думает..."):T("Your turn","Твой ход");
+            Label(new Rect(15,244,330,30),status,TextStyle(21,xoWinner==2?pink:xoWinner==3?gold:Accent,true));
             Rounded(new Rect(36,285,288,288),Surface,.85f,Relief.Recessed);
             for(int i=0;i<9;i++)
             {
                 var r=new Rect(45+(i%3)*92,294+(i/3)*92,86,86);
                 Rounded(r,ButtonColor,.85f,Relief.Raised);
                 int mark=xoBoard[i];
-                bool oldest=xoWinner==0&&((mark==1&&xoPlayer.Count==3&&xoPlayer[0]==i)||(mark==2&&xoBot.Count==3&&xoBot[0]==i));
                 if(mark!=0)
                 {
                     Color tint=mark==1?blue:pink;
                     Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,new Color(.20f,.10f,.10f,.8f),FontWeight.Black));
-                    Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black),oldest?.52f:1f);
-                    if(oldest)Label(new Rect(r.x+60,r.y+4,20,18),"*",TextStyle(15,gold,true));
+                    Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black));
                 }
                 if(Action(r,"",silent:true,invisible:true)&&mark==0&&!xoBotPending&&xoWinner==0)
                 {
@@ -1484,7 +1477,7 @@ namespace Within.Presentation
                     return;
                 }
             }
-            Label(new Rect(18,575,324,20),T("Your oldest mark fades before the fourth.","Четвёртый знак заменяет самый старый."),TextStyle(11,Muted));
+            Label(new Rect(18,575,324,20),T("Get three in a row to win.","Собери три знака в ряд для победы."),TextStyle(11,Muted));
             if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15))ResetNestXO();
             if(Action(new Rect(184,603,140,42),T("Back","Назад"),false,null,15))Navigate(Page.Home);
         }
@@ -1525,10 +1518,10 @@ namespace Within.Presentation
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.
             string name=xo?"NESTXO":"NESTPOP";
-            float[] offsets=xo?new float[]{-83,-28,28,83,-30,30}:new float[]{-83,-28,28,83,-59,0,59};
+            float[] offsets=xo?new float[]{-145,-89,-33,23,92,148}:new float[]{-83,-28,28,83,-59,0,59};
             for(int i=0;i<name.Length;i++)
             {
-                float rowScale=i<4?1f:1.04f;
+                float rowScale=xo||i<4?1f:1.04f;
                 float letterScale=scale*rowScale,letterAlpha=alpha,tilt=LogoTilt[i],lift=0;
                 bool compact=scale<.7f;
                 if(compact)tilt*=.6f;
@@ -1543,7 +1536,7 @@ namespace Within.Presentation
                     tilt+=(i%2==0?1:-1)*24*(1-Ease(enter))+12*exit;
                 }
                 var face=new Rect(center.x+offsets[i]*scale-32*letterScale,
-                    center.y+(LogoLift[i]+(i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
+                    center.y+(LogoLift[i]+(xo?0:i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
                 int layers=compact?5:9;
                 for(int depth=layers;depth>=1;depth--)
