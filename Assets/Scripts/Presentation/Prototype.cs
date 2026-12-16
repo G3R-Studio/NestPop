@@ -1679,7 +1679,11 @@ namespace Within.Presentation
                 full.filterMode=FilterMode.Bilinear;
                 ScreenCapture.CaptureScreenshotIntoRenderTexture(full);
                 // Correct the vertically inverted screenshot when converting to a UI texture.
+#if UNITY_WEBGL && !UNITY_EDITOR
+                Graphics.Blit(full,small);
+#else
                 Graphics.Blit(full,small,new Vector2(1f,-1f),new Vector2(0f,1f));
+#endif
                 RenderTexture.active=small;
                 result=new Texture2D(w,h,TextureFormat.RGBA32,false);
                 result.ReadPixels(new Rect(0,0,w,h),0,0,false);
