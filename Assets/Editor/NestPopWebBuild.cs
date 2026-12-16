@@ -6,6 +6,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.Build.Profile;
 using UnityEngine;
 
 namespace Within.Editor
@@ -14,19 +15,52 @@ namespace Within.Editor
     public sealed class NestPopWebBuild : IPostprocessBuildWithReport
     {
         public int callbackOrder => 1000;
+        private const string ProfilePath="Assets/Settings/Build Profiles/Web.asset";
+        private const string PendingKey="NestPop.WebBuild.Pending";
         [MenuItem("Nest Pop/Web/Build PWA")]
         public static void Build()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
                 throw new BuildFailedException("Install Web Build Support in Unity Hub.");
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
-                throw new BuildFailedException("Switch to the Web profile first.");
-            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
-            if (scenes.Length == 0) throw new BuildFailedException("No enabled scenes.");
+            var profile=AssetDatabase.LoadAssetAtPath<BuildProfile>(ProfilePath);
+            if(profile==null)throw new BuildFailedException("Missing Nest Pop Web build profile.");
+            if(EditorUserBuildSettings.activeBuildTarget==BuildTarget.WebGL && BuildProfile.GetActiveBuildProfile()==profile)
+            {
+                BuildActive(profile);return;
+            }
+            SessionState.SetBool(PendingKey,true);
+            try { BuildProfile.SetActiveBuildProfile(profile); }
+            catch { SessionState.EraseBool(PendingKey);throw; }
+            QueuePending();
+        }
+        [InitializeOnLoadMethod]
+        private static void QueuePending()
+        {
+            if(!SessionState.GetBool(PendingKey,false))return;
+            EditorApplication.update-=ResumeBuild;
+            EditorApplication.update+=ResumeBuild;
+        }
+        private static void ResumeBuild()
+        {
+            if(EditorApplication.isCompiling||EditorApplication.isUpdating||BuildPipeline.isBuildingPlayer)return;
+            EditorApplication.update-=ResumeBuild;
+            if(!SessionState.GetBool(PendingKey,false))return;
+            SessionState.EraseBool(PendingKey);
+            var profile=AssetDatabase.LoadAssetAtPath<BuildProfile>(ProfilePath);
+            if(profile==null||EditorUserBuildSettings.activeBuildTarget!=BuildTarget.WebGL||BuildProfile.GetActiveBuildProfile()!=profile)
+            {
+                Debug.LogError("Nest Pop: Web profile switch did not complete. Select Web in Build Profiles and retry.");return;
+            }
+            BuildActive(profile);
+        }
+        private static void BuildActive(BuildProfile profile)
+        {
             if(EditorUserBuildSettings.development || EditorUserBuildSettings.allowDebugging)
                 throw new BuildFailedException("Disable Development Build and Script Debugging in the Web profile for a protected release.");
-            var report = BuildPipeline.BuildPlayer(scenes, "Builds/Web", BuildTarget.WebGL, BuildOptions.None);
-            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Web build failed.");
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
+                buildProfile=profile,locationPathName="Builds/Web",options=BuildOptions.None
+            });
+            if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Web build failed.");
         }
         public void OnPostprocessBuild(BuildReport report)
         {
