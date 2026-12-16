@@ -85,10 +85,15 @@ namespace Within.Editor
         private static void PrepareOutput(string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            // Keep the other build format and its report intact.
+            // Keep the other build format, Web output and signing files intact.
             if(File.Exists(path))File.Delete(path);
             string report=Path.ChangeExtension(path,Path.GetExtension(path).TrimStart('.')+".size-report.txt");
             if(File.Exists(report))File.Delete(report);
+            foreach(string sidecar in new[]{path+".symbols.zip",path+".idsig"})
+                if(File.Exists(sidecar))File.Delete(sidecar);
+            // Unity can produce symbols with a versioned name shared by APK and AAB.
+            // Those archives are not part of the installable artifact; preserve them rather
+            // than deleting a different format's diagnostics or user files.
         }
 
         [MenuItem("Nest Pop/Android/Build APK")]
@@ -121,14 +126,19 @@ namespace Within.Editor
                     options=BuildOptions.DetailedBuildReport
                 });
             }
+            catch { PrepareOutput(output);throw; }
             finally { EditorUserBuildSettings.buildAppBundle=previousBundle; }
             if (report.summary.result == BuildResult.Cancelled)
             {
+                PrepareOutput(output);
                 Debug.LogWarning("Nest Pop "+format+" build cancelled. See Editor.log for the reason; no successful new build is reported.");
                 return;
             }
             if (report.summary.result != BuildResult.Succeeded)
+            {
+                PrepareOutput(output);
                 throw new BuildFailedException("Nest Pop "+format+" build failed: " + report.summary.result);
+            }
             WriteSizeReport(output);
             Debug.Log("Nest Pop "+format+": " + Path.GetFullPath(output) + " (" + report.summary.totalSize + " bytes)");
         }
