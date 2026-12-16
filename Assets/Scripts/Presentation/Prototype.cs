@@ -1588,6 +1588,8 @@ namespace Within.Presentation
                     lift=42*(1-Ease(enter))-38*Ease(exit);
                     tilt+=(i%2==0?1:-1)*24*(1-Ease(enter))+12*exit;
                 }
+                // Gentle independent bobbing; the extrusion and decorations follow the glyph.
+                if(!reducedEffects)lift+=2.2f*scale*Mathf.Sin(Time.unscaledTime*2.2f+i*.85f);
                 var face=new Rect(center.x+offsets[i]*scale-32*letterScale,
                     center.y+(LogoLift[i]+(xo?0:i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
@@ -1976,8 +1978,8 @@ namespace Within.Presentation
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
-            bool menuTick=(page==Page.Modes||(page==Page.Home&&!reducedEffects&&!settingsOpen))&&now>=nextMenuFrame;
-            if(menuTick)nextMenuFrame=now+1f/(page==Page.Home?30f:20f);
+            bool menuTick=(page==Page.Modes||(page!=Page.Play&&page!=Page.Studio&&!reducedEffects))&&now>=nextMenuFrame;
+            if(menuTick)nextMenuFrame=now+1f/(reducedEffects?20f:30f);
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
