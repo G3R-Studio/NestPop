@@ -61,6 +61,16 @@ namespace Within.Editor
                 html=html.Insert(head,marker+"\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-180.png\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"theme-color\" content=\"#805f52\">\n<link rel=\"stylesheet\" href=\"pwa.css\">\n<script defer src=\"pwa.js\"></script>\n");
                 File.WriteAllText(index,html);
             }
+            // The default Unity mobile template may force devicePixelRatio=1.
+            // Override immediately before startup, after all template-specific settings.
+            const string resolutionMarker="/* Nest Pop HiDPI */";
+            if(!html.Contains(resolutionMarker))
+            {
+                var startup=new System.Text.RegularExpressions.Regex(@"createUnityInstance\s*\(\s*canvas\s*,\s*config\s*,");
+                if(!startup.IsMatch(html))throw new BuildFailedException("Unity Web startup call not found; cannot configure HiDPI.");
+                html=startup.Replace(html,m=>"(/* Nest Pop HiDPI */ config.matchWebGLToCanvasSize=true, config.devicePixelRatio=Math.max(1,Math.min(window.devicePixelRatio||1,3)), createUnityInstance)(canvas, config,",1);
+                File.WriteAllText(index,html);
+            }
             // Cloudflare Pages needs explicit MIME and encoding for Unity precompressed assets.
             var headers=new StringBuilder();
             foreach(string file in Directory.GetFiles(root,"*",SearchOption.AllDirectories))
