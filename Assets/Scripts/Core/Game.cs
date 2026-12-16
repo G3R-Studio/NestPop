@@ -48,7 +48,7 @@ namespace Within.Core
         private int dailyCursor;
         private uint fixedRoots;
         public bool IsFixed(int i)=>IsDailyPuzzle&&i>=0&&i<BoardSize&&board[i]!=null;
-        public bool CanMoveBoard(int i)=>i>=0&&i<BoardSize&&board[i]!=null&&!IsFixed(i);
+        public bool CanMoveBoard(int i)=>false;
         public bool IsDailyPuzzle=>dailySupply!=null;
         public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+tray.Count(p=>p!=null);
         public int Occupied=>board.Count(p=>p!=null);
@@ -181,7 +181,7 @@ namespace Within.Core
         {
             var origin=fromTray?tray:board;
             return !DailySolved&&source>=0&&source<origin.Length&&target>=0&&target<BoardSize
-                &&(fromTray||(source!=target&&!IsDailyPuzzle))&&origin[source]!=null
+                &&fromTray&&origin[source]!=null
                 &&(board[target]==null||Piece.CanJoin(origin[source],board[target]));
         }
         public bool Move(bool fromTray, int source, int target)
@@ -216,11 +216,7 @@ namespace Within.Core
             bool hasTray=false;foreach(var p in t)if(p!=null){hasTray=true;break;}
             if(hasTray)foreach(var p in b)if(p==null)return true;
             foreach(var p in t) foreach(var q in b) if(Piece.CanJoin(p,q))return true;
-            // Puzzle moves are irreversible: no board-to-board merges or relocations.
-            if(IsDailyPuzzle)return false;
-            // Any legal board merge frees at least one slot for a tray piece.
-            for(int i=0;i<b.Length;i++)for(int j=i+1;j<b.Length;j++)
-                if((!IsFixed(i)||!IsFixed(j))&&Piece.CanJoin(b[i],b[j]))return true;
+            // All placed pieces are fixed; only tray placements can extend them.
             return false;
         }
     }
