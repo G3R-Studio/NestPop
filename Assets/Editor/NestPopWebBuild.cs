@@ -122,7 +122,7 @@ namespace Within.Editor
             {
                 var startup=new System.Text.RegularExpressions.Regex(@"createUnityInstance\s*\(\s*canvas\s*,\s*config\s*,");
                 if(!startup.IsMatch(html))throw new BuildFailedException("Unity Web startup call not found; cannot configure HiDPI.");
-                html=startup.Replace(html,m=>"(/* Nest Pop HiDPI */ config.matchWebGLToCanvasSize=true, config.devicePixelRatio=Math.max(1,Math.min(window.devicePixelRatio||1,3)), createUnityInstance)(canvas, config,",1);
+                html=startup.Replace(html,m=>"(/* Nest Pop HiDPI */ config.autoSyncPersistentDataPath=true, config.matchWebGLToCanvasSize=true, config.devicePixelRatio=Math.max(1,Math.min(window.devicePixelRatio||1,3)), createUnityInstance)(canvas, config,",1);
                 File.WriteAllText(index,html);
             }
             // Cloudflare Pages needs explicit MIME and encoding for Unity precompressed assets.

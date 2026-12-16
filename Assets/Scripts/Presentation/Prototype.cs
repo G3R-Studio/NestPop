@@ -273,7 +273,11 @@ namespace Within.Presentation
             yield return null;
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
-            BuildAudio();yield return null;
+            // Web browsers require a user gesture before initializing game audio.
+#if !UNITY_WEBGL || UNITY_EDITOR
+            BuildAudio();
+#endif
+            yield return null;
             long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
             stats=PlayerStatistics.Load();
             tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
@@ -305,6 +309,9 @@ namespace Within.Presentation
         }
         private void Update()
         {
+            #if UNITY_WEBGL && !UNITY_EDITOR
+            if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
+            #endif
             if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
@@ -1880,7 +1887,11 @@ namespace Within.Presentation
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
             if(Action(new Rect(289,top+12,34,34),"",false,popupButton,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(62,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
-            {sound=!sound;if(!sound)audioSource.Stop();else Play(buttonClip);PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
+            {sound=!sound;if(!sound){if(audioSource!=null)audioSource.Stop();}else {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                if(audioSource==null)BuildAudio();
+#endif
+                Play(buttonClip);}PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
             if(Action(new Rect(242,top+72,56,56),russian?"Ru":"En",false,popupButton,22))
