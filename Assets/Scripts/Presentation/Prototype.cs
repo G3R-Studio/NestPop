@@ -701,6 +701,8 @@ namespace Within.Presentation
             grainLayer.uvRect=new Rect(0,0,w/128f,h/128f);
             patternLayer.uvRect=new Rect(.08f,.12f,w/tile,h/tile);
             grainLayer.color=new Color(1,1,1,.028f*strength);
+            // Keep the playfield free of decorative shapes; retain grain and ambient lighting.
+            patternLayer.enabled=visible&&!play;
             patternLayer.color=new Color(1,1,1,.045f*strength);
             float t=reducedEffects?0f:now;
             Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(1f,.77f,.52f);
