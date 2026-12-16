@@ -17,7 +17,7 @@ namespace Within.Editor
         public int callbackOrder => 1000;
         private const string ProfilePath="Assets/Settings/Build Profiles/Web.asset";
         private const string PendingKey="NestPop.WebBuild.Pending";
-        [MenuItem("Nest Pop/Web/Build PWA")]
+        [MenuItem("Nest Pop/Build PWA")]
         public static void Build()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
