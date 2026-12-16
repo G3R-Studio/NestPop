@@ -119,6 +119,7 @@ namespace Within.Presentation
         private readonly RawImage[] dragImages=new RawImage[8];
         private Piece dragVisual;
         private float canvasScale=1;
+        private RectTransform studioHintTransform;
         private RectTransform root;
         private CanvasGroup pageGroup;
         private Font uiFont, mediumFont, boldFont, blackFont, fallbackFont;
@@ -242,6 +243,9 @@ namespace Within.Presentation
         }
         private void RefreshDragBeforeRender()
         {
+            // Animate the hint independently of the throttled menu redraw and pixel snapping.
+            if(page==Page.Home&&studioHintTransform!=null&&studioHintTransform.gameObject.activeInHierarchy)
+                UpdateStudioHintMotion();
             // Only update the independent drag transform, not the board or the game state.
             if(root!=null&&dragRoot!=null&&page==Page.Play&&source>=0&&dragVisual!=null)
                 UpdateDragOverlay();
@@ -1285,6 +1289,7 @@ namespace Within.Presentation
         {
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
+            studioHintTransform=null;
             InvalidatePopupBlur();
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
@@ -1385,6 +1390,11 @@ namespace Within.Presentation
                 tr.localRotation=Quaternion.Euler(0,0,rotation);
             }
         }
+        private void UpdateStudioHintMotion()
+        {
+            float offset=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
+            studioHintTransform.anchoredPosition=new Vector2(174,-VisualY(667+offset));
+        }
         private void DrawStudioFooter()
         {
             Color white=new Color32(244,247,252,255);
@@ -1396,9 +1406,10 @@ namespace Within.Presentation
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
             var hintColor=Color.white;
-            float hintFloat=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
-            Label(new Rect(174,667+hintFloat,85,18),T("*click*","*клик*"),TextStyle(8,hintColor,true));
-            texts[textCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,38);
+            Label(new Rect(174,667,85,18),T("*click*","*клик*"),TextStyle(8,hintColor,true));
+            studioHintTransform=texts[textCursor-1].rectTransform;
+            studioHintTransform.localRotation=Quaternion.Euler(0,0,38);
+            UpdateStudioHintMotion();
             if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
 
