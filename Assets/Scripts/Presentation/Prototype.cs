@@ -130,8 +130,26 @@ namespace Within.Presentation
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void NestPopMenuReady();
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern double NestPopWasmHeapBytes();
 #endif
         private double perfStart;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private static string MiB(double bytes)=>bytes<0?"unavailable":(bytes/1048576d).ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" MiB";
+        private void ReportWebMemory(string stage)
+        {
+            long shapes=0;
+            foreach(var texture in sprites)
+                if(texture!=null)shapes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(texture);
+            Debug.Log("[NestPop Memory] "+stage+
+                " | WASM capacity: "+MiB(NestPopWasmHeapBytes())+
+                " | Unity allocated: "+MiB(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong())+
+                " | Unity reserved: "+MiB(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong())+
+                " | Managed used: "+MiB(System.GC.GetTotalMemory(false))+
+                " | Shape objects: "+MiB(shapes)+
+                " | Texture current: "+MiB(Texture.currentTextureMemory));
+        }
+#endif
         private void Perf(string stage,double start)
         {
             Debug.Log("[NestPop Performance] "+stage+": "+((Time.realtimeSinceStartupAsDouble-start)*1000).ToString("F1")+" ms");
@@ -309,6 +327,9 @@ namespace Within.Presentation
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             BuildCanvas();Navigate(Page.Studio);
             Perf("UI initialization",perfStart);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            ReportWebMemory("UI initialized");
+#endif
             StartCoroutine(InitializeGame());
         }
         private static void ConfigureFramePacing()
@@ -395,6 +416,7 @@ namespace Within.Presentation
             yield return new WaitForEndOfFrame();
             Perf("Main menu ready",perfStart);
 #if UNITY_WEBGL && !UNITY_EDITOR
+            ReportWebMemory("Main menu");
             NestPopMenuReady();
 #endif
         }
@@ -483,6 +505,9 @@ namespace Within.Presentation
             for(int i=0;i<mergeClips.Length;i++)
                 mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
             Perf("Audio initialization",audioStart);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            ReportWebMemory("Audio initialized");
+#endif
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
@@ -871,7 +896,7 @@ namespace Within.Presentation
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
-            t.SetPixels(pixels); t.Apply(); return t;
+            t.SetPixels(pixels); t.Apply(false,!keepBakePixels); return t;
         }
         private static Texture2D MakeButtonReflection()
         {

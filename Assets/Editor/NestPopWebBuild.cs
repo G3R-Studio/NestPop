@@ -84,7 +84,7 @@ namespace Within.Editor
                     ", WASM="+(optimization?.GetValue(null)?.ToString()??"default"));
 
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
-                    buildProfile=profile,locationPathName=output,options=BuildOptions.None
+                    buildProfile=profile,locationPathName=output,options=BuildOptions.DetailedBuildReport
                 });
                 if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Web build failed: "+report.summary.result);
             }
@@ -202,6 +202,21 @@ namespace Within.Editor
             }
             sizeReport.Append("\nTotal Build/: ").Append(total.ToString("N0")).Append(" bytes");
             Debug.Log(sizeReport.ToString());
+            var resourceReport=new StringBuilder("Nest Pop packed assets (before outer Brotli compression):");
+            var entries=report.packedAssets.SelectMany(asset=>asset.contents)
+                .GroupBy(entry=>string.IsNullOrEmpty(entry.sourceAssetPath)?"<internal>":entry.sourceAssetPath)
+                .Select(group=>new { path=group.Key, bytes=group.Aggregate(0UL,(sum,entry)=>sum+entry.packedSize) })
+                .OrderByDescending(entry=>entry.bytes).ToArray();
+            foreach(var entry in entries.Take(25))
+                resourceReport.Append("\n").Append(entry.bytes.ToString("N0")).Append(" bytes | ").Append(entry.path);
+            ulong generated=entries.Where(entry=>entry.path.StartsWith("Assets/Resources/NestPopGenerated/",StringComparison.Ordinal))
+                .Aggregate(0UL,(sum,entry)=>sum+entry.bytes);
+            resourceReport.Append("\nGenerated textures total: ").Append(generated.ToString("N0")).Append(" bytes");
+            if(entries.Length==0)resourceReport.Append("\nNo packed asset entries available.");
+            Debug.Log(resourceReport.ToString());
+            // Keep internal asset paths out of the public Cloudflare deployment.
+            File.WriteAllText(Path.GetFullPath("Builds/NestPop-Web-Assets.txt"),sizeReport.ToString()+"\n\n"+resourceReport.ToString());
+
             Debug.Log("Nest Pop PWA ready: "+root);
         }
     }
