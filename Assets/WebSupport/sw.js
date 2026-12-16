@@ -3,7 +3,9 @@ const CACHE=PREFIX+'__BUILD_ID__';
 const FILES=[__PRECACHE_URLS__];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
- await cache.addAll(FILES);
+ // Revalidate cached responses after startup; never reuse stale assets across builds.
+ // Keep installation atomic: a failed resource must prevent activation.
+ await cache.addAll(FILES.map(url=>new Request(new URL(url,self.registration.scope),{cache:'no-cache'})));
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE)await caches.delete(key);

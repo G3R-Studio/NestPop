@@ -127,6 +127,15 @@ namespace Within.Presentation
         private float checkpoint;
         private float saveDue=-1;
         private bool bootReady;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void NestPopMenuReady();
+#endif
+        private double perfStart;
+        private void Perf(string stage,double start)
+        {
+            Debug.Log("[NestPop Performance] "+stage+": "+((Time.realtimeSinceStartupAsDouble-start)*1000).ToString("F1")+" ms");
+        }
         
         private int activeFinger=-1;
         private Vector2 touchOffset;
@@ -282,6 +291,7 @@ namespace Within.Presentation
         }
         private void Awake()
         {
+            perfStart=Time.realtimeSinceStartupAsDouble;
             themeSeed=NewSessionSeed();
 #if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
@@ -298,6 +308,7 @@ namespace Within.Presentation
             menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             BuildCanvas();Navigate(Page.Studio);
+            Perf("UI initialization",perfStart);
             StartCoroutine(InitializeGame());
         }
         private static void ConfigureFramePacing()
@@ -322,6 +333,7 @@ namespace Within.Presentation
         }
         private System.Collections.IEnumerator InitializeGame()
         {
+            double textureStart=Time.realtimeSinceStartupAsDouble;
             // Render the studio wordmark first; prepare its four loader sprites across frames.
             yield return null;
             for(int n=0;n<4;n++)
@@ -340,6 +352,8 @@ namespace Within.Presentation
                 yield return null;
             }
             yield return null;
+            Perf("Texture phase (including studio screen)",textureStart);
+            double stateStart=Time.realtimeSinceStartupAsDouble;
             sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
             // Web browsers require a user gesture before initializing game audio.
@@ -370,11 +384,19 @@ namespace Within.Presentation
             PlayerPrefs.DeleteKey("innest.theme.resetStage");
             achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
+            Perf("State initialization",stateStart);
+            double achievementStart=Time.realtimeSinceStartupAsDouble;
             yield return StartCoroutine(PrewarmAchievements());
+            Perf("Achievements prewarm (elapsed)",achievementStart);
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
             Navigate(Page.Home);
+            yield return new WaitForEndOfFrame();
+            Perf("Main menu ready",perfStart);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            NestPopMenuReady();
+#endif
         }
         private void Update()
         {
@@ -451,6 +473,7 @@ namespace Within.Presentation
         }
         private void BuildAudio()
         {
+            double audioStart=Time.realtimeSinceStartupAsDouble;
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
             pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);
             placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);
@@ -459,6 +482,7 @@ namespace Within.Presentation
             clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);
             for(int i=0;i<mergeClips.Length;i++)
                 mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
+            Perf("Audio initialization",audioStart);
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
