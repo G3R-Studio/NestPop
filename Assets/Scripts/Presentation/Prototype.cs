@@ -73,6 +73,16 @@ namespace Within.Presentation
                 importer.filterMode=texture.filterMode;
                 importer.anisoLevel=texture.anisoLevel;
                 importer.isReadable=false;
+                if(name.StartsWith("shape_",System.StringComparison.Ordinal)||name=="pattern")
+                {
+                    var web=importer.GetPlatformTextureSettings("WebGL");
+                    web.overridden=true;
+                    web.maxTextureSize=512;
+                    web.format=UnityEditor.TextureImporterFormat.ETC2_RGBA8;
+                    web.textureCompression=UnityEditor.TextureImporterCompression.CompressedHQ;
+                    web.compressionQuality=100;
+                    importer.SetPlatformTextureSettings(web);
+                }
                 importer.SaveAndReimport();
             }
             finally{DestroyImmediate(texture);}
@@ -139,14 +149,32 @@ namespace Within.Presentation
         private void ReportWebMemory(string stage)
         {
             long shapes=0;
+            var formats=new Dictionary<string,int>();
             foreach(var texture in sprites)
-                if(texture!=null)shapes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(texture);
+            {
+                if(texture==null)continue;
+                var format=texture.graphicsFormat;
+                string name=format.ToString();
+                formats.TryGetValue(name,out int count);formats[name]=count+1;
+                int bw=(int)UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockWidth(format);
+                int bh=(int)UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockHeight(format);
+                int block=(int)UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockSize(format);
+                if(bw<=0||bh<=0||block<=0)continue;
+                for(int mip=0;mip<texture.mipmapCount;mip++)
+                {
+                    int w=Mathf.Max(1,texture.width>>mip),h=Mathf.Max(1,texture.height>>mip);
+                    shapes+=(long)((w+bw-1)/bw)*((h+bh-1)/bh)*block;
+                }
+            }
+            var formatSummary=new System.Text.StringBuilder();
+            foreach(var pair in formats){if(formatSummary.Length>0)formatSummary.Append(", ");formatSummary.Append(pair.Key).Append(" x").Append(pair.Value);}
+            Debug.Log("[NestPop Memory] "+stage+" | ETC2 support: "+SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8)+" | Shape formats: "+formatSummary);
             Debug.Log("[NestPop Memory] "+stage+
                 " | WASM capacity: "+MiB(NestPopWasmHeapBytes())+
                 " | Unity allocated: "+MiB(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong())+
                 " | Unity reserved: "+MiB(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong())+
                 " | Managed used: "+MiB(System.GC.GetTotalMemory(false))+
-                " | Shape objects: "+MiB(shapes)+
+                " | Shape payload estimate: "+MiB(shapes)+
                 " | Texture current: "+MiB(Texture.currentTextureMemory));
         }
 #endif

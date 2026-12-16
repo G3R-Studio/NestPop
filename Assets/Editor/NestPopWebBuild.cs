@@ -69,6 +69,7 @@ namespace Within.Editor
                 Within.Presentation.Prototype.BakeStaticTextures();
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
                 PlayerSettings.WebGL.decompressionFallback = false;
+                PlayerSettings.WebGL.initialMemorySize = 64;
                 var web=NamedBuildTarget.WebGL;
                 PlayerSettings.SetIl2CppCodeGeneration(web,Il2CppCodeGeneration.OptimizeSize);
                 PlayerSettings.SetManagedStrippingLevel(web,ManagedStrippingLevel.High);
