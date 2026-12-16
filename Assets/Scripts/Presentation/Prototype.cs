@@ -1386,7 +1386,8 @@ namespace Within.Presentation
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
             var hintColor=new Color32(255,209,75,255);
-            Label(new Rect(172,665,85,18),T("*click*","*нажми*"),TextStyle(9,hintColor,true));
+            float hintFloat=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
+            Label(new Rect(172,665+hintFloat,85,18),T("*click*","*нажми*"),TextStyle(8,hintColor,true));
             texts[textCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,38);
             if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
@@ -1931,8 +1932,8 @@ namespace Within.Presentation
             bool themeAnimating=TickTheme(now);
             bool animating=activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
-            bool menuTick=page==Page.Modes&&now>=nextMenuFrame;
-            if(menuTick)nextMenuFrame=now+1f/20f;
+            bool menuTick=(page==Page.Modes||(page==Page.Home&&!reducedEffects&&!settingsOpen))&&now>=nextMenuFrame;
+            if(menuTick)nextMenuFrame=now+1f/(page==Page.Home?30f:20f);
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
