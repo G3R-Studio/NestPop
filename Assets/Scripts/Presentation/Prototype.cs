@@ -10,6 +10,74 @@ namespace Within.Presentation
     public sealed class Prototype : MonoBehaviour
     {
         private Game game;
+        private const string BakedFolder="NestPopGenerated/";
+        private readonly HashSet<Texture2D> borrowedTextures=new HashSet<Texture2D>();
+        private Texture2D LoadBaked(string name,System.Func<Texture2D> fallback)
+        {
+            var texture=Resources.Load<Texture2D>(BakedFolder+name);
+            if(texture!=null){borrowedTextures.Add(texture);return texture;}
+            return fallback();
+        }
+        private void ReleaseGenerated(Texture2D texture)
+        {
+            if(texture!=null&&!borrowedTextures.Contains(texture))Destroy(texture);
+        }
+        private static bool keepBakePixels;
+#if UNITY_EDITOR
+        public static void BakeStaticTextures()
+        {
+            const string folder="Assets/Resources/NestPopGenerated";
+            System.IO.Directory.CreateDirectory(folder);
+            UnityEditor.AssetDatabase.Refresh();
+            keepBakePixels=true;
+            try
+            {
+                BakeTexture(folder,"panel",MakePanel());
+                BakeTexture(folder,"raised",MakePanel(1));
+                BakeTexture(folder,"recessed",MakePanel(-1));
+                BakeTexture(folder,"glow",MakeGlow());
+                BakeTexture(folder,"gradient",MakeMenuGradient());
+                BakeTexture(folder,"close",MakeCloseIcon());
+                BakeTexture(folder,"grain",MakeAtmosphereGrain());
+                BakeTexture(folder,"reflection",MakeButtonReflection());
+                Texture2D pattern=null;
+                var work=GenerateAtmospherePattern(t=>pattern=t);
+                while(work.MoveNext()){}
+                BakeTexture(folder,"pattern",pattern);
+                for(int s=0;s<6;s++)for(int n=0;n<4;n++)
+                    BakeTexture(folder,"shape_"+s+"_"+n,MakeShape((Shape)s,n));
+                UnityEditor.AssetDatabase.SaveAssets();
+            }
+            finally{keepBakePixels=false;}
+        }
+        private static void BakeTexture(string folder,string name,Texture2D texture)
+        {
+            try
+            {
+                string path=folder+"/"+name+".png";
+                byte[] png=texture.EncodeToPNG();
+                if(png==null||png.Length==0)throw new System.InvalidOperationException("Failed to bake "+name);
+                bool changed=!System.IO.File.Exists(path)||!System.Linq.Enumerable.SequenceEqual(System.IO.File.ReadAllBytes(path),png);
+                if(changed)System.IO.File.WriteAllBytes(path,png);
+                UnityEditor.AssetDatabase.ImportAsset(path,UnityEditor.ImportAssetOptions.ForceSynchronousImport);
+                var importer=(UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(path);
+                importer.textureType=UnityEditor.TextureImporterType.Default;
+                importer.textureCompression=UnityEditor.TextureImporterCompression.Uncompressed;
+                importer.npotScale=UnityEditor.TextureImporterNPOTScale.None;
+                importer.maxTextureSize=512;
+                importer.sRGBTexture=true;
+                importer.alphaSource=UnityEditor.TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency=false;
+                importer.mipmapEnabled=texture.mipmapCount>1;
+                importer.wrapMode=texture.wrapMode;
+                importer.filterMode=texture.filterMode;
+                importer.anisoLevel=texture.anisoLevel;
+                importer.isReadable=false;
+                importer.SaveAndReimport();
+            }
+            finally{DestroyImmediate(texture);}
+        }
+#endif
         private Game classicGame;
         private bool classicOver,classicSession;
         private enum Mode { Classic, Daily, Sprint }
@@ -221,14 +289,14 @@ namespace Within.Presentation
             ConfigureFramePacing();
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
-            panel=MakePanel();glow=MakeGlow();gear=LoadIcon("settings");
+            panel=LoadBaked("panel",()=>MakePanel());glow=LoadBaked("glow",MakeGlow);gear=LoadIcon("settings");
             soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
             vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
-            menuGradient=MakeMenuGradient();closeIcon=MakeCloseIcon();
-            atmosphereGrain=MakeAtmosphereGrain();
+            menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
+            atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -258,7 +326,7 @@ namespace Within.Presentation
             yield return null;
             for(int n=0;n<4;n++)
             {
-                sprites[(int)Shape.Square,n]=MakeShape(Shape.Square,n);
+                sprites[(int)Shape.Square,n]=LoadBaked("shape_"+(int)Shape.Square+"_"+n,()=>MakeShape(Shape.Square,n));
                 yield return null;
             }
             while(Time.unscaledTime-pageEntered<.85f||appPaused)yield return null;
@@ -268,7 +336,7 @@ namespace Within.Presentation
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
                 if(s==(int)Shape.Square)continue;
-                sprites[s,n]=MakeShape((Shape)s,n);
+                sprites[s,n]=LoadBaked("shape_"+s+"_"+n,()=>MakeShape((Shape)s,n));
                 yield return null;
             }
             yield return null;
@@ -618,7 +686,7 @@ namespace Within.Presentation
                 float distance=Mathf.Min(Vector2.Distance(p,a+k*ab),Vector2.Distance(p,c+l*cd));
                 pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.Clamp01(8.5f-distance)));
             }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(false,!keepBakePixels);return t;
         }
         private static Texture2D MakeMenuGradient()
         {
@@ -630,7 +698,7 @@ namespace Within.Presentation
                 Color col=Color.Lerp(new Color32(165,105,82,255),new Color32(99,64,65,255),y/255f);
                 for(int x=0;x<8;x++)pixels[y*8+x]=col;
             }
-            t.SetPixels(pixels);t.Apply(false,true);return t;
+            t.SetPixels(pixels);t.Apply(false,!keepBakePixels);return t;
         }
         // Small reusable procedural textures; no external assets or per-frame allocations.
         private static Texture2D MakeAtmosphereGrain()
@@ -646,9 +714,16 @@ namespace Within.Presentation
                 byte shade=(byte)((seed&1u)==0?0:255);
                 pixels[i]=new Color32(shade,shade,shade,(byte)(70+(seed>>8)%150));
             }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(false,!keepBakePixels);return t;
         }
         private System.Collections.IEnumerator BuildAtmospherePattern()
+        {
+            atmospherePattern=Resources.Load<Texture2D>(BakedFolder+"pattern");
+            if(atmospherePattern!=null)borrowedTextures.Add(atmospherePattern);
+            else yield return StartCoroutine(GenerateAtmospherePattern(t=>atmospherePattern=t));
+            patternLayer.texture=atmospherePattern;
+        }
+        private static System.Collections.IEnumerator GenerateAtmospherePattern(System.Action<Texture2D> complete)
         {
             const int n=512;
             var t=new Texture2D(n,n,TextureFormat.RGBA32,true);
@@ -688,8 +763,8 @@ namespace Within.Presentation
                 if((y+extent)%12==11)yield return null;
                 }
             }
-            t.SetPixels32(pixels);t.Apply(true,true);
-            atmospherePattern=t;patternLayer.texture=t;
+            t.SetPixels32(pixels);t.Apply(true,!keepBakePixels);
+            complete(t);
         }
         private static RawImage AtmosphereLayer(Transform parent,string name,Texture texture,bool stretch)
         {
@@ -789,7 +864,7 @@ namespace Within.Presentation
                 float alpha=.88f*Mathf.Clamp01((1f-d)*5f);
                 pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(alpha*255f));
             }
-            t.SetPixels32(pixels);t.Apply(false,true);return t;
+            t.SetPixels32(pixels);t.Apply(false,!keepBakePixels);return t;
         }
         private static Texture2D MakeGlow()
         {
@@ -804,7 +879,7 @@ namespace Within.Presentation
                 float a=Mathf.Pow(Mathf.Max(0,1-u*u-v*v),3);
                 p[y*n+x]=new Color(1,1,1,a);
             }
-            t.SetPixels(p);t.Apply(false,true);return t;
+            t.SetPixels(p);t.Apply(false,!keepBakePixels);return t;
         }
         private static Vector2[] ShapePolygon(Shape shape)
         {
@@ -887,7 +962,7 @@ namespace Within.Presentation
                 col=Color.Lerp(col,Color.white,Mathf.Clamp01(gloss*.37f+edge*Mathf.Max(0,light)*.42f));
                 col.a=alpha;pixels[i]=col;
             }
-            t.SetPixels32(pixels);t.Apply(true,true);return t;
+            t.SetPixels32(pixels);t.Apply(true,!keepBakePixels);return t;
         }
         private const float BoardCell=77, BoardPitch=81;
         private static Rect BoardRect(int i)=>new Rect(20+i%Game.BoardWidth*BoardPitch,174+i/Game.BoardWidth*BoardPitch,BoardCell,BoardCell);
@@ -992,8 +1067,8 @@ namespace Within.Presentation
             mediumFont=Resources.Load<Font>("Fonts/Rubik-Medium")??uiFont;
             boldFont=Resources.Load<Font>("Fonts/Rubik-Bold")??uiFont;
             blackFont=Resources.Load<Font>("Fonts/Rubik-Black")??boldFont;
-            raisedTexture=MakePanel(1);recessedTexture=MakePanel(-1);
-            buttonReflection=MakeButtonReflection();
+            raisedTexture=LoadBaked("raised",()=>MakePanel(1));recessedTexture=LoadBaked("recessed",()=>MakePanel(-1));
+            buttonReflection=LoadBaked("reflection",MakeButtonReflection);
             roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
@@ -1818,7 +1893,7 @@ namespace Within.Presentation
                 BlurPopupPixels(tmp,pixels,w,h,false);
                 result=new Texture2D(w,h,TextureFormat.RGBA32,false);
                 result.SetPixels32(pixels);result.filterMode=FilterMode.Bilinear;result.wrapMode=TextureWrapMode.Clamp;
-                result.Apply(false,true);
+                result.Apply(false,!keepBakePixels);
                 popupBlur=result;result=null;
             }
             catch(System.Exception ex){Debug.LogWarning("Nest Pop popup blur: "+ex.Message);}
@@ -2330,17 +2405,17 @@ namespace Within.Presentation
             InvalidatePopupBlur();
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
-            if(raisedTexture!=null)Destroy(raisedTexture);if(recessedTexture!=null)Destroy(recessedTexture);
-            if(buttonReflection!=null)Destroy(buttonReflection);
+            ReleaseGenerated(raisedTexture);ReleaseGenerated(recessedTexture);
+            ReleaseGenerated(buttonReflection);
 
 
-            if(menuGradient!=null)Destroy(menuGradient);
-            if(atmosphereGrain!=null)Destroy(atmosphereGrain);
-            if(atmospherePattern!=null)Destroy(atmospherePattern);
-            if(closeIcon!=null)Destroy(closeIcon);
-            if(panel!=null)Destroy(panel);
-            if(glow!=null)Destroy(glow);
-            foreach(var t in sprites)if(t!=null)Destroy(t);
+            ReleaseGenerated(menuGradient);
+            ReleaseGenerated(atmosphereGrain);
+            ReleaseGenerated(atmospherePattern);
+            ReleaseGenerated(closeIcon);
+            ReleaseGenerated(panel);
+            ReleaseGenerated(glow);
+            foreach(var t in sprites)ReleaseGenerated(t);
             if(audioSource!=null)audioSource.Stop();
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
             foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);

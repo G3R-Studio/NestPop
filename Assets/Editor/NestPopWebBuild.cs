@@ -17,6 +17,8 @@ namespace Within.Editor
         public int callbackOrder => 1000;
         private const string ProfilePath="Assets/Settings/Build Profiles/Web.asset";
         private const string PendingKey="NestPop.WebBuild.Pending";
+        [MenuItem("Nest Pop/Bake Static Textures")]
+        public static void BakeTextures()=>Within.Presentation.Prototype.BakeStaticTextures();
         [MenuItem("Nest Pop/Build PWA")]
         public static void Build()
         {
@@ -64,6 +66,7 @@ namespace Within.Editor
             Directory.CreateDirectory(root);
             try
             {
+                Within.Presentation.Prototype.BakeStaticTextures();
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
                 PlayerSettings.WebGL.decompressionFallback = false;
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
