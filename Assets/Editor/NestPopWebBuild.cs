@@ -64,6 +64,8 @@ namespace Within.Editor
             Directory.CreateDirectory(root);
             try
             {
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
+                PlayerSettings.WebGL.decompressionFallback = false;
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
                     buildProfile=profile,locationPathName=output,options=BuildOptions.None
                 });
@@ -79,6 +81,9 @@ namespace Within.Editor
         {
             if (report.summary.platform != BuildTarget.WebGL) return;
             string root = Path.GetFullPath(report.summary.outputPath);
+            string buildDir=Path.Combine(root,"Build");
+            if(Directory.Exists(buildDir) && Directory.GetFiles(buildDir,"*.unityweb",SearchOption.AllDirectories).Length>0)
+                throw new BuildFailedException("Nest Pop Web: Unity produced .unityweb files. In the active Web Build Profile Player Settings overrides, set Compression Format to Brotli and disable Decompression Fallback, then rebuild.");
             string source = Path.Combine(Application.dataPath, "WebSupport");
             foreach (string file in new[]{"manifest.webmanifest","sw.js","pwa.css","pwa.js"})
                 File.Copy(Path.Combine(source,file),Path.Combine(root,file),true);
