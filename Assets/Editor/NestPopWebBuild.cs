@@ -88,7 +88,7 @@ namespace Within.Editor
             {
                 if (!original.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath,"Branding/INNEST-Custom-Icon.png"))))
                     throw new BuildFailedException("Could not read Nest Pop icon.");
-                foreach (int size in new[]{180,192,512})
+                foreach (int size in new[]{16,32,48,180,192,512})
                 {
                     var icon=new Texture2D(size,size,TextureFormat.RGB24,false);
                     try {
@@ -103,11 +103,15 @@ namespace Within.Editor
             } finally { UnityEngine.Object.DestroyImmediate(original); }
             string index=Path.Combine(root,"index.html");
             string html=File.ReadAllText(index);
+            // Remove the Unity template favicon before adding studio icons.
+            html=System.Text.RegularExpressions.Regex.Replace(html,
+                @"<link\b(?=[^>]*\brel\s*=\s*[""'](?:shortcut\s+)?icon[""'])[^>]*>", "",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             const string marker="<!-- Nest Pop PWA -->";
             if(!html.Contains(marker)){
                 int head=html.IndexOf("</head>",StringComparison.OrdinalIgnoreCase);
                 if(head<0)throw new BuildFailedException("Web template has no head.");
-                html=html.Insert(head,marker+"\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-180.png\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"theme-color\" content=\"#805f52\">\n<link rel=\"stylesheet\" href=\"pwa.css\">\n<script defer src=\"pwa.js\"></script>\n");
+                html=html.Insert(head,marker+"\n<link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"icon-16.png\">\n<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"icon-32.png\">\n<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"icon-48.png\">\n<link rel=\"manifest\" href=\"manifest.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-180.png\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"theme-color\" content=\"#211a2d\">\n<link rel=\"stylesheet\" href=\"pwa.css\">\n<script defer src=\"pwa.js\"></script>\n");
                 File.WriteAllText(index,html);
             }
             // The default Unity mobile template may force devicePixelRatio=1.
@@ -131,7 +135,7 @@ namespace Within.Editor
                 string mime=bare.EndsWith(".js")?"application/javascript":bare.EndsWith(".wasm")?"application/wasm":"application/octet-stream";
                 headers.Append('/').Append(rel).Append("\n  Content-Type: ").Append(mime).Append("\n  Content-Encoding: ").Append(encoding).Append("\n  Cache-Control: no-cache\n\n");
             }
-            headers.Append("/sw.js\n  Cache-Control: no-cache\n\n/index.html\n  Cache-Control: no-cache\n");
+            headers.Append("/icon-16.png\n  Cache-Control: no-cache\n\n/icon-32.png\n  Cache-Control: no-cache\n\n/icon-48.png\n  Cache-Control: no-cache\n\n/icon-180.png\n  Cache-Control: no-cache\n\n/icon-192.png\n  Cache-Control: no-cache\n\n/icon-512.png\n  Cache-Control: no-cache\n\n/manifest.webmanifest\n  Cache-Control: no-cache\n\n/sw.js\n  Cache-Control: no-cache\n\n/index.html\n  Cache-Control: no-cache\n");
             File.WriteAllText(Path.Combine(root,"_headers"),headers.ToString());
             // Debug sidecars must never be published with the executable release.
             foreach(string file in Directory.GetFiles(root,"*",SearchOption.AllDirectories))

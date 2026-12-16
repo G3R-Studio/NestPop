@@ -14,7 +14,12 @@ self.addEventListener('fetch',event=>{
  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
  event.respondWith((async()=>{
  const cache=await caches.open(CACHE);
- if(req.mode==='navigate')return (await cache.match('index.html'))||fetch(req);
+ if(req.mode==='navigate'){
+   try{return await fetch(req);}catch{return (await cache.match('index.html'))||Response.error();}
+ }
+ if(/\/icon-\d+\.png$|\/manifest\.webmanifest$/.test(new URL(req.url).pathname)){
+   try{const response=await fetch(req,{cache:'no-cache'});if(response.ok)return response;}catch{}
+ }
  return (await cache.match(req))||fetch(req);
  })());
 });
