@@ -65,7 +65,7 @@ namespace Within.Presentation
         
         private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
-        private bool fromTray, over;
+        private bool over;
         private float flashTime;
         private Vector2 pointer;
         private long best;
@@ -87,7 +87,6 @@ namespace Within.Presentation
         private float grabTime=-10,returnTime=-10,scoreTime=-10;
         private Piece returning;
         private int returnSlot=-1;
-        private bool returnTray;
         private Vector2 returnStart;
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
@@ -96,8 +95,8 @@ namespace Within.Presentation
         private readonly AudioClip[] mergeClips=new AudioClip[6];
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, ConfirmNew, End, Statistics, Modes, Achievements, Studio, Splash, NestXO }
-        private Page page=Page.Home, confirmReturn=Page.Home;
+        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO }
+        private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
         private Texture2D popupBlur;
@@ -160,7 +159,6 @@ namespace Within.Presentation
             switch(page)
             {
                 case Page.Play: if(InLesson)EndTutorial(false);else if(!over)Settings();break;
-                case Page.ConfirmNew:Navigate(confirmReturn);break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
                 case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
@@ -574,7 +572,7 @@ namespace Within.Presentation
                 default:return T("Free space on the full board","Освободи место на полном поле");
             }
         }
-        private bool LessonSource(bool tray,int i)=>tray&&(!InLesson||i==0);
+        private bool LessonSource(int i)=>!InLesson||i==0;
         private void LessonGuide()
         {
             if(!InLesson)return;
@@ -795,10 +793,10 @@ namespace Within.Presentation
                 if((tray?TrayRect(i):BoardRect(i)).Contains(p)) return i;
             return -1;
         }
-        private Piece Held()=>source<0?null:(fromTray?game.Tray(source):game.Board(source));
+        private Piece Held()=>source<0?null:game.Tray(source);
         private bool Legal(int i)
         {
-            return (!InLesson||i==LessonTarget(lesson))&&game.CanMove(fromTray,source,i);
+            return (!InLesson||i==LessonTarget(lesson))&&game.CanMove(true,source,i);
         }
         private void Drop(int i)
         {
@@ -808,9 +806,9 @@ namespace Within.Presentation
             var held=Held();
             var before=game.Board(i);
             var result=before==null?held:Piece.Join(held,before);
-            bool refill=fromTray;
-            if(refill)for(int j=0;j<Game.TraySize;j++)if(j!=source&&game.Tray(j)!=null)refill=false;
-            if(game.Move(fromTray,source,i))
+            bool refill=true;
+            for(int j=0;j<Game.TraySize;j++)if(j!=source&&game.Tray(j)!=null)refill=false;
+            if(game.Move(true,source,i))
             {
                 over=game.IsOver;if(!InLesson)hasSession=!over;
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
@@ -838,7 +836,7 @@ namespace Within.Presentation
                     }
                     else
                     {
-                        if(fromTray)sprintMoves++;
+                        sprintMoves++;
                         sprintWon=game.Score>=SprintGoal;
                         over=over||sprintWon||sprintMoves>=SprintLimit;hasSession=!over;
                         if(sprintWon&&sprintWins<int.MaxValue)sprintWins++;
@@ -952,9 +950,9 @@ namespace Within.Presentation
             if(down && source<0)
             {
                 int t=Hit(pos,true);
-                if(t>=0&&LessonSource(true,t)&&game.Tray(t)!=null){source=t;fromTray=true;}
+                if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
-                if(ReturningAt(fromTray,source))returning=null;
+                if(ReturningAt(source))returning=null;
                 activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
             if(source<0)return;
@@ -1113,16 +1111,16 @@ namespace Within.Presentation
         private bool ReturningNow()=>returning!=null && Time.unscaledTime-returnTime<ReturnDuration;
         private void BeginReturn()
         {
-            returning=Held();returnSlot=source;returnTray=fromTray;returnStart=pointer;returnTime=Time.unscaledTime;
+            returning=Held();returnSlot=source;returnStart=pointer;returnTime=Time.unscaledTime;
             if(returning!=null)Play(returnClip);
         }
-        private bool ReturningAt(bool tray,int slot)=>ReturningNow()&&returnTray==tray&&returnSlot==slot;
+        private bool ReturningAt(int slot)=>ReturningNow()&&returnSlot==slot;
         private void DrawReturn()
         {
             if(!ReturningNow()){returning=null;return;}
             float t=Mathf.Clamp01((Time.unscaledTime-returnTime)/ReturnDuration);
-            var target=(returnTray?TrayRect(returnSlot):BoardRect(returnSlot)).center;
-            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell,returnTray?77:BoardCell,Ease(t))*(1+.08f*(1-t))));
+            var target=TrayRect(returnSlot).center;
+            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell,77,Ease(t))*(1+.08f*(1-t))));
         }
         private void ResetFeel()
         {
@@ -1877,13 +1875,6 @@ namespace Within.Presentation
                 if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),">")){achievementPage++;redraw=true;}
                 if(BackButton())Navigate(Page.Home);
             }
-            else if(page==Page.ConfirmNew)
-            {
-                Label(new Rect(0,180,360,55),T("Start over?","Начать заново?"),menuTitle);
-                Label(new Rect(0,245,360,36),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
-                if(Action(new Rect(45,325,270,54),T("New game","Новая игра"),true))Restart();
-                if(Action(new Rect(45,389,270,54),T("Cancel","Отмена")))Navigate(confirmReturn);
-            }
             else if(page==Page.Statistics)
             {
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
@@ -2155,7 +2146,7 @@ namespace Within.Presentation
                 bool legalHover=hover==i&&Legal(i);
                 Rounded(r,legalHover?Color.Lerp(themeCurrent.cell,themeCurrent.accent,.35f):themeCurrent.cell,2f,Relief.Recessed);
                 var p=game.Board(i);
-                if(p!=null && (fromTray||source!=i)&&!ReturningAt(false,i)&&(i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
+                if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover)
                 {
                     var ghost=p!=null?Piece.Join(Held(),p):Held();
@@ -2175,12 +2166,12 @@ namespace Within.Presentation
                     if(f>0)Fill(r,new Color(.47f,.80f,.69f,f*.13f),panel);
                 }
             }
-            if(moveTarget>=0 && (completed!=null||fromTray||source!=moveTarget) && !ReturningAt(false,moveTarget))DrawMotion(BoardRect(moveTarget));
+            if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
                 float appear=reducedEffects?1f:Mathf.Clamp01((now-trayTime-i*.06f)/TrayEnterDuration);
-                if((!fromTray||source!=i)&&!ReturningAt(true,i))
+                if(source!=i&&!ReturningAt(i))
                 {
                     Vector2 center=r.center+new Vector2(0,20*(1-Ease(appear)));
                     DrawPiece(game.Tray(i),Around(center,77*(.60f+.40f*Bounce(appear))),Ease(appear));
