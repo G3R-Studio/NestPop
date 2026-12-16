@@ -1775,29 +1775,33 @@ namespace Within.Presentation
             // Capture the fully rendered overlay UI, before drawing the modal.
             yield return new WaitForEndOfFrame();
             if(generation!=popupBlurGeneration||!settingsOpen)yield break;
-            RenderTexture full=null,small=null,previous=RenderTexture.active;
-            Texture2D result=null;
+            Texture2D full=null,result=null;
+            RenderTexture previous=RenderTexture.active;
             try
             {
                 int w=Mathf.Max(1,Mathf.RoundToInt(Screen.width/(Mathf.Max(.01f,canvasScale)*2f)));
                 int h=Mathf.Max(1,Mathf.RoundToInt(Screen.height/(Mathf.Max(.01f,canvasScale)*2f)));
-                full=RenderTexture.GetTemporary(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32);
-                small=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
-                full.filterMode=FilterMode.Bilinear;
-                ScreenCapture.CaptureScreenshotIntoRenderTexture(full);
-                // Correct the vertically inverted screenshot when converting to a UI texture.
-#if UNITY_WEBGL && !UNITY_EDITOR
-                Graphics.Blit(full,small);
-#else
-                Graphics.Blit(full,small,new Vector2(1f,-1f),new Vector2(0f,1f));
-#endif
-                RenderTexture.active=small;
-                result=new Texture2D(w,h,TextureFormat.RGBA32,false);
-                result.ReadPixels(new Rect(0,0,w,h),0,0,false);
-                var pixels=result.GetPixels32();var tmp=new Color32[pixels.Length];
+                // Read the displayed framebuffer in Texture2D coordinates.
+                // Avoid render-target Blit orientation differences across graphics APIs.
+                RenderTexture.active=null;
+                full=new Texture2D(Screen.width,Screen.height,TextureFormat.RGBA32,false);
+                full.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0,false);
+                var source=full.GetPixels32();
+                int sw=full.width,sh=full.height;
+                var pixels=new Color32[w*h];var tmp=new Color32[pixels.Length];
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                {
+                    float sx=(x+.5f)*sw/w-.5f,sy=(y+.5f)*sh/h-.5f;
+                    int x0=Mathf.Clamp(Mathf.FloorToInt(sx),0,sw-1),y0=Mathf.Clamp(Mathf.FloorToInt(sy),0,sh-1);
+                    int x1=Mathf.Min(x0+1,sw-1),y1=Mathf.Min(y0+1,sh-1);
+                    float fx=Mathf.Clamp01(sx-x0),fy=Mathf.Clamp01(sy-y0);
+                    pixels[y*w+x]=Color32.Lerp(Color32.Lerp(source[y0*sw+x0],source[y0*sw+x1],fx),
+                        Color32.Lerp(source[y1*sw+x0],source[y1*sw+x1],fx),fy);
+                }
                 // Separable five-tap Gaussian, at half logical resolution.
                 BlurPopupPixels(pixels,tmp,w,h,true);
                 BlurPopupPixels(tmp,pixels,w,h,false);
+                result=new Texture2D(w,h,TextureFormat.RGBA32,false);
                 result.SetPixels32(pixels);result.filterMode=FilterMode.Bilinear;result.wrapMode=TextureWrapMode.Clamp;
                 result.Apply(false,true);
                 popupBlur=result;result=null;
@@ -1806,8 +1810,7 @@ namespace Within.Presentation
             finally
             {
                 RenderTexture.active=previous;
-                if(full!=null)RenderTexture.ReleaseTemporary(full);
-                if(small!=null)RenderTexture.ReleaseTemporary(small);
+                if(full!=null)Destroy(full);
                 if(result!=null)Destroy(result);
             }
             popupBlurPending=false;popupBlurReady=true;redraw=true;
