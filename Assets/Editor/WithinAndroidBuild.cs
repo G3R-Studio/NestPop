@@ -1,6 +1,4 @@
 using System.IO;
-using System.IO.Compression;
-using System.Text;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -57,7 +55,7 @@ namespace Within.Editor
             PlayerSettings.stripEngineCode = true;
             PlayerSettings.Android.minifyRelease = true;
 #if UNITY_ANDROID
-            UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.SymbolTable;
+            UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.None;
             UnityEditor.Android.UserBuildSettings.DebugSymbols.format = Unity.Android.Types.DebugSymbolFormat.Zip;
 #endif
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -91,15 +89,19 @@ namespace Within.Editor
             if(File.Exists(report))File.Delete(report);
             foreach(string sidecar in new[]{path+".symbols.zip",path+".idsig"})
                 if(File.Exists(sidecar))File.Delete(sidecar);
-            // Unity can produce symbols with a versioned name shared by APK and AAB.
-            // Those archives are not part of the installable artifact; preserve them rather
-            // than deleting a different format's diagnostics or user files.
+            if(Path.GetExtension(path)==".apk")
+            {
+                // Remove only known Unity-generated APK companions, never keys or AABs.
+                string folder=Path.GetDirectoryName(path);
+                foreach(string file in Directory.GetFiles(folder,"NestPop*.symbols.zip"))File.Delete(file);
+                foreach(string dir in Directory.GetDirectories(folder,"NestPop*_BackUpThisFolder_ButDontShipItWithYourGame"))Directory.Delete(dir,true);
+                foreach(string dir in Directory.GetDirectories(folder,"NestPop*_BurstDebugInformation_DoNotShip"))Directory.Delete(dir,true);
+            }
         }
 
-        [MenuItem("Nest Pop/Android/Build APK")]
+        [MenuItem("Nest Pop/Build APK")]
         public static void Build()=>BuildArtifact(false);
 
-        [MenuItem("Nest Pop/Android/Build AAB (Google Play)")]
         public static void BuildBundle()=>BuildArtifact(true);
 
         private static void BuildArtifact(bool bundle)
@@ -123,7 +125,7 @@ namespace Within.Editor
                 EditorUserBuildSettings.buildAppBundle=bundle;
                 report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=scenes,locationPathName=output,target=BuildTarget.Android,
-                    options=BuildOptions.DetailedBuildReport
+                    options=BuildOptions.None
                 });
             }
             catch { PrepareOutput(output);throw; }
@@ -139,34 +141,14 @@ namespace Within.Editor
                 PrepareOutput(output);
                 throw new BuildFailedException("Nest Pop "+format+" build failed: " + report.summary.result);
             }
-            WriteSizeReport(output);
-            Debug.Log("Nest Pop "+format+": " + Path.GetFullPath(output) + " (" + report.summary.totalSize + " bytes)");
-        }
-        [MenuItem("Nest Pop/Android/Analyze APK Size")]
-        public static void Analyze()
-        {
-            string path=EditorUtility.OpenFilePanel("Select APK","Builds/Android","apk");
-            if(!string.IsNullOrEmpty(path))WriteSizeReport(path);
-        }
-        private static void WriteSizeReport(string path)
-        {
-            var report=new StringBuilder();
-            report.AppendLine("Artifact: "+Path.GetFileName(path));
-            report.AppendLine("File size (bytes): "+new FileInfo(path).Length);
-            using(var file=File.OpenRead(path))
-            using(var zip=new ZipArchive(file,ZipArchiveMode.Read))
+            if(!bundle)
             {
-                var files=zip.Entries.Where(e=>!string.IsNullOrEmpty(e.Name)).ToArray();
-                report.AppendLine("\nGroups (compressed bytes):");
-                foreach(var group in files.GroupBy(e=>e.FullName.Split('/')[0]).OrderByDescending(g=>g.Sum(e=>e.CompressedLength)))
-                    report.AppendLine(group.Sum(e=>e.CompressedLength)+"\t"+group.Key);
-                report.AppendLine("\nLargest entries (compressed / uncompressed bytes):");
-                foreach(var entry in files.OrderByDescending(e=>e.CompressedLength).Take(100))
-                    report.AppendLine(entry.CompressedLength+"\t"+entry.Length+"\t"+entry.FullName);
+                foreach(string file in Directory.GetFiles(Path.GetDirectoryName(output),"NestPop*.symbols.zip"))File.Delete(file);
+                foreach(string dir in Directory.GetDirectories(Path.GetDirectoryName(output),"NestPop*_BackUpThisFolder_ButDontShipItWithYourGame"))Directory.Delete(dir,true);
+                foreach(string dir in Directory.GetDirectories(Path.GetDirectoryName(output),"NestPop*_BurstDebugInformation_DoNotShip"))Directory.Delete(dir,true);
+                if(File.Exists(output+".idsig"))File.Delete(output+".idsig");
             }
-            string destination=Path.ChangeExtension(path,Path.GetExtension(path).TrimStart('.')+".size-report.txt");
-            File.WriteAllText(destination,report.ToString());
-            Debug.Log("Nest Pop artifact size report: "+Path.GetFullPath(destination));
+            Debug.Log("Nest Pop "+format+": " + Path.GetFullPath(output) + " (" + report.summary.totalSize + " bytes)");
         }
     }
 }
