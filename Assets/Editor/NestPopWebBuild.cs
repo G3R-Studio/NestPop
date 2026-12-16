@@ -57,10 +57,23 @@ namespace Within.Editor
         {
             if(EditorUserBuildSettings.development || EditorUserBuildSettings.allowDebugging)
                 throw new BuildFailedException("Disable Development Build and Script Debugging in the Web profile for a protected release.");
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
-                buildProfile=profile,locationPathName="Builds/Web",options=BuildOptions.None
-            });
-            if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Web build failed.");
+            // Only clean the selected platform's generated output, never Android or project assets.
+            const string output="Builds/Web";
+            string root=Path.GetFullPath(output);
+            if(Directory.Exists(root))Directory.Delete(root,true);
+            Directory.CreateDirectory(root);
+            try
+            {
+                var report=BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
+                    buildProfile=profile,locationPathName=output,options=BuildOptions.None
+                });
+                if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Web build failed: "+report.summary.result);
+            }
+            catch
+            {
+                if(Directory.Exists(root))Directory.Delete(root,true);
+                throw;
+            }
         }
         public void OnPostprocessBuild(BuildReport report)
         {
