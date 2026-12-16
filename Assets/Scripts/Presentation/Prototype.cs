@@ -1671,7 +1671,8 @@ namespace Within.Presentation
                 small=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
                 full.filterMode=FilterMode.Bilinear;
                 ScreenCapture.CaptureScreenshotIntoRenderTexture(full);
-                Graphics.Blit(full,small);
+                // Correct the vertically inverted screenshot when converting to a UI texture.
+                Graphics.Blit(full,small,new Vector2(1f,-1f),new Vector2(0f,1f));
                 RenderTexture.active=small;
                 result=new Texture2D(w,h,TextureFormat.RGBA32,false);
                 result.ReadPixels(new Rect(0,0,w,h),0,0,false);
