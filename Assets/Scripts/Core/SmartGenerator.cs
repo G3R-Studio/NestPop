@@ -137,7 +137,7 @@ namespace Within.Core
 
         // Logical moves are identified by their resulting canonical board and
         // remaining tray mask, not by interchangeable physical cell coordinates.
-        // Every edge consumes a tray part or reduces the number of roots.
+        // Every edge consumes exactly one tray part; existing roots cannot move.
         public static TrayAnalysis AnalyzeTray(Piece[] board,Piece[] tray,ref int budget)
         {
             var roots=new List<Piece>(board.Length);
@@ -167,22 +167,6 @@ namespace Within.Core
             }
             bool any=false,win=false;
             var children=new HashSet<(ulong,ulong,ulong)>();
-            for(int i=0;i<roots.Count;i++)
-            for(int j=i+1;j<roots.Count;j++)
-            {
-                var a=roots[i];var b=roots[j];var merged=Piece.Join(a,b);
-                if(merged==null)continue;
-                roots.RemoveAt(j);roots.RemoveAt(i);if(!merged.Complete)roots.Add(merged);
-                var child=StateKey(roots,mask);
-                if(children.Add(child))
-                {
-                    any=true;
-                    bool ok=Analyze(roots,tray,mask,capacity,memo,winning,ref result,ref budget);
-                    win|=ok;
-                }
-                if(!merged.Complete)roots.RemoveAt(roots.Count-1);roots.Insert(i,a);roots.Insert(j,b);
-                if(!result.Complete)return false;
-            }
             for(int i=0;i<tray.Length;i++)
             {
                 if((mask&(1<<i))!=0)continue;
