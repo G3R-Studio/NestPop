@@ -301,7 +301,7 @@ namespace Within.Presentation
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
             if(BackPressed()){HandleBack();return;}
-            if(settingsOpen||appPaused)return;
+            if(appPaused)return;
             if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused)
             {
                 int previous=Mathf.CeilToInt(sprintSeconds);
@@ -317,7 +317,7 @@ namespace Within.Presentation
             }
             if(page==Page.Play&&!InLesson&&!over&&!appPaused&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
             if(page==Page.NestXO){TickNestXO();return;}
-            HandleCanvasInput();
+            if(!settingsOpen)HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
                 stats.Tick(Time.unscaledDeltaTime);
@@ -477,7 +477,6 @@ namespace Within.Presentation
         private bool TickTheme(float now)
         {
             int target=page==Page.Play&&over?themeTarget:DesiredGameplayTheme();
-            if(target!=themeTarget&&page==Page.Play&&settingsOpen)target=themeTarget;
             if(target!=themeTarget)
             {
                 themeFrom=themeCurrent;themeTarget=target;themeChangedAt=now;
@@ -1806,7 +1805,7 @@ namespace Within.Presentation
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
-                if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,ButtonColor,18)){NewRequest();return;}
+                if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,ButtonColor,18))NewRequest();
                 if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,ButtonColor,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
                 if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,ButtonColor,14)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
@@ -2086,7 +2085,7 @@ namespace Within.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&((!settingsOpen&&DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+                (page==Page.Play&&((DesiredGameplayTheme()!=themeTarget)||ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=(page==Page.Modes||(page!=Page.Play&&page!=Page.Studio&&!reducedEffects))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/(reducedEffects?20f:30f);
             bool clicked=clickedButton>=0;
