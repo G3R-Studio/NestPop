@@ -1386,7 +1386,7 @@ namespace Within.Presentation
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
             var hintColor=new Color32(255,209,75,255);
-            Label(new Rect(180,657,85,18),T("*click*","*нажми*"),TextStyle(10,hintColor,true));
+            Label(new Rect(176,661,85,18),T("*click*","*нажми*"),TextStyle(10,hintColor,true));
             texts[textCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,38);
             if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
