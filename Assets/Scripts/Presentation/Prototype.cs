@@ -7,7 +7,7 @@ using Within.Core;
 namespace Within.Presentation
 {
     // Procedural UI, no imported sprites or scene setup required.
-    public sealed class Prototype : MonoBehaviour
+    public sealed partial class Prototype : MonoBehaviour
     {
         private Game game;
         private const string BakedFolder="NestPopGenerated/";
@@ -200,7 +200,7 @@ namespace Within.Presentation
         private readonly AudioClip[] mergeClips=new AudioClip[6];
         private bool appPaused;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO }
+        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames, OrbitPop, LayerPop }
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
@@ -266,7 +266,8 @@ namespace Within.Presentation
                 case Page.Play: if(InLesson)EndTutorial(false);else if(!over)Settings();break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
-                case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
+                case Page.Modes:case Page.Achievements:case Page.NestXO:case Page.OtherGames:Navigate(Page.Home);break;
+                case Page.OrbitPop:case Page.LayerPop:Navigate(Page.OtherGames);break;
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
@@ -1592,6 +1593,7 @@ namespace Within.Presentation
         }
         private void NewRequest()
         {
+            if(page!=Page.NestXO&&(page!=Page.Play||mode==Mode.Classic||InLesson))return;
             if(!hasSession&&page!=Page.Play&&page!=Page.NestXO){Restart();return;}
             confirmFromSettings=settingsOpen&&!confirmNewOpen;confirmNewOpen=true;settingsOpen=true;
             settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
@@ -1989,7 +1991,7 @@ namespace Within.Presentation
             Label(new Rect(42,top+12,248,42),T("Start over?","Начать заново?"),TextStyle(25,Ink,true));
             if(Action(new Rect(289,top+12,34,34),"",false,button,icon:closeIcon)){CancelNewPopup();drawingSettings=false;return;}
             Label(new Rect(40,top+61,280,42),T("Current game will be replaced.","Текущая партия будет потеряна."),caption);
-            if(Action(new Rect(55,top+116,250,42),page==Page.Home?T("New game","Новая игра"):T("Restart","Начать заново"),true))
+            if(Action(new Rect(55,top+116,250,42),T("Restart","Начать заново"),true))
             {
                 if(page==Page.NestXO){confirmNewOpen=confirmFromSettings=false;CloseSettings();ResetNestXO();}else Restart();
                 drawingSettings=false;return;
@@ -2009,7 +2011,8 @@ namespace Within.Presentation
             // Cover the complete display, including safe-area margins.
             DrawPopupBackdrop();
             bool paused=page==Page.Play;
-            float height=paused?386:227,top=(660-height)*.5f;
+            bool canRestart=paused&&mode!=Mode.Classic&&!InLesson;
+            float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
             Color popupFace=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
             Color popupShadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
@@ -2034,8 +2037,8 @@ namespace Within.Presentation
             if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
             {reducedEffects=!reducedEffects;SaveComfort();}
             if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true)) {ResetCurrentTheme();drawingSettings=false;return;}
-            if(paused&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
-            if(paused&&Action(new Rect(55,top+325,250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
+            if(canRestart&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+(canRestart?325:272),250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
             drawingSettings=false;
         }
         private void DrawMenu()
@@ -2070,12 +2073,13 @@ namespace Within.Presentation
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
-                if(hasSession&&Action(new Rect(42,491,276,42),T("New game","Новая игра"),false,ButtonColor,18))NewRequest();
+                if(Action(new Rect(42,491,276,42),T("Other games","Другие игры"),false,ButtonColor,18)){Persist();Navigate(Page.OtherGames);return;}
                 if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,ButtonColor,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
                 if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,ButtonColor,14)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
                 return;
             }
+            if(page==Page.OtherGames||page==Page.OrbitPop||page==Page.LayerPop){DrawOtherGames();return;}
             if(page==Page.NestXO){DrawNestXO();return;}
             if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);
             else if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
