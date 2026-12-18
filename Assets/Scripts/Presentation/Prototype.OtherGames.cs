@@ -10,7 +10,12 @@ namespace NestPop.Presentation
         private int orbitDrag=-1, orbitSwipe=-1, orbitHover=-1;
         private Vector2 orbitStart, orbitPointer;
         private bool orbitMoved;
-        private float orbitFeedbackUntil;
+        private float orbitFeedbackUntil, orbitAnimationAt=-10;
+        private int orbitAnimationRing=-1, orbitAnimationDirection, orbitScoreGain;
+        private int[] orbitBefore;
+        private Texture2D orbitDisc, orbitTrack;
+        private bool orbitHelp;
+        private static readonly Color OrbitBg=new Color32(18,27,45,255), OrbitPanel=new Color32(32,45,66,255), OrbitMuted=new Color32(164,181,207,255), OrbitMint=new Color32(121,229,196,255), OrbitWhite=new Color32(242,247,255,255);
         private int orbitPick=-1, orbitRing=0, layerPick=-1, layerRotation=0;
         private const string OrbitKey="nestpop.orbit.v1", LayerKey="nestpop.layer.v1";
         private static readonly Color[] OrbitColors={new Color32(99,224,190,255),new Color32(255,195,91,255),new Color32(180,151,248,255),new Color32(245,135,174,255)};
@@ -21,7 +26,7 @@ namespace NestPop.Presentation
         {
             if(orbit==null){try{orbit=JsonUtility.FromJson<OtherGames.OrbitState>(PlayerPrefs.GetString(OrbitKey,""));}catch(ArgumentException){}}
             if(orbit==null||!orbit.Valid())orbit=OtherGames.OrbitState.New(NewSessionSeed());
-            orbitPick=-1;orbitRing=0;ResetOrbitGesture();orbitFeedbackUntil=0;SaveOrbit();Navigate(Page.OrbitPop);
+            orbitPick=-1;orbitRing=0;ResetOrbitGesture();orbitFeedbackUntil=0;orbitAnimationAt=-10;orbitHelp=PlayerPrefs.GetInt("nestpop.orbit.help",0)==0;SaveOrbit();Navigate(Page.OrbitPop);
         }
         private void OpenLayer()
         {
@@ -83,10 +88,10 @@ namespace NestPop.Presentation
         {
             if(orbit==null)return;
             if(orbitFeedbackUntil>0&&Time.unscaledTime>=orbitFeedbackUntil){orbitFeedbackUntil=0;redraw=true;}
-            if(orbit.Over)return;
+            if(orbit.Over||orbitHelp||OrbitAnimating())return;
             if(!ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch))
             {if(orbitDrag>=0||orbitSwipe>=0){ResetOrbitGesture();redraw=true;}return;}
-            Vector2 pos=Logical(screen);
+            Vector2 pos=Logical(screen)-new Vector2(0,extraHeight*.30f);
             if(down)
             {
                 ResetOrbitGesture();orbitStart=pos;
@@ -105,53 +110,168 @@ namespace NestPop.Presentation
                 if(orbitMoved)
                 {
                     clickedButton=-1;
-                    if(orbitDrag>=0&&orbit.Place(orbitDrag,orbitHover)){orbitPick=-1;OrbitMoveFeedback();}
+                    if(orbitDrag>=0&&OrbitPlace(orbitDrag,orbitHover)){orbitPick=-1;}
                     else if(orbitSwipe>=0)
                     {
                         Vector2 a=orbitStart-new Vector2(180,270),b=pos-new Vector2(180,270);
                         float delta=Mathf.DeltaAngle(Mathf.Atan2(a.y,a.x)*Mathf.Rad2Deg,Mathf.Atan2(b.y,b.x)*Mathf.Rad2Deg);
-                        if(b.magnitude>25&&Mathf.Abs(delta)>=22.5f&&orbit.Rotate(orbitSwipe,delta>0?1:-1)){orbitRing=orbitSwipe;OrbitMoveFeedback();}
+                        if(b.magnitude>25&&Mathf.Abs(delta)>=22.5f&&OrbitRotate(orbitSwipe,delta>0?1:-1)){orbitRing=orbitSwipe;}
                     }
                 }
                 ResetOrbitGesture();redraw=true;
             }
             else if(!held){ResetOrbitGesture();redraw=true;}
         }
+        private bool OrbitAnimating()=>!reducedEffects&&Time.unscaledTime-orbitAnimationAt<.28f;
+        private bool OrbitPlace(int slot,int cell)
+        {
+            if(!orbit.CanPlace(slot,cell))return false;
+            int old=orbit.score;orbitBefore=(int[])orbit.board.Clone();orbitBefore[cell]=orbit.tray[slot];
+            if(!orbit.Place(slot,cell))return false;
+            orbitAnimationRing=-1;orbitAnimationAt=Time.unscaledTime;orbitScoreGain=orbit.score-old;OrbitMoveFeedback();return true;
+        }
+        private bool OrbitRotate(int ring,int direction)
+        {
+            if(orbit.charges<=0)return false;
+            int old=orbit.score;orbitBefore=(int[])orbit.board.Clone();
+            if(!orbit.Rotate(ring,direction))return false;
+            orbitAnimationRing=ring;orbitAnimationDirection=direction;orbitAnimationAt=Time.unscaledTime;orbitScoreGain=orbit.score-old;OrbitMoveFeedback();return true;
+        }
+        private static Texture2D OrbitCircleTexture(bool track)
+        {
+            const int n=256;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float d=Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(n/2f,n/2f))/(n/2f);
+                float alpha=Mathf.Clamp01((.99f-d)*n/2f);
+                if(track)alpha*=Mathf.Clamp01((d-.76f)*n/2f);
+                pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(alpha*255));
+            }
+            t.SetPixels32(pixels);t.Apply(false,true);return t;
+        }
+        private void OrbitDisk(Vector2 p,float size,Color color)
+        {
+            if(orbitDisc==null)orbitDisc=OrbitCircleTexture(false);
+            Fill(Around(p,size),color,orbitDisc);
+        }
+        private void OrbitToken(Vector2 p,float size,int color,float alpha=1)
+        {
+            Color c=OrbitColors[color];c.a=alpha;
+            OrbitDisk(p+new Vector2(0,2),size,new Color(.03f,.08f,.13f,.8f*alpha));
+            OrbitDisk(p,size,c);
+            OrbitDisk(p,size*.77f,Color.Lerp(c,new Color(1,1,1,alpha),.14f));
+            Label(Around(p,size),OrbitSymbols[color],TextStyle(Mathf.RoundToInt(size*.47f),new Color(.10f,.19f,.25f,alpha),true));
+        }
+        private bool OrbitButton(Rect r,string text,bool selected=false,bool enabled=true)
+        {
+            Rounded(r,selected?OrbitMint:OrbitPanel,.75f);
+            Label(r,text,TextStyle(15,enabled?(selected?OrbitBg:OrbitWhite):OrbitMuted,true));
+            return Action(r,"",false,null,17,null,true,true)&&enabled;
+        }
+        private void OrbitRay(int sector,Color color)
+        {
+            float a=sector*Mathf.PI/4-Mathf.PI/2;
+            Vector2 dir=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+            for(int k=0;k<15;k++)OrbitDisk(new Vector2(180,270)+dir*(50+k*6.6f),13,color);
+        }
         private void DrawOrbit()
         {
-            OtherHeader("OrbitPop",orbit.score,OrbitKey);
-            Label(new Rect(12,88,336,28),T("Charges: ","Заряды: ")+orbit.charges+"/5",caption);
-            int preview=orbitDrag>=0&&orbitMoved?orbit.PreviewPlace(orbitDrag,orbitHover):0;
+            Label(new Rect(68,10,224,40),"OrbitPop",TextStyle(29,OrbitWhite,true));
+            if(OrbitButton(new Rect(16,12,42,36),"‹")){Navigate(Page.OtherGames);return;}
+            if(OrbitButton(new Rect(302,12,42,36),"?")){orbitHelp=true;ResetOrbitGesture();redraw=true;return;}
+            Label(new Rect(18,57,150,22),T("SCORE","СЧЁТ"),TextStyle(12,OrbitMuted,true));
+            Label(new Rect(192,57,150,22),T("BEST","РЕКОРД"),TextStyle(12,OrbitMuted,true));
+            Label(new Rect(18,78,150,30),orbit.score.ToString(),TextStyle(25,OrbitWhite,true));
+            Label(new Rect(192,78,150,30),Mathf.Max(orbit.score,PlayerPrefs.GetInt(OrbitKey+".best",0)).ToString(),TextStyle(25,OrbitWhite,true));
+            for(int i=0;i<5;i++)OrbitDisk(new Vector2(140+i*20,119),12,i<orbit.charges?OrbitMint:OrbitPanel);
+            Label(new Rect(12,129,336,20),T("Rotation charges: ","Заряды поворота: ")+orbit.charges+"/5",TextStyle(12,OrbitMuted,true));
+            if(orbitTrack==null)orbitTrack=OrbitCircleTexture(true);
+            int selected=orbitSwipe>=0?orbitSwipe:orbitRing;
             for(int r=2;r>=0;r--)
             {
                 float radius=50+r*46;
-                for(int a=0;a<8;a++)
+                Fill(Around(new Vector2(180,270),(radius+20)*2),r==selected?new Color32(61,104,116,255):OrbitPanel,orbitTrack);
+                // Inner and outer edges make each track readable at every screen size.
+                for(int a=0;a<8;a++)OrbitDisk(OrbitCenter(r*8+a),36,r==selected?new Color32(73,121,133,255):new Color32(49,65,88,255));
+            }
+            int pick=orbitDrag>=0&&orbitMoved?orbitDrag:orbitPick;
+            int preview=pick>=0?orbit.PreviewPlace(pick,orbitHover):0;
+            if(orbitSwipe>=0&&orbitMoved)
+            {
+                Vector2 a=orbitStart-new Vector2(180,270),b=orbitPointer-new Vector2(180,270);
+                float delta=Mathf.DeltaAngle(Mathf.Atan2(a.y,a.x)*Mathf.Rad2Deg,Mathf.Atan2(b.y,b.x)*Mathf.Rad2Deg);
+                if(Mathf.Abs(delta)>=12)preview=orbit.PreviewRotate(orbitSwipe,delta>0?1:-1);
+            }
+            for(int a=0;a<8;a++)if((preview&(1<<a))!=0)OrbitRay(a,new Color(.48f,.90f,.77f,.35f));
+            bool anim=OrbitAnimating()&&orbitBefore!=null;
+            float phase=Mathf.Clamp01((Time.unscaledTime-orbitAnimationAt)/.28f);
+            for(int i=0;i<24;i++)
+            {
+                Vector2 p=OrbitCenter(i);
+                OrbitDisk(p,30,new Color32(15,24,39,255));
+                if(pick>=0&&orbit.CanPlace(pick,i))
+                    OrbitDisk(p,25,new Color(.25f,.40f,.48f,.65f));
+                if(pick>=0&&i==orbitHover&&orbit.CanPlace(pick,i))OrbitToken(p,29,orbit.tray[pick],.65f);
+                if(!anim&&orbit.board[i]>=0)OrbitToken(p,32,orbit.board[i]);
+                if(anim&&orbitBefore[i]>=0)
                 {
-                    float angle=a*Mathf.PI/4-Mathf.PI/2;
-                    Vector2 center=new Vector2(180+radius*Mathf.Cos(angle),270+radius*Mathf.Sin(angle));
-                    int cell=r*8+a,c=orbit.board[cell];
-                    if((preview&(1<<a))!=0)Rounded(Around(center,44),Accent,.85f);
-                    if(orbitDrag>=0&&orbitMoved&&cell==orbitHover&&orbit.CanPlace(orbitDrag,cell))Rounded(Around(center,43),OrbitColors[orbit.tray[orbitDrag]],.85f);
-                    if(Action(Around(center,36),c<0?"·":OrbitSymbols[c],false,c<0?(r==orbitRing?Accent:ButtonColor):OrbitColors[c],18))
+                    if(i/8==orbitAnimationRing)
                     {
-                        if(orbitPick>=0&&orbit.Place(orbitPick,cell)){orbitPick=-1;OrbitMoveFeedback();return;}
-                        orbitRing=r;redraw=true;
+                        float angle=(i%8+orbitAnimationDirection*Mathf.SmoothStep(0,1,Mathf.Min(1,phase*1.6f)))*Mathf.PI/4-Mathf.PI/2;
+                        float radius=50+(i/8)*46;
+                        p=new Vector2(180+radius*Mathf.Cos(angle),270+radius*Mathf.Sin(angle));
                     }
+                    int target=i/8==orbitAnimationRing?(i/8)*8+(i%8+orbitAnimationDirection+8)%8:i;
+                    float fade=orbit.lastWaves>0&&orbit.board[target]!=orbitBefore[i]?1-Mathf.InverseLerp(.45f,1,phase):1;
+                    OrbitToken(p,32*(.7f+.3f*fade),orbitBefore[i],fade);
+                }
+                if(!orbitHelp&&!anim&&Action(Around(OrbitCenter(i),40),"",false,null,17,null,true,true))
+                {
+                    if(orbitPick>=0&&OrbitPlace(orbitPick,i)){orbitPick=-1;return;}
+                    orbitRing=i/8;redraw=true;
                 }
             }
-            Label(new Rect(10,422,340,24),orbitFeedbackUntil>0&&orbit.lastWaves>0?T("Cleared: ","Очищено: ")+orbit.lastCleared+T(" · Waves: "," · Волны: ")+orbit.lastWaves:T("Swipe a ring or use arrows","Свайп по кольцу или стрелки"),caption);
-            if(Action(new Rect(20,450,72,38),"↶")&&orbit.Rotate(orbitRing,-1)){OrbitMoveFeedback();return;}
-            for(int r=0;r<3;r++)if(Action(new Rect(100+r*54,450,50,38),(r+1).ToString(),orbitRing==r)){orbitRing=r;redraw=true;}
-            if(Action(new Rect(268,450,72,38),"↷")&&orbit.Rotate(orbitRing,1)){OrbitMoveFeedback();return;}
+            OrbitDisk(new Vector2(180,270),48,OrbitPanel);
+            Label(new Rect(156,246,48,48),"↻",TextStyle(24,OrbitMint,true));
+            if(orbitFeedbackUntil>0&&orbit.lastWaves>0)
+                Label(new Rect(12,421,336,25),"+"+orbitScoreGain+T(" points · Waves: "," очков · Волны: ")+orbit.lastWaves,TextStyle(16,OrbitMint,true));
+            else Label(new Rect(12,421,336,25),T("Match 3 identical tokens on one ray","Собери 3 одинаковых жетона на луче"),TextStyle(13,OrbitMuted,true));
+            string ring=orbitRing==0?T("Inner","Внутреннее"):orbitRing==1?T("Middle","Среднее"):T("Outer","Внешнее");
+            if(OrbitButton(new Rect(18,452,70,38),"↶",false,!anim&&!orbitHelp&&orbit.charges>0)){OrbitRotate(orbitRing,-1);return;}
+            if(OrbitButton(new Rect(96,452,168,38),ring,true,!anim&&!orbitHelp)){orbitRing=(orbitRing+1)%3;redraw=true;}
+            if(OrbitButton(new Rect(272,452,70,38),"↷",false,!anim&&!orbitHelp&&orbit.charges>0)){OrbitRotate(orbitRing,1);return;}
+            Rounded(new Rect(48,498,264,60),OrbitPanel,.85f);
             for(int i=0;i<3;i++)
             {
-                int c=orbit.tray[i];
-                if(c>=0&&Action(new Rect(65+i*80,502,70,48),OrbitSymbols[c],orbitPick==i,OrbitColors[c],24)){orbitPick=i;redraw=true;}
+                Vector2 p=OrbitTrayRect(i).center;int c=orbit.tray[i];
+                OrbitDisk(p,49,orbitPick==i?OrbitMint:OrbitBg);
+                if(c>=0&&!(orbitDrag==i&&orbitMoved))OrbitToken(p,40,c);
+                if(c>=0&&!orbitHelp&&!anim&&Action(OrbitTrayRect(i),"",false,null,17,null,true,true)){orbitPick=orbitPick==i?-1:i;redraw=true;}
             }
-            Label(new Rect(12,556,336,25),orbit.Over?T("Game over","Игра окончена"):T("Drag or tap a token","Перетащи или выбери жетон"),caption);
-            if(orbitDrag>=0&&orbitMoved&&orbit.tray[orbitDrag]>=0){Rounded(Around(orbitPointer,34),OrbitColors[orbit.tray[orbitDrag]],.85f);Label(Around(orbitPointer,34),OrbitSymbols[orbit.tray[orbitDrag]],heading);}
-            if(orbit.Over&&Action(new Rect(42,583,276,34),T("Play again","Играть снова"),true)){orbit=OtherGames.OrbitState.New(NewSessionSeed());orbitPick=-1;SaveOrbit();return;}
-            if(Action(new Rect(42,orbit.Over?622:600,276,35),T("Other games","Другие игры")))Navigate(Page.OtherGames);
+            Label(new Rect(12,563,336,26),orbit.Over?T("No moves left","Ходы закончились"):T("Drag a token or tap an empty socket","Перетащи жетон или нажми на ячейку"),TextStyle(13,OrbitMuted,true));
+            if(orbitDrag>=0&&orbitMoved&&orbit.tray[orbitDrag]>=0)OrbitToken(orbitPointer,38,orbit.tray[orbitDrag],.9f);
+            if(orbit.Over&&OrbitButton(new Rect(42,593,276,40),T("Play again","Играть снова"),true,!orbitHelp&&!anim)){orbit=OtherGames.OrbitState.New(NewSessionSeed());orbitPick=-1;orbitAnimationAt=-10;SaveOrbit();return;}
+            if(!orbit.Over)Label(new Rect(12,604,336,24),T("Swipe a ring to rotate · 1 charge","Свайп по кольцу — поворот за 1 заряд"),TextStyle(12,OrbitMuted,true));
+            if(orbitHelp)DrawOrbitHelp();
+        }
+        private void DrawOrbitHelp()
+        {
+            Fill(new Rect(0,-extraHeight*.5f,360,660+extraHeight),new Color(.04f,.07f,.12f,.93f),Texture2D.whiteTexture);
+            Rounded(new Rect(20,115,320,430),OrbitPanel,.85f);
+            Label(new Rect(30,132,300,42),T("How to play","Как играть"),TextStyle(25,OrbitWhite,true));
+            for(int i=0;i<3;i++)
+            {
+                Vector2 p=new Vector2(130+i*50,215);
+                OrbitDisk(p,44,OrbitBg);OrbitToken(p,34,0);
+            }
+            Label(new Rect(30,246,300,38),T("3 matching tokens on one ray","3 одинаковых жетона на одном луче"),TextStyle(14,OrbitMint,true));
+            Label(new Rect(30,295,300,36),T("1. Drag tokens into empty sockets","1. Перетаскивай жетоны в ячейки"),TextStyle(14,OrbitWhite,true));
+            Label(new Rect(30,342,300,36),T("2. Rotate a ring to align colors","2. Вращай кольца, совмещая цвета"),TextStyle(14,OrbitWhite,true));
+            Label(new Rect(30,389,300,36),T("3. Matches clear and restore charges","3. Комбинации возвращают заряды"),TextStyle(13,OrbitWhite,true));
+            if(OrbitButton(new Rect(45,470,270,48),T("Let's play","Играть"),true)){orbitHelp=false;PlayerPrefs.SetInt("nestpop.orbit.help",1);PlayerPrefs.Save();redraw=true;}
         }
         private string TargetSymbols(int mask)
         {

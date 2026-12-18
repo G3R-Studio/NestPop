@@ -637,8 +637,8 @@ namespace NestPop.Presentation
         {
             if(backgroundImage==null)return;
             bool menu=page!=Page.Play;
-            Texture texture=menu?menuGradient:Texture2D.whiteTexture;
-            Color color=menu?Color.white:themeCurrent.background;
+            Texture texture=page==Page.OrbitPop?Texture2D.whiteTexture:menu?menuGradient:Texture2D.whiteTexture;
+            Color color=page==Page.OrbitPop?OrbitBg:menu?Color.white:themeCurrent.background;
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
         }
@@ -836,7 +836,7 @@ namespace NestPop.Presentation
         {
             if(grainLayer==null)return;
             bool play=page==Page.Play;
-            bool visible=page!=Page.Studio&&page!=Page.Splash;
+            bool visible=page!=Page.Studio&&page!=Page.Splash&&page!=Page.OrbitPop;
             if(!visible){grainLayer.enabled=patternLayer.enabled=lightWarm.enabled=lightCool.enabled=false;return;}
             grainLayer.enabled=lightWarm.enabled=lightCool.enabled=true;
             float strength=play?.65f:1f;
@@ -2358,7 +2358,7 @@ namespace NestPop.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
+            bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=(page==Page.Modes||(page!=Page.Play&&page!=Page.Studio&&!reducedEffects))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/(reducedEffects?20f:30f);
@@ -2467,6 +2467,7 @@ namespace NestPop.Presentation
         private void OnDestroy()
         {
             Application.onBeforeRender -= RefreshDragBeforeRender;
+            if(orbitDisc!=null)Destroy(orbitDisc);if(orbitTrack!=null)Destroy(orbitTrack);
             InvalidatePopupBlur();
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
