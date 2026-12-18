@@ -68,10 +68,10 @@ namespace NestPop.Presentation
         }
         private static Vector2 OrbitCenter(int cell)
         {
-            float radius=50+(cell/8)*46, angle=(cell%8)*Mathf.PI/4-Mathf.PI/2;
-            return new Vector2(180+radius*Mathf.Cos(angle),270+radius*Mathf.Sin(angle));
+            float radius=44+(cell/8)*43, angle=(cell%8)*Mathf.PI/4-Mathf.PI/2;
+            return new Vector2(180+radius*Mathf.Cos(angle),294+radius*Mathf.Sin(angle));
         }
-        private static Rect OrbitTrayRect(int slot)=>new Rect(65+slot*80,502,70,48);
+        private static Rect OrbitTrayRect(int slot)=>new Rect(65+slot*80,516,70,48);
         private int OrbitHit(Vector2 p)
         {
             for(int i=0;i<24;i++)if(Around(OrbitCenter(i),40).Contains(p))return i;
@@ -96,7 +96,7 @@ namespace NestPop.Presentation
             {
                 ResetOrbitGesture();orbitStart=pos;
                 for(int i=0;i<3;i++)if(orbit.tray[i]>=0&&OrbitTrayRect(i).Contains(pos)){orbitDrag=i;break;}
-                if(orbitDrag<0){int cell=OrbitHit(pos);if(cell>=0)orbitSwipe=cell/8;}
+                if(orbitDrag<0){float radius=Vector2.Distance(pos,new Vector2(180,294));int ring=Mathf.RoundToInt((radius-44)/43);if(ring>=0&&ring<3&&Mathf.Abs(radius-(44+ring*43))<=19)orbitSwipe=ring;}
                 if(orbitDrag>=0||orbitSwipe>=0)activeFinger=touch?Input.GetTouch(0).fingerId:-1;
             }
             if(orbitDrag<0&&orbitSwipe<0)return;
@@ -113,7 +113,7 @@ namespace NestPop.Presentation
                     if(orbitDrag>=0&&OrbitPlace(orbitDrag,orbitHover)){orbitPick=-1;}
                     else if(orbitSwipe>=0)
                     {
-                        Vector2 a=orbitStart-new Vector2(180,270),b=pos-new Vector2(180,270);
+                        Vector2 a=orbitStart-new Vector2(180,294),b=pos-new Vector2(180,294);
                         float delta=Mathf.DeltaAngle(Mathf.Atan2(a.y,a.x)*Mathf.Rad2Deg,Mathf.Atan2(b.y,b.x)*Mathf.Rad2Deg);
                         if(b.magnitude>25&&Mathf.Abs(delta)>=22.5f&&OrbitRotate(orbitSwipe,delta>0?1:-1)){orbitRing=orbitSwipe;}
                     }
@@ -175,7 +175,7 @@ namespace NestPop.Presentation
         {
             float a=sector*Mathf.PI/4-Mathf.PI/2;
             Vector2 dir=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-            for(int k=0;k<15;k++)OrbitDisk(new Vector2(180,270)+dir*(50+k*6.6f),13,color);
+            for(int k=0;k<15;k++)OrbitDisk(new Vector2(180,294)+dir*(44+k*6.15f),13,color);
         }
         private void DrawOrbit()
         {
@@ -188,20 +188,23 @@ namespace NestPop.Presentation
             Label(new Rect(192,78,150,30),Mathf.Max(orbit.score,PlayerPrefs.GetInt(OrbitKey+".best",0)).ToString(),TextStyle(25,OrbitWhite,true));
             for(int i=0;i<5;i++)OrbitDisk(new Vector2(140+i*20,119),12,i<orbit.charges?OrbitMint:OrbitPanel);
             Label(new Rect(12,129,336,20),T("Rotation charges: ","Заряды поворота: ")+orbit.charges+"/5",TextStyle(12,OrbitMuted,true));
-            if(orbitTrack==null)orbitTrack=OrbitCircleTexture(true);
+            
             int selected=orbitSwipe>=0?orbitSwipe:orbitRing;
             for(int r=2;r>=0;r--)
             {
-                float radius=50+r*46;
-                Fill(Around(new Vector2(180,270),(radius+20)*2),r==selected?new Color32(61,104,116,255):OrbitPanel,orbitTrack);
+                float radius=44+r*43;
+                OrbitDisk(new Vector2(180,294),(radius+18)*2,r==selected?new Color32(65,115,126,255):new Color32(49,65,88,255));
+                OrbitDisk(new Vector2(180,294),(radius+15)*2,r==selected?new Color32(38,67,81,255):OrbitPanel);
+                OrbitDisk(new Vector2(180,294),(radius-15)*2,OrbitBg);
                 // Inner and outer edges make each track readable at every screen size.
                 for(int a=0;a<8;a++)OrbitDisk(OrbitCenter(r*8+a),36,r==selected?new Color32(73,121,133,255):new Color32(49,65,88,255));
             }
+            for(int a=0;a<8;a++)OrbitRay(a,new Color(.45f,.59f,.72f,.13f));
             int pick=orbitDrag>=0&&orbitMoved?orbitDrag:orbitPick;
             int preview=pick>=0?orbit.PreviewPlace(pick,orbitHover):0;
             if(orbitSwipe>=0&&orbitMoved)
             {
-                Vector2 a=orbitStart-new Vector2(180,270),b=orbitPointer-new Vector2(180,270);
+                Vector2 a=orbitStart-new Vector2(180,294),b=orbitPointer-new Vector2(180,294);
                 float delta=Mathf.DeltaAngle(Mathf.Atan2(a.y,a.x)*Mathf.Rad2Deg,Mathf.Atan2(b.y,b.x)*Mathf.Rad2Deg);
                 if(Mathf.Abs(delta)>=12)preview=orbit.PreviewRotate(orbitSwipe,delta>0?1:-1);
             }
@@ -213,7 +216,11 @@ namespace NestPop.Presentation
                 Vector2 p=OrbitCenter(i);
                 OrbitDisk(p,30,new Color32(15,24,39,255));
                 if(pick>=0&&orbit.CanPlace(pick,i))
-                    OrbitDisk(p,25,new Color(.25f,.40f,.48f,.65f));
+                {
+                    Color hint=OrbitColors[orbit.tray[pick]];hint.a=.65f;
+                    OrbitDisk(p,29,hint);OrbitDisk(p,24,OrbitBg);
+                    if(orbit.PreviewPlace(pick,i)!=0){OrbitDisk(p,21,hint);Label(Around(p,21),"+",TextStyle(15,OrbitBg,true));}
+                }
                 if(pick>=0&&i==orbitHover&&orbit.CanPlace(pick,i))OrbitToken(p,29,orbit.tray[pick],.65f);
                 if(!anim&&orbit.board[i]>=0)OrbitToken(p,32,orbit.board[i]);
                 if(anim&&orbitBefore[i]>=0)
@@ -221,8 +228,8 @@ namespace NestPop.Presentation
                     if(i/8==orbitAnimationRing)
                     {
                         float angle=(i%8+orbitAnimationDirection*Mathf.SmoothStep(0,1,Mathf.Min(1,phase*1.6f)))*Mathf.PI/4-Mathf.PI/2;
-                        float radius=50+(i/8)*46;
-                        p=new Vector2(180+radius*Mathf.Cos(angle),270+radius*Mathf.Sin(angle));
+                        float radius=44+(i/8)*43;
+                        p=new Vector2(180+radius*Mathf.Cos(angle),294+radius*Mathf.Sin(angle));
                     }
                     int target=i/8==orbitAnimationRing?(i/8)*8+(i%8+orbitAnimationDirection+8)%8:i;
                     float fade=orbit.lastWaves>0&&orbit.board[target]!=orbitBefore[i]?1-Mathf.InverseLerp(.45f,1,phase):1;
@@ -234,16 +241,16 @@ namespace NestPop.Presentation
                     orbitRing=i/8;redraw=true;
                 }
             }
-            OrbitDisk(new Vector2(180,270),48,OrbitPanel);
-            Label(new Rect(156,246,48,48),"↻",TextStyle(24,OrbitMint,true));
+            OrbitDisk(new Vector2(180,294),48,OrbitPanel);
+            Label(new Rect(156,270,48,48),"↻",TextStyle(24,OrbitMint,true));
             if(orbitFeedbackUntil>0&&orbit.lastWaves>0)
-                Label(new Rect(12,421,336,25),"+"+orbitScoreGain+T(" points · Waves: "," очков · Волны: ")+orbit.lastWaves,TextStyle(16,OrbitMint,true));
+                Label(new Rect(12,442,336,25),"+"+orbitScoreGain+T(" points · Waves: "," очков · Волны: ")+orbit.lastWaves,TextStyle(16,OrbitMint,true));
             else Label(new Rect(12,421,336,25),T("Match 3 identical tokens on one ray","Собери 3 одинаковых жетона на луче"),TextStyle(13,OrbitMuted,true));
             string ring=orbitRing==0?T("Inner","Внутреннее"):orbitRing==1?T("Middle","Среднее"):T("Outer","Внешнее");
-            if(OrbitButton(new Rect(18,452,70,38),"↶",false,!anim&&!orbitHelp&&orbit.charges>0)){OrbitRotate(orbitRing,-1);return;}
-            if(OrbitButton(new Rect(96,452,168,38),ring,true,!anim&&!orbitHelp)){orbitRing=(orbitRing+1)%3;redraw=true;}
-            if(OrbitButton(new Rect(272,452,70,38),"↷",false,!anim&&!orbitHelp&&orbit.charges>0)){OrbitRotate(orbitRing,1);return;}
-            Rounded(new Rect(48,498,264,60),OrbitPanel,.85f);
+            if(OrbitButton(new Rect(18,470,70,34),"↶",false,!anim&&!orbitHelp&&orbit.charges>0)){OrbitRotate(orbitRing,-1);return;}
+            if(OrbitButton(new Rect(96,470,168,34),ring,true,!anim&&!orbitHelp)){orbitRing=(orbitRing+1)%3;redraw=true;}
+            if(OrbitButton(new Rect(272,470,70,34),"↷",false,!anim&&!orbitHelp&&orbit.charges>0)){OrbitRotate(orbitRing,1);return;}
+            Rounded(new Rect(48,510,264,60),OrbitPanel,.85f);
             for(int i=0;i<3;i++)
             {
                 Vector2 p=OrbitTrayRect(i).center;int c=orbit.tray[i];
@@ -251,10 +258,10 @@ namespace NestPop.Presentation
                 if(c>=0&&!(orbitDrag==i&&orbitMoved))OrbitToken(p,40,c);
                 if(c>=0&&!orbitHelp&&!anim&&Action(OrbitTrayRect(i),"",false,null,17,null,true,true)){orbitPick=orbitPick==i?-1:i;redraw=true;}
             }
-            Label(new Rect(12,563,336,26),orbit.Over?T("No moves left","Ходы закончились"):T("Drag a token or tap an empty socket","Перетащи жетон или нажми на ячейку"),TextStyle(13,OrbitMuted,true));
+            Label(new Rect(12,575,336,26),orbit.Over?T("No moves left","Ходы закончились"):pick>=0?T("Highlighted sockets are available","Подсвеченные ячейки доступны"):T("Choose or drag a token","Выбери или перетащи жетон"),TextStyle(13,OrbitMuted,true));
             if(orbitDrag>=0&&orbitMoved&&orbit.tray[orbitDrag]>=0)OrbitToken(orbitPointer,38,orbit.tray[orbitDrag],.9f);
-            if(orbit.Over&&OrbitButton(new Rect(42,593,276,40),T("Play again","Играть снова"),true,!orbitHelp&&!anim)){orbit=OtherGames.OrbitState.New(NewSessionSeed());orbitPick=-1;orbitAnimationAt=-10;SaveOrbit();return;}
-            if(!orbit.Over)Label(new Rect(12,604,336,24),T("Swipe a ring to rotate · 1 charge","Свайп по кольцу — поворот за 1 заряд"),TextStyle(12,OrbitMuted,true));
+            if(orbit.Over&&OrbitButton(new Rect(42,607,276,40),T("Play again","Играть снова"),true,!orbitHelp&&!anim)){orbit=OtherGames.OrbitState.New(NewSessionSeed());orbitPick=-1;orbitAnimationAt=-10;SaveOrbit();return;}
+            if(!orbit.Over)Label(new Rect(12,610,336,24),T("Swipe a ring to rotate · 1 charge","Свайп по кольцу — поворот за 1 заряд"),TextStyle(12,OrbitMuted,true));
             if(orbitHelp)DrawOrbitHelp();
         }
         private void DrawOrbitHelp()
