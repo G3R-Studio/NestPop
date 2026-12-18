@@ -675,4 +675,29 @@ public class OtherGamesTests
         var c=NestPop.OtherGames.LayerState.New(42);var d=NestPop.OtherGames.LayerState.New(42);
         CollectionAssert.AreEqual(c.targets,d.targets);CollectionAssert.AreEqual(c.trayShapes,d.trayShapes);
     }
+    [NUnit.Framework.Test]
+    public void OrbitPreviewIsPureAndMatchesPlacement()
+    {
+        var s=NestPop.OtherGames.OrbitState.New(12);
+        s.board[0]=s.board[8]=2;s.tray[0]=2;
+        uint rng=s.rng;
+        NUnit.Framework.Assert.AreEqual(1,s.PreviewPlace(0,16));
+        NUnit.Framework.Assert.AreEqual(-1,s.board[16]);
+        NUnit.Framework.Assert.AreEqual(rng,s.rng);
+        NUnit.Framework.Assert.IsTrue(s.Place(0,16));
+        NUnit.Framework.Assert.AreEqual(100,s.score);
+        NUnit.Framework.Assert.AreEqual(1,s.lastWaves);
+        NUnit.Framework.Assert.AreEqual(1,s.totalCleared);
+    }
+    [NUnit.Framework.Test]
+    public void OrbitRotationPreviewWrapsWithoutSpendingCharge()
+    {
+        var s=NestPop.OtherGames.OrbitState.New(12);
+        s.board[0]=s.board[8]=s.board[23]=1;
+        NUnit.Framework.Assert.AreEqual(1,s.PreviewRotate(2,1));
+        NUnit.Framework.Assert.AreEqual(3,s.charges);
+        NUnit.Framework.Assert.IsTrue(s.Rotate(2,1));
+        NUnit.Framework.Assert.AreEqual(100,s.score);
+        NUnit.Framework.Assert.AreEqual(3,s.charges);
+    }
 }

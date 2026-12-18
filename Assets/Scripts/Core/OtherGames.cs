@@ -14,6 +14,8 @@ namespace NestPop.OtherGames
         public int[] board=new int[24],tray=new int[3];
         public int score,charges=3;
         public uint rng;
+        public int moves, totalCleared, bestChain;
+        [NonSerialized] public int lastWaves, lastCleared;
         public static OrbitState New(uint seed)
         {
             var s=new OrbitState{rng=seed};for(int i=0;i<24;i++)s.board[i]=-1;s.Refill();s.charges=3;return s;
@@ -23,10 +25,57 @@ namespace NestPop.OtherGames
             return board!=null&&board.Length==24&&tray!=null&&tray.Length==3&&Array.TrueForAll(board,v=>v>=-1&&v<4)&&Array.TrueForAll(tray,v=>v>=-1&&v<4)&&Array.Exists(tray,v=>v>=0)&&charges>=0&&charges<=5&&score>=0&&rng!=0;
         }
         public bool Over=>charges==0&&Array.IndexOf(board,-1)<0;
-        private void Refill(){for(int i=0;i<3;i++)tray[i]=RandomSource.Next(ref rng,4);charges=Math.Min(5,charges+1);}
+        private void Refill()
+        {
+            charges=Math.Min(5,charges+1);
+            int occupied=Array.FindAll(board,v=>v>=0).Length;
+            int[] best=new int[3]; int bestValue=int.MinValue;
+            int candidates=occupied<=8?1:16;
+            for(int k=0;k<candidates;k++)
+            {
+                int[] candidate=new int[3];
+                for(int i=0;i<3;i++)candidate[i]=RandomSource.Next(ref rng,4);
+                int value=0;
+                foreach(int color in candidate)
+                {
+                    int potential=0;
+                    for(int a=0;a<8;a++)
+                    {
+                        int same=0,empty=0;
+                        for(int r=0;r<3;r++){int v=board[r*8+a];if(v==color)same++;else if(v<0)empty++;}
+                        if(same+empty==3&&empty>0)potential=Math.Max(potential,same*same*3);
+                    }
+                    value+=potential;
+                }
+                if(candidate[0]!=candidate[1])value++;
+                if(candidate[2]!=candidate[0]&&candidate[2]!=candidate[1])value++;
+                if(value>bestValue){bestValue=value;best=candidate;}
+            }
+            Array.Copy(best,tray,3);
+        }
+        public bool CanPlace(int slot,int cell)=>!Over&&slot>=0&&slot<3&&cell>=0&&cell<24&&tray[slot]>=0&&board[cell]<0;
+        public int PreviewPlace(int slot,int cell)
+        {
+            if(!CanPlace(slot,cell))return 0;
+            int[] copy=(int[])board.Clone();copy[cell]=tray[slot];return MatchMask(copy);
+        }
+        public int PreviewRotate(int ring,int direction)
+        {
+            if(ring<0||ring>=3||(direction!=1&&direction!=-1)||charges==0)return 0;
+            int[] copy=(int[])board.Clone();
+            for(int a=0;a<8;a++)copy[ring*8+(a+direction+8)%8]=board[ring*8+a];
+            return MatchMask(copy);
+        }
+        private static int MatchMask(int[] cells)
+        {
+            int mask=0;
+            for(int a=0;a<8;a++)if(cells[a]>=0&&cells[a]==cells[8+a]&&cells[a]==cells[16+a])mask|=1<<a;
+            return mask;
+        }
         public bool Place(int slot,int cell)
         {
-            if(Over||slot<0||slot>=3||cell<0||cell>=24||tray[slot]<0||board[cell]>=0)return false;
+            if(!CanPlace(slot,cell))return false;
+            moves++;
             board[cell]=tray[slot];tray[slot]=-1;Resolve();
             if(Array.TrueForAll(tray,v=>v<0))Refill();return true;
         }
@@ -37,17 +86,18 @@ namespace NestPop.OtherGames
         public bool Rotate(int ring,int direction)
         {
             if(ring<0||ring>=3||(direction!=1&&direction!=-1)||charges==0)return false;
-            charges--;Shift(ring,direction);Resolve();return true;
+            moves++;charges--;Shift(ring,direction);Resolve();return true;
         }
         private void Resolve()
         {
-            int wave=1;
+            int wave=1;lastWaves=lastCleared=0;
             while(true)
             {
                 int count=0;
                 for(int a=0;a<8;a++)if(board[a]>=0&&board[a]==board[8+a]&&board[a]==board[16+a])
                 {board[a]=board[8+a]=board[16+a]=-1;count++;}
                 if(count==0)return;
+                lastWaves++;lastCleared+=count;totalCleared+=count;bestChain=Math.Max(bestChain,lastWaves);
                 score+=100*count*wave++;charges=Math.Min(5,charges+1);Shift(2,1);Shift(1,-1);
             }
         }

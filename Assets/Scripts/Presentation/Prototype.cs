@@ -456,6 +456,7 @@ namespace NestPop.Presentation
             }
             if(page==Page.Play&&!InLesson&&!over&&!appPaused&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
             if(page==Page.NestXO){TickNestXO();return;}
+            if(page==Page.OrbitPop){TickOrbit();return;}
             if(!settingsOpen)HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
             {
@@ -1541,7 +1542,7 @@ namespace NestPop.Presentation
             studioHintTransform=null;
             InvalidatePopupBlur();
             redraw=true;
-            source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
+            ResetOrbitGesture();source=hover=activeFinger=-1;ResetFeel();page=next;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
             if(endInputLocked)foreach(var button in uiButtons)button.interactable=false;
             SnapTheme();
