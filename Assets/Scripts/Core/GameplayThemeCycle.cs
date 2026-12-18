@@ -1,4 +1,4 @@
-namespace Within.Core
+namespace NestPop.Core
 {
     // Independent cosmetic shuffle: never consumes the piece generator's random stream.
     public static class GameplayThemeCycle

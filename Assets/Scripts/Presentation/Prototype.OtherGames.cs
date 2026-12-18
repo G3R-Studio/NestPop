@@ -1,14 +1,14 @@
 using System;
 using UnityEngine;
 
-namespace Within.Presentation
+namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
         private OtherGames.OrbitState orbit;
         private OtherGames.LayerState layer;
         private int orbitPick=-1, orbitRing=0, layerPick=-1, layerRotation=0;
-        private const string OrbitKey="innest.orbit.v1", LayerKey="innest.layer.v1";
+        private const string OrbitKey="nestpop.orbit.v1", LayerKey="nestpop.layer.v1";
         private static readonly Color[] OrbitColors={new Color32(99,224,190,255),new Color32(255,195,91,255),new Color32(180,151,248,255),new Color32(245,135,174,255)};
         private static readonly Color[] LayerColors={new Color32(241,100,103,255),new Color32(250,211,91,255),new Color32(100,166,245,255)};
         private static readonly string[] OrbitSymbols={"●","▲","■","◆"};

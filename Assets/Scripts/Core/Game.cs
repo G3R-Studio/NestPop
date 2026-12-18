@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 
-namespace Within.Core
+namespace NestPop.Core
 {
     public enum Shape { Circle, Square, Triangle, Diamond, Star, Cross }
     public sealed class Piece

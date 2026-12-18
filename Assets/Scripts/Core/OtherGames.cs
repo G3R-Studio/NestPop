@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Within.OtherGames
+namespace NestPop.OtherGames
 {
     internal static class RandomSource
     {

@@ -9,7 +9,7 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.Build.Profile;
 using UnityEngine;
 
-namespace Within.Editor
+namespace NestPop.Editor
 {
     // Postprocess every Web build, including builds launched from Build Profiles.
     public sealed class NestPopWebBuild : IPostprocessBuildWithReport
@@ -18,7 +18,7 @@ namespace Within.Editor
         private const string ProfilePath="Assets/Settings/Build Profiles/Web.asset";
         private const string PendingKey="NestPop.WebBuild.Pending";
         [MenuItem("Nest Pop/Bake Static Textures")]
-        public static void BakeTextures()=>Within.Presentation.Prototype.BakeStaticTextures();
+        public static void BakeTextures()=>NestPop.Presentation.Prototype.BakeStaticTextures();
         [MenuItem("Nest Pop/Build PWA")]
         public static void Build()
         {
@@ -66,7 +66,7 @@ namespace Within.Editor
             Directory.CreateDirectory(root);
             try
             {
-                Within.Presentation.Prototype.BakeStaticTextures();
+                NestPop.Presentation.Prototype.BakeStaticTextures();
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
                 PlayerSettings.WebGL.decompressionFallback = false;
                 PlayerSettings.WebGL.initialMemorySize = 64;
@@ -114,7 +114,7 @@ namespace Within.Editor
             var original = new Texture2D(2,2);
             try
             {
-                if (!original.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath,"Branding/INNEST-Custom-Icon.png"))))
+                if (!original.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath,"Branding/NestPop-Custom-Icon.png"))))
                     throw new BuildFailedException("Could not read Nest Pop icon.");
                 foreach (int size in new[]{16,32,48,180,192,512})
                 {

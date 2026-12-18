@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using Within.Core;
+using NestPop.Core;
 
 public class CoreTests
 {
@@ -634,7 +634,7 @@ public class OtherGamesTests
 {
     [Test] public void OrbitRotationClearsAndRestoresCharge()
     {
-        var s=Within.OtherGames.OrbitState.New(12);
+        var s=NestPop.OtherGames.OrbitState.New(12);
         s.board[0]=s.board[8]=s.board[23]=2;
         Assert.IsTrue(s.Rotate(2,1));
         Assert.AreEqual(100,s.score);
@@ -643,7 +643,7 @@ public class OtherGamesTests
     }
     [Test] public void OrbitRejectsOccupiedCell()
     {
-        var s=Within.OtherGames.OrbitState.New(12);
+        var s=NestPop.OtherGames.OrbitState.New(12);
         Assert.IsTrue(s.Place(0,0));
         int token=s.tray[1];
         Assert.IsFalse(s.Place(1,0));
@@ -651,7 +651,7 @@ public class OtherGamesTests
     }
     [Test] public void LayerClearsTwoTargetsAtomically()
     {
-        var s=Within.OtherGames.LayerState.New(12);
+        var s=NestPop.OtherGames.LayerState.New(12);
         s.board[0]=1;s.board[1]=2;s.targets[0]=5;s.targets[1]=6;
         s.trayColors[0]=2;s.trayShapes[0]=1;
         Assert.IsFalse(s.Place(0,3,0,0));
@@ -662,7 +662,7 @@ public class OtherGamesTests
     }
     [Test] public void LayerWrongMixBlocksCell()
     {
-        var s=Within.OtherGames.LayerState.New(12);
+        var s=NestPop.OtherGames.LayerState.New(12);
         s.board[0]=1;s.targets[0]=3;s.trayColors[0]=2;s.trayShapes[0]=0;
         Assert.IsTrue(s.Place(0,0,0,0));
         Assert.AreEqual(-1,s.board[0]);
@@ -670,9 +670,9 @@ public class OtherGamesTests
     }
     [Test] public void BothGamesAreDeterministic()
     {
-        var a=Within.OtherGames.OrbitState.New(42);var b=Within.OtherGames.OrbitState.New(42);
+        var a=NestPop.OtherGames.OrbitState.New(42);var b=NestPop.OtherGames.OrbitState.New(42);
         CollectionAssert.AreEqual(a.tray,b.tray);
-        var c=Within.OtherGames.LayerState.New(42);var d=Within.OtherGames.LayerState.New(42);
+        var c=NestPop.OtherGames.LayerState.New(42);var d=NestPop.OtherGames.LayerState.New(42);
         CollectionAssert.AreEqual(c.targets,d.targets);CollectionAssert.AreEqual(c.trayShapes,d.trayShapes);
     }
 }

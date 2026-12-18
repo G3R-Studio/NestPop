@@ -2,9 +2,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using System.Collections.Generic;
-using Within.Core;
+using NestPop.Core;
 
-namespace Within.Presentation
+namespace NestPop.Presentation
 {
     // Procedural UI, no imported sprites or scene setup required.
     public sealed partial class Prototype : MonoBehaviour
@@ -105,7 +105,7 @@ namespace Within.Presentation
         private int dailyWins,sprintWins;
         private bool reducedEffects;
         private int themeResetSets;
-        private string ThemeKey=>mode==Mode.Classic?"innest.theme.classic":mode==Mode.Daily?"innest.theme.puzzle":"innest.theme.sprint";
+        private string ThemeKey=>mode==Mode.Classic?"nestpop.theme.classic":mode==Mode.Daily?"nestpop.theme.puzzle":"nestpop.theme.sprint";
         private int MatchSets=>game==null?0:game.CompletedTraySets;
         private void LoadThemeProgress(bool fresh)
         {
@@ -174,7 +174,7 @@ namespace Within.Presentation
         private float flashTime;
         private Vector2 pointer;
         private long best;
-        private const string SaveKey = "innest.session.v3";
+        private const string SaveKey = "nestpop.session.v3";
         private float moveTime = -10, trayTime = -10;
         private int moveTarget = -1;
         private Piece moving, completed, destinationBefore;
@@ -318,15 +318,26 @@ namespace Within.Presentation
             if (FindAnyObjectByType<Prototype>() == null)
                 new GameObject("Nest Pop Prototype").AddComponent<Prototype>();
         }
+        private static void MigrateBrandPreferences()
+        {
+            const string oldPrefix="innest.", newPrefix="nestpop.";
+            foreach(var key in new string[]{"session.v3","best","stats.v1","puzzle.save","sprint.save","puzzle.summary","sprint.summary","orbit.v1","layer.v1"})
+                if(PlayerPrefs.HasKey(oldPrefix+key)&&!PlayerPrefs.HasKey(newPrefix+key)) PlayerPrefs.SetString(newPrefix+key,PlayerPrefs.GetString(oldPrefix+key));
+            foreach(var key in new string[]{"ru","sound","vibration","tutorial.v1","puzzle.completed","puzzle.active","sprint.wins","sprint.level","sprint.active","fx.reduced","fx.shake","achievement.mask","sprint.moves","orbit.v1.best","layer.v1.best","theme.classic.resetSets","theme.classic.seed","theme.puzzle.resetSets","theme.puzzle.seed","theme.sprint.resetSets","theme.sprint.seed"})
+                if(PlayerPrefs.HasKey(oldPrefix+key)&&!PlayerPrefs.HasKey(newPrefix+key)) PlayerPrefs.SetInt(newPrefix+key,PlayerPrefs.GetInt(oldPrefix+key));
+            if(PlayerPrefs.HasKey(oldPrefix+"sprint.seconds")&&!PlayerPrefs.HasKey(newPrefix+"sprint.seconds")) PlayerPrefs.SetFloat(newPrefix+"sprint.seconds",PlayerPrefs.GetFloat(oldPrefix+"sprint.seconds"));
+            PlayerPrefs.Save();
+        }
         private void Awake()
         {
+            MigrateBrandPreferences();
             themeSeed=NewSessionSeed();
 #if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
 #endif
             ConfigureFramePacing();
             Application.onBeforeRender += RefreshDragBeforeRender;
-            russian=PlayerPrefs.GetInt("innest.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
+            russian=PlayerPrefs.GetInt("nestpop.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=LoadBaked("panel",()=>MakePanel());glow=LoadBaked("glow",MakeGlow);gear=LoadIcon("settings");
             soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
             vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
@@ -378,35 +389,35 @@ namespace Within.Presentation
                 yield return null;
             }
             yield return null;
-            sound=PlayerPrefs.GetInt("innest.sound",1)!=0;
-            vibration=PlayerPrefs.GetInt("innest.vibration",1)!=0;
+            sound=PlayerPrefs.GetInt("nestpop.sound",1)!=0;
+            vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
             // Web browsers require a user gesture before initializing game audio.
 #if !UNITY_WEBGL || UNITY_EDITOR
             BuildAudio();
 #endif
             yield return null;
-            long.TryParse(PlayerPrefs.GetString("innest.best","0"),out best);
+            long.TryParse(PlayerPrefs.GetString("nestpop.best","0"),out best);
             stats=PlayerStatistics.Load();
-            tutorialDone=PlayerPrefs.GetInt("innest.tutorial.v1",0)!=0;
+            tutorialDone=PlayerPrefs.GetInt("nestpop.tutorial.v1",0)!=0;
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
             {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;}
             else{game=null;hasSession=false;}
             if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
             if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
-            dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("innest.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("innest.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("innest.sprint.wins",0);
-            PlayerPrefs.DeleteKey("innest.sprint.best");
-            sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
-            sprintSession=PlayerPrefs.GetInt("innest.sprint.active",0)==1;
-            reducedEffects=PlayerPrefs.GetInt("innest.fx.reduced",0)!=0;
+            dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("nestpop.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("nestpop.sprint.wins",0);
+            PlayerPrefs.DeleteKey("nestpop.sprint.best");
+            sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.sprint.level",1),1,1000000);
+            sprintSession=PlayerPrefs.GetInt("nestpop.sprint.active",0)==1;
+            reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
             // Migrate the old separate shake preference into the unified effects mode.
-            if(PlayerPrefs.GetInt("innest.fx.shake",1)==0)reducedEffects=true;
-            PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
-            PlayerPrefs.DeleteKey("innest.fx.shake");
-            PlayerPrefs.DeleteKey("innest.highContrast");
+            if(PlayerPrefs.GetInt("nestpop.fx.shake",1)==0)reducedEffects=true;
+            PlayerPrefs.SetInt("nestpop.fx.reduced",reducedEffects?1:0);
+            PlayerPrefs.DeleteKey("nestpop.fx.shake");
+            PlayerPrefs.DeleteKey("nestpop.highContrast");
             LoadThemeProgress(!hasSession);
-            PlayerPrefs.DeleteKey("innest.theme.resetStage");
-            achievementMask=PlayerPrefs.GetInt("innest.achievement.mask",UnlockedMask())|UnlockedMask();
+            PlayerPrefs.DeleteKey("nestpop.theme.resetStage");
+            achievementMask=PlayerPrefs.GetInt("nestpop.achievement.mask",UnlockedMask())|UnlockedMask();
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
             yield return StartCoroutine(PrewarmAchievements());
             bootReady=true;
@@ -460,7 +471,7 @@ namespace Within.Presentation
             if(!bootReady||game==null||InLesson)return;
             if(mode!=Mode.Classic){SaveChallenge(immediate);return;}
             PlayerPrefs.SetString(SaveKey,game.Save());
-            PlayerPrefs.SetString("innest.best",best.ToString());
+            PlayerPrefs.SetString("nestpop.best",best.ToString());
             stats.Save();
             if(immediate)FlushSave();else QueueSave();
         }
@@ -530,21 +541,21 @@ namespace Within.Presentation
             if(mode==Mode.Daily)
             {
                 puzzleSession=!over;
-                PlayerPrefs.SetString("innest.puzzle.save",game.Save());
-                PlayerPrefs.SetInt("innest.puzzle.active",puzzleSession?1:0);
-                PlayerPrefs.SetInt("innest.puzzle.completed",dailyWins);
+                PlayerPrefs.SetString("nestpop.puzzle.save",game.Save());
+                PlayerPrefs.SetInt("nestpop.puzzle.active",puzzleSession?1:0);
+                PlayerPrefs.SetInt("nestpop.puzzle.completed",dailyWins);
             }
             else if(mode==Mode.Sprint)
             {
-                PlayerPrefs.SetInt("innest.sprint.wins",sprintWins);
+                PlayerPrefs.SetInt("nestpop.sprint.wins",sprintWins);
                 sprintSession=!over;
-                PlayerPrefs.SetInt("innest.sprint.active",sprintSession?1:0);
-                PlayerPrefs.SetInt("innest.sprint.moves",sprintMoves);
-                PlayerPrefs.SetInt("innest.sprint.level",sprintWon?Mathf.Min(sprintLevel+1,1000000):sprintLevel);
-                PlayerPrefs.SetFloat("innest.sprint.seconds",sprintSeconds);
-                PlayerPrefs.SetString("innest.sprint.save",game.Save());
+                PlayerPrefs.SetInt("nestpop.sprint.active",sprintSession?1:0);
+                PlayerPrefs.SetInt("nestpop.sprint.moves",sprintMoves);
+                PlayerPrefs.SetInt("nestpop.sprint.level",sprintWon?Mathf.Min(sprintLevel+1,1000000):sprintLevel);
+                PlayerPrefs.SetFloat("nestpop.sprint.seconds",sprintSeconds);
+                PlayerPrefs.SetString("nestpop.sprint.save",game.Save());
             }
-            PlayerPrefs.SetString(mode==Mode.Daily?"innest.puzzle.summary":"innest.sprint.summary",JsonUtility.ToJson(challengeSummary));
+            PlayerPrefs.SetString(mode==Mode.Daily?"nestpop.puzzle.summary":"nestpop.sprint.summary",JsonUtility.ToJson(challengeSummary));
             if(immediate)FlushSave();else QueueSave();
         }
         private void StartChallenge(Mode next,bool restart=false)
@@ -554,25 +565,25 @@ namespace Within.Presentation
             if(next==Mode.Daily)
             {
                 puzzleLevel=dailyWins+1;
-                if(restart||!puzzleSession||!Game.TryLoad(PlayerPrefs.GetString("innest.puzzle.save",""),out game)||!game.IsDailyPuzzle||game.IsOver)
+                if(restart||!puzzleSession||!Game.TryLoad(PlayerPrefs.GetString("nestpop.puzzle.save",""),out game)||!game.IsDailyPuzzle||game.IsOver)
                     {game=Game.CreateDaily(PuzzleSeed(puzzleLevel),puzzleLevel);freshRun=true;}
                 over=game.IsOver;
             }
             else
             {
-                sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("innest.sprint.level",1),1,1000000);
+                sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.sprint.level",1),1,1000000);
                 sprintWon=false;sprintSaveClock=0;
-                sprintMoves=PlayerPrefs.GetInt("innest.sprint.moves",0);
-                sprintSeconds=PlayerPrefs.GetFloat("innest.sprint.seconds",0);
+                sprintMoves=PlayerPrefs.GetInt("nestpop.sprint.moves",0);
+                sprintSeconds=PlayerPrefs.GetFloat("nestpop.sprint.seconds",0);
                 if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
                     float.IsNaN(sprintSeconds)||sprintSeconds<=0||sprintSeconds>SprintDuration||
-                    !Game.TryLoad(PlayerPrefs.GetString("innest.sprint.save",""),out game)||game.IsOver||game.Score>=SprintGoal)
+                    !Game.TryLoad(PlayerPrefs.GetString("nestpop.sprint.save",""),out game)||game.IsOver||game.Score>=SprintGoal)
                 {game=new Game(NewSessionSeed(),false);sprintMoves=0;sprintSeconds=SprintDuration;freshRun=true;}
                 over=false;
             }
             challengeSummary=new MatchRecord();
             if(!freshRun)
-                try{challengeSummary=JsonUtility.FromJson<MatchRecord>(PlayerPrefs.GetString(next==Mode.Daily?"innest.puzzle.summary":"innest.sprint.summary",""))??new MatchRecord();}catch(System.ArgumentException){}
+                try{challengeSummary=JsonUtility.FromJson<MatchRecord>(PlayerPrefs.GetString(next==Mode.Daily?"nestpop.puzzle.summary":"nestpop.sprint.summary",""))??new MatchRecord();}catch(System.ArgumentException){}
             LoadThemeProgress(freshRun);
             hasSession=!over;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;trayTime=Time.unscaledTime;
@@ -641,7 +652,7 @@ namespace Within.Presentation
         }
         private void SaveComfort()
         {
-            PlayerPrefs.SetInt("innest.fx.reduced",reducedEffects?1:0);
+            PlayerPrefs.SetInt("nestpop.fx.reduced",reducedEffects?1:0);
             PlayerPrefs.Save();SnapTheme();
         }
 
@@ -680,7 +691,7 @@ namespace Within.Presentation
             game=regularGame;over=regularOver;hasSession=regularSession;lesson=-1;
             regularGame=null;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;
-            if(finished){tutorialDone=true;PlayerPrefs.SetInt("innest.tutorial.v1",1);PlayerPrefs.Save();}
+            if(finished){tutorialDone=true;PlayerPrefs.SetInt("nestpop.tutorial.v1",1);PlayerPrefs.Save();}
             if(finished&&lessonReturn==Page.Home&&!hasSession){Restart();return;}
             Navigate(lessonReturn);
         }
@@ -2026,11 +2037,11 @@ namespace Within.Presentation
 #if UNITY_WEBGL && !UNITY_EDITOR
                 if(audioSource==null)BuildAudio();
 #endif
-                Play(buttonClip);}PlayerPrefs.SetInt("innest.sound",sound?1:0);PlayerPrefs.Save();}
+                Play(buttonClip);}PlayerPrefs.SetInt("nestpop.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
-            {vibration=!vibration;PlayerPrefs.SetInt("innest.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
+            {vibration=!vibration;PlayerPrefs.SetInt("nestpop.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
             if(Action(new Rect(242,top+72,56,56),russian?"Ru":"En",false,popupButton,22))
-            {russian=!russian;PlayerPrefs.SetInt("innest.ru",russian?1:0);PlayerPrefs.Save();}
+            {russian=!russian;PlayerPrefs.SetInt("nestpop.ru",russian?1:0);PlayerPrefs.Save();}
             Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
             Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
             Label(new Rect(226,top+132,88,23),T("Language","Язык"),caption);
@@ -2201,7 +2212,7 @@ namespace Within.Presentation
             int mask=UnlockedMask(),fresh=mask&~achievementMask;
             achievementMask|=mask;
             for(int i=0;i<AchievementTargets.Length;i++)if((fresh&(1<<i))!=0)achievementQueue.Enqueue(i);
-            if(fresh!=0)PlayerPrefs.SetInt("innest.achievement.mask",achievementMask);
+            if(fresh!=0)PlayerPrefs.SetInt("nestpop.achievement.mask",achievementMask);
         }
         private void DrawAchievementToast(float now)
         {

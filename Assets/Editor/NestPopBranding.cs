@@ -4,11 +4,11 @@ using UnityEditor.Build;
 using UnityEditor.Android;
 using UnityEngine;
 
-namespace Within.Editor
+namespace NestPop.Editor
 {
-    public static class InnestBranding
+    public static class NestPopBranding
     {
-        private const string IconPath="Assets/Branding/INNEST-Custom-Icon.png";
+        private const string IconPath="Assets/Branding/NestPop-Custom-Icon.png";
         public static void ApplyIcon()
         {
             if(!File.Exists(IconPath))
@@ -34,7 +34,7 @@ namespace Within.Editor
                 PlayerSettings.SetIcons(NamedBuildTarget.Unknown,icons,IconKind.Any);
             }
             // Unity 6.6 Android builds require explicit adaptive foreground/background.
-            const string backgroundPath="Assets/Branding/INNEST-Android-Background.png";
+            const string backgroundPath="Assets/Branding/NestPop-Android-Background.png";
             var background=new Texture2D(8,8,TextureFormat.RGB24,false);
             var pixels=new Color[64];
             for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(184,75,43,255);
@@ -54,7 +54,7 @@ namespace Within.Editor
             var adaptive=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive);
             // The source is a complete illustration, not an adaptive foreground.
             // Keep the colored artwork inside Android's central circular safe area.
-            const string foregroundPath="Assets/Branding/INNEST-Android-Foreground.png";
+            const string foregroundPath="Assets/Branding/NestPop-Android-Foreground.png";
             const int side=432;
             const float artScale=.64f;
             var foreground=new Texture2D(side,side,TextureFormat.RGBA32,false);

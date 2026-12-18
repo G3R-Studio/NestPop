@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Within.Presentation
+namespace NestPop.Presentation
 {
     [Serializable]
     public sealed class MatchRecord
@@ -17,7 +17,7 @@ namespace Within.Presentation
     [Serializable]
     public sealed class PlayerStatistics
     {
-        private const string Key="innest.stats.v1";
+        private const string Key="nestpop.stats.v1";
         public int completed, abandoned, maxCombo, totalClears;
         public double totalScore, totalSeconds;
         

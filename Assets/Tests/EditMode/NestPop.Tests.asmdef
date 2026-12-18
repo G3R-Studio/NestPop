@@ -1,0 +1,1 @@
+{"name":"NestPop.Tests","references":["NestPop.Core"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}

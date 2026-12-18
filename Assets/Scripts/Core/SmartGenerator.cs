@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Within.Core
+namespace NestPop.Core
 {
     // Bounded lookahead with a fixed, transparent progression based on current score.
     public static class SmartGenerator

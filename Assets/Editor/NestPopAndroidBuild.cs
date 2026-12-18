@@ -6,11 +6,11 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.Build.Profile;
 using UnityEngine;
 
-namespace Within.Editor
+namespace NestPop.Editor
 {
 #if UNITY_ANDROID
     // Add the normal Android permission to Unity's generated library manifest.
-    public sealed class InnestHapticManifest : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    public sealed class NestPopHapticManifest : UnityEditor.Android.IPostGenerateGradleAndroidProject
     {
         public int callbackOrder => 100;
         public void OnPostGenerateGradleAndroidProject(string path)
@@ -31,7 +31,7 @@ namespace Within.Editor
         }
     }
 #endif
-    public static class WithinAndroidBuild
+    public static class NestPopAndroidBuild
     {
         public const string Version = "1.0.0";
         public const string PackageId = "com.g3rstudio.innest";
@@ -65,7 +65,7 @@ namespace Within.Editor
             // Preserve the developer's locally configured release signing credentials.
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
-            InnestBranding.ApplyIcon();
+            NestPopBranding.ApplyIcon();
             AssetDatabase.SaveAssets();
         }
 
