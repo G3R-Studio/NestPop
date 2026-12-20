@@ -316,19 +316,17 @@ namespace NestPop.Presentation
             if (FindAnyObjectByType<Prototype>() == null)
                 new GameObject("Nest Pop Prototype").AddComponent<Prototype>();
         }
-        private static void MigrateBrandPreferences()
+        private static void InitializeSaveStorage()
         {
-            const string oldPrefix="innest.", newPrefix="nestpop.";
-            foreach(var key in new string[]{"session.v3","best","stats.v1","puzzle.save","sprint.save","puzzle.summary","sprint.summary","orbit.v1","layer.v1"})
-                if(PlayerPrefs.HasKey(oldPrefix+key)&&!PlayerPrefs.HasKey(newPrefix+key)) PlayerPrefs.SetString(newPrefix+key,PlayerPrefs.GetString(oldPrefix+key));
-            foreach(var key in new string[]{"ru","sound","vibration","tutorial.v1","puzzle.completed","puzzle.active","sprint.wins","sprint.level","sprint.active","fx.reduced","fx.shake","achievement.mask","sprint.moves","orbit.v1.best","layer.v1.best","theme.classic.resetSets","theme.classic.seed","theme.puzzle.resetSets","theme.puzzle.seed","theme.sprint.resetSets","theme.sprint.seed"})
-                if(PlayerPrefs.HasKey(oldPrefix+key)&&!PlayerPrefs.HasKey(newPrefix+key)) PlayerPrefs.SetInt(newPrefix+key,PlayerPrefs.GetInt(oldPrefix+key));
-            if(PlayerPrefs.HasKey(oldPrefix+"sprint.seconds")&&!PlayerPrefs.HasKey(newPrefix+"sprint.seconds")) PlayerPrefs.SetFloat(newPrefix+"sprint.seconds",PlayerPrefs.GetFloat(oldPrefix+"sprint.seconds"));
+            const string resetKey="nestpop.cleanStorage.1";
+            if(PlayerPrefs.GetInt(resetKey,0)==1)return;
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.SetInt(resetKey,1);
             PlayerPrefs.Save();
         }
         private void Awake()
         {
-            MigrateBrandPreferences();
+            InitializeSaveStorage();
             themeSeed=NewSessionSeed();
 #if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
@@ -419,17 +417,10 @@ namespace NestPop.Presentation
             if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
             dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("nestpop.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("nestpop.sprint.wins",0);
-            PlayerPrefs.DeleteKey("nestpop.sprint.best");
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("nestpop.sprint.active",0)==1;
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
-            // Migrate the old separate shake preference into the unified effects mode.
-            if(PlayerPrefs.GetInt("nestpop.fx.shake",1)==0)reducedEffects=true;
-            PlayerPrefs.SetInt("nestpop.fx.reduced",reducedEffects?1:0);
-            PlayerPrefs.DeleteKey("nestpop.fx.shake");
-            PlayerPrefs.DeleteKey("nestpop.highContrast");
             LoadThemeProgress(!hasSession);
-            PlayerPrefs.DeleteKey("nestpop.theme.resetStage");
             achievementMask=PlayerPrefs.GetInt("nestpop.achievement.mask",UnlockedMask())|UnlockedMask();
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
             yield return StartCoroutine(PrewarmAchievements());
