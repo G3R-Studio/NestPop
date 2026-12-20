@@ -701,3 +701,53 @@ public class OtherGamesTests
         NUnit.Framework.Assert.AreEqual(3,s.charges);
     }
 }
+
+public class OptionalGameRegressionTests
+{
+    private static int Mask(int[] board)
+    {
+        int mask=0;
+        for(int a=0;a<8;a++)if(board[a]>=0&&board[a]==board[a+8]&&board[a]==board[a+16])mask|=1<<a;
+        return mask;
+    }
+    [Test] public void OrbitPreviewsMatchReferenceAcrossBoards()
+    {
+        var random=new System.Random(42);
+        for(int n=0;n<100;n++)
+        {
+            var s=NestPop.OtherGames.OrbitState.New(42);
+            for(int i=0;i<24;i++)s.board[i]=random.Next(-1,4);
+            var original=(int[])s.board.Clone();
+            for(int slot=0;slot<3;slot++)for(int cell=0;cell<24;cell++)
+            {
+                var copy=(int[])original.Clone();copy[cell]=s.tray[slot];
+                Assert.AreEqual(s.CanPlace(slot,cell)?Mask(copy):0,s.PreviewPlace(slot,cell));
+            }
+            for(int ring=0;ring<3;ring++)foreach(int direction in new[]{-1,1})
+            {
+                var copy=(int[])original.Clone();
+                for(int a=0;a<8;a++)copy[ring*8+(a+direction+8)%8]=original[ring*8+a];
+                Assert.AreEqual(Mask(copy),s.PreviewRotate(ring,direction));
+            }
+            CollectionAssert.AreEqual(original,s.board);
+            Assert.AreEqual(3,s.charges);
+        }
+    }
+    [Test] public void LayerShapeCopiesCannotCorruptCache()
+    {
+        var a=NestPop.OtherGames.LayerState.Shape(2,1);
+        int x=a[0].x,y=a[0].y;
+        a[0]=new NestPop.OtherGames.LayerState.Cell(99,99);
+        var b=NestPop.OtherGames.LayerState.Shape(2,1);
+        Assert.AreEqual(x,b[0].x);Assert.AreEqual(y,b[0].y);
+    }
+    [Test] public void OptionalGamesRoundTripThroughJson()
+    {
+        var a=NestPop.OtherGames.OrbitState.New(42);a.Place(0,0);
+        var b=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.OrbitState>(UnityEngine.JsonUtility.ToJson(a));
+        Assert.IsTrue(b.Valid());CollectionAssert.AreEqual(a.board,b.board);CollectionAssert.AreEqual(a.tray,b.tray);Assert.AreEqual(a.rng,b.rng);
+        var c=NestPop.OtherGames.LayerState.New(42);c.Place(0,0,0,0);
+        var e=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.LayerState>(UnityEngine.JsonUtility.ToJson(c));
+        Assert.IsTrue(e.Valid());CollectionAssert.AreEqual(c.board,e.board);CollectionAssert.AreEqual(c.targets,e.targets);Assert.AreEqual(c.rng,e.rng);
+    }
+}
