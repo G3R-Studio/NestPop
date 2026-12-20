@@ -1540,6 +1540,7 @@ namespace NestPop.Presentation
             font==fallbackFont&&(style.weight==FontWeight.Bold||style.weight==FontWeight.Black)?FontStyle.Bold:FontStyle.Normal;
         private void Navigate(Page next)
         {
+            if(page!=next)ReleaseOtherGame(page);
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
             studioHintTransform=null;
@@ -2470,7 +2471,7 @@ namespace NestPop.Presentation
         private void OnDestroy()
         {
             Application.onBeforeRender -= RefreshDragBeforeRender;
-            if(orbitDisc!=null)Destroy(orbitDisc);if(orbitTrack!=null)Destroy(orbitTrack);
+            if(orbitDisc!=null)Destroy(orbitDisc);
             InvalidatePopupBlur();
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
