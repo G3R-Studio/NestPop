@@ -2045,8 +2045,7 @@ namespace NestPop.Presentation
         {
             float width=Screen.width/canvasScale,height=Screen.height/canvasScale;
             var rect=new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,height);
-            if(popupBlur!=null)Fill(rect,Color.white,popupBlur);
-            Fill(rect,new Color(0,0,0,.88f),Texture2D.whiteTexture);
+            Fill(rect,new Color(0,0,0,.93f),Texture2D.whiteTexture);
         }
         private void DrawNewPopup()
         {
@@ -2071,11 +2070,6 @@ namespace NestPop.Presentation
         }
         private void DrawSettingsPopup()
         {
-            if(!popupBlurReady)
-            {
-                if(!popupBlurPending){popupBlurPending=true;StartCoroutine(CapturePopupBlur(popupBlurGeneration));}
-                return;
-            }
             if(confirmNewOpen){DrawNewPopup();return;}
             drawingSettings=true;settingsFirstButton=buttonCursor;
             // Cover the complete display, including safe-area margins.
