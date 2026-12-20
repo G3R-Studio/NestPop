@@ -1449,7 +1449,7 @@ namespace NestPop.Presentation
             for(int depth=4;depth>=1;depth--)
             {
                 var side=face;side.y+=depth*.65f;
-                float light=1f-depth*.045f;
+                float light=1f-depth*.095f;
                 Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
                 Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
             }

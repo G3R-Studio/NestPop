@@ -17,7 +17,7 @@ namespace NestPop.Presentation
             for(int i=0;i<mesh.currentVertCount;i++)
             {
                 mesh.PopulateUIVertex(ref v,i);
-                Color color=Color.HSVToRGB(Mathf.Repeat(phase+(v.position.x-min)/width*.72f,1),.48f,Brightness);
+                Color color=Color.HSVToRGB(Mathf.Repeat(phase+(v.position.x-min)/width*.72f,1),Brightness<.999f?.17f:.48f,Brightness);
                 color.a=v.color.a/255f;v.color=color;mesh.SetUIVertex(v,i);
             }
         }
