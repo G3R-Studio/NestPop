@@ -751,3 +751,15 @@ public class OptionalGameRegressionTests
         Assert.IsTrue(e.Valid());CollectionAssert.AreEqual(c.board,e.board);CollectionAssert.AreEqual(c.targets,e.targets);Assert.AreEqual(c.rng,e.rng);
     }
 }
+
+public class ClassicScoreBalanceTests
+{
+    [Test] public void ClassicRewardsPlacementAndMerges()
+    {
+        Assert.IsTrue(Game.TryLoad("10;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;1;0;-;0",out var g));
+        Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(150,g.Score);
+        Assert.IsTrue(g.Move(true,1,0));Assert.AreEqual(400,g.Score);
+        Assert.IsTrue(g.Move(true,2,0));Assert.AreEqual(1400,g.Score);
+        var fresh=new Game(42);Assert.IsTrue(fresh.Move(true,0,0));Assert.AreEqual(25,fresh.Score);
+    }
+}

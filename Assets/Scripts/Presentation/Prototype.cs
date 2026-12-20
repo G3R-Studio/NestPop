@@ -2146,7 +2146,7 @@ namespace NestPop.Presentation
             {
                 string[] names=AchievementNames(),goals=AchievementGoals();
                 long[] progress=AchievementProgress(),targets=AchievementTargets;
-                int unlocked=0;for(int i=0;i<targets.Length;i++)if(progress[i]>=targets[i])unlocked++;
+                int unlocked=0;for(int i=0;i<targets.Length;i++)if((achievementMask&(1<<i))!=0||progress[i]>=targets[i])unlocked++;
                 IconLabel(new Rect(16,105,328,39),T("Achievements","Достижения"),menuTitle,medalIcon,29);
                 Label(new Rect(0,144,360,23),T("Unlocked","Открыто")+" "+unlocked+" / "+targets.Length,TextStyle(15,Accent,true));
                 const int perPage=4;
@@ -2154,13 +2154,13 @@ namespace NestPop.Presentation
                 for(int slot=0;slot<perPage;slot++)
                 {
                     int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
-                    int y=174+slot*84;bool achieved=progress[i]>=targets[i];
+                    int y=174+slot*84;bool achieved=(achievementMask&(1<<i))!=0||progress[i]>=targets[i];
                     Card(new Rect(24,y,312,77),Surface);
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
                     Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
-                    Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
+                    Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(achieved?targets[i]:System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
                     Rounded(new Rect(82,y+58,236,9),new Color(.19f,.11f,.12f,.65f),2f);
-                    float ratio=Mathf.Clamp01((float)progress[i]/targets[i]);
+                    float ratio=achieved?1f:Mathf.Clamp01((float)progress[i]/targets[i]);
                     if(ratio>0)Rounded(new Rect(82,y+58,236*ratio,9),Accent,2f);
                 }
                 if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
@@ -2231,7 +2231,7 @@ namespace NestPop.Presentation
                     T("Puzzles solved","Решено головоломок"),T("Puzzles solved","Решено головоломок"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")};}
         private long[] AchievementProgress(){long combo=System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0);
                 return new long[]{Clears,Clears,Clears,Clears,best,best,best,best,combo,combo,combo,stats.completed,dailyWins,dailyWins,sprintWins,sprintWins};}
-        private static readonly long[] AchievementTargets={1,10,50,200,500,1200,3000,10000,2,3,5,25,1,7,1,10};
+        private static readonly long[] AchievementTargets={1,50,250,1500,10000,50000,250000,1000000,2,5,12,100,5,50,5,50};
         private int UnlockedMask()
         {
             if(stats==null)return 0;
@@ -2391,7 +2391,7 @@ namespace NestPop.Presentation
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
-            bool menuTick=(page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End)))&&now>=nextMenuFrame;
+            bool menuTick=(page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
             // Only throttle settled gameplay and static optional-game selection/session pages.

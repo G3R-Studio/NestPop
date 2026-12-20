@@ -173,7 +173,7 @@ namespace NestPop.Core
                 return;
             }
             // Roll independently at every refill, never at session creation.
-            var next = SmartGenerator.Generate(board,Next,Score,AdaptiveDifficulty);
+            var next = SmartGenerator.Generate(board,Next,AdaptiveDifficulty?Score/10:Score,AdaptiveDifficulty);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }
@@ -193,7 +193,7 @@ namespace NestPop.Core
             if (result.Complete)
             {
                 if (Combo < int.MaxValue) Combo++;
-                long gain = 100L * Combo;
+                long gain = (AdaptiveDifficulty&&!IsDailyPuzzle?1000L:100L) * Combo;
                 Score = Score > long.MaxValue - gain ? long.MaxValue : Score + gain;
             }
             else
@@ -201,7 +201,7 @@ namespace NestPop.Core
                 Combo=0;
                 // Reward irreversible layer merges, not moving an existing piece.
                 // The third layer brings a stack one step from clearing.
-                long gain=joining?(result.Outer-result.Inner+1==3?20L:10L):0L;
+                long gain=AdaptiveDifficulty&&!IsDailyPuzzle?(joining?(result.Outer-result.Inner+1==3?250L:150L):25L):(joining?(result.Outer-result.Inner+1==3?20L:10L):0L);
                 Score=Score>long.MaxValue-gain?long.MaxValue:Score+gain;
             }
             if (tray.All(p => p == null)) Refill();
