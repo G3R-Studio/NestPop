@@ -417,7 +417,7 @@ namespace NestPop.Presentation
             stats=PlayerStatistics.Load();
             tutorialDone=PlayerPrefs.GetInt("nestpop.tutorial.v1",0)!=0;
             if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
-            {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;}
+            {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;recordCelebrated=PlayerPrefs.GetInt("nestpop.session.record",0)!=0&&game.Score>0&&game.Score==best;}
             else{game=null;hasSession=false;}
             if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
             if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
@@ -489,6 +489,7 @@ namespace NestPop.Presentation
             if(!bootReady||game==null||InLesson)return;
             if(mode!=Mode.Classic){SaveChallenge(immediate);return;}
             PlayerPrefs.SetString(SaveKey,game.Save());
+            PlayerPrefs.SetInt("nestpop.session.record",recordCelebrated?1:0);
             PlayerPrefs.SetString("nestpop.best",best.ToString());
             stats.Save();
             if(immediate)FlushSave();else QueueSave();
@@ -1095,7 +1096,7 @@ namespace NestPop.Presentation
                 }
                 if(!InLesson)
                 {
-                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(best>0&&game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
+                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
                     else if(mode==Mode.Daily)
                     {
                         if(game.DailySolved&&dailyWins==puzzleLevel-1&&dailyWins<int.MaxValue-1)dailyWins++;
@@ -1309,9 +1310,12 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
         }
-        private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false)
+        private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false)
         {
             var g=Pool(texts,ref textCursor);
+            var gradient=g.GetComponent<ScoreRainbow>();
+            if(rainbow&&gradient==null)gradient=g.gameObject.AddComponent<ScoreRainbow>();
+            if(gradient!=null){if(gradient.enabled!=rainbow)gradient.enabled=rainbow;if(rainbow)g.SetVerticesDirty();}
             var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;
             var anchor=new Vector2(0,1);if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=anchor)tr.pivot=anchor;
             float pixelScale=Mathf.Max(.01f,canvasScale);
@@ -1413,19 +1417,21 @@ namespace NestPop.Presentation
         {
             float age=now-scoreTime;
             float t=Mathf.Clamp01(age/.65f);
-            float strength=reducedEffects?0:scoreClear?.28f:.16f;
+            float strength=reducedEffects?0:scoreClear?.22f:.10f;
             float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
-            Color tint=Color.Lerp(Ink,themeCurrent.accent,Mathf.Sin(Mathf.PI*t));
+            bool rainbow=mode==Mode.Classic&&!InLesson&&recordCelebrated&&game.Score>0;
+            Color tint=rainbow?Color.white:Color.Lerp(Ink,themeCurrent.accent,.65f*Mathf.Sin(Mathf.PI*t));
             if(!reducedEffects&&age<.65f&&scoreAward>0)
             {
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            Label(new Rect(14,77,332,73),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black));
-            if(age>=0&&age<.85f&&scoreAward>0)
+            Label(new Rect(14,77,332,73),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
+            if(age>=0&&age<1.05f&&scoreAward>0)
             {
-                float p=Mathf.Clamp01(age/.85f);
-                Label(new Rect(235,65-14*Ease(p),110,30),"+"+Number(scoreAward),TextStyle(scoreClear?22:17,themeCurrent.accent,true),1-Ease(p));
+                float p=Mathf.Clamp01(age/1.05f);
+                float opacity=1-Ease(Mathf.Clamp01((p-.45f)/.55f));
+                Label(new Rect(225,65-18*Ease(p),120,30),"+"+Number(scoreAward),TextStyle(scoreClear?23:18,themeCurrent.accent,true),opacity);
             }
         }
         private static Rect Around(Vector2 center,float size)
@@ -2223,7 +2229,7 @@ namespace NestPop.Presentation
         }
         private string[] AchievementNames(){return new string[]{T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
                     T("Deep thinker","Стратег"),T("Master","Мастер"),T("Champion","Чемпион"),T("Legend","Легенда"),
-                    T("Double clear","Двойной успех"),T("Triple clear","Тройной успех"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
+                    T("Double clear","Двойной успех"),T("Five in a row","Пять подряд"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
                     T("Puzzle solver","Решатель"),T("Puzzle expert","Знаток головоломок"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")};}
         private string[] AchievementGoals(){return new string[]{T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
                     T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),
@@ -2390,8 +2396,8 @@ namespace NestPop.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
-            bool menuTick=(page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
+                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+            bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
             // Only throttle settled gameplay and static optional-game selection/session pages.
