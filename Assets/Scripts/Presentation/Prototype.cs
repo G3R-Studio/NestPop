@@ -1629,18 +1629,8 @@ namespace NestPop.Presentation
             Color side=Color.Lerp(buttonFace,Color.black,drawingSettings?.48f:.23f);
             if(drawingSettings&&page==Page.Play)
             {
-                Color window=Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f);
-                float luminance=.2126f*window.r+.7152f*window.g+.0722f*window.b;
-                // Keep the side wall distinct from the actual window, not merely the face.
-                float target=Mathf.Max(0f,luminance-.19f);
-                float current=.2126f*side.r+.7152f*side.g+.0722f*side.b;
-                if(luminance<.23f)
-                {
-                    side=Color.Lerp(window,Color.white,.22f);
-                    if(!primary)buttonFace=Color.Lerp(side,Color.white,.24f);
-                }
-                else if(current>target)side*=target/Mathf.Max(.001f,current);
-                depth=Mathf.Max(depth,4f);
+                side=Color.Lerp(buttonFace,Color.black,.72f);
+                depth=4f;
             }
             side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
