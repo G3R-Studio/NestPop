@@ -39,7 +39,6 @@ namespace NestPop.Presentation
                 BakeTexture(folder,"gradient",MakeMenuGradient());
                 BakeTexture(folder,"close",MakeCloseIcon());
                 BakeTexture(folder,"grain",MakeAtmosphereGrain());
-                BakeTexture(folder,"reflection",MakeButtonReflection());
                 Texture2D pattern=null;
                 var work=GenerateAtmospherePattern(t=>pattern=t);
                 while(work.MoveNext()){}
@@ -227,7 +226,7 @@ namespace NestPop.Presentation
         private CanvasGroup pageGroup;
         private Font uiFont, mediumFont, boldFont, blackFont, fallbackFont;
         private enum FontWeight { Regular, Medium, Bold, Black }
-        private Texture2D raisedTexture,recessedTexture,buttonReflection;
+        private Texture2D raisedTexture,recessedTexture;
         private Sprite roundedSprite,raisedSprite,recessedSprite;
         private enum Relief { Flat, Raised, Recessed }
         private readonly List<RawImage> images=new List<RawImage>();
@@ -944,23 +943,6 @@ namespace NestPop.Presentation
             }
             t.SetPixels(pixels); t.Apply(false,!keepBakePixels); return t;
         }
-        private static Texture2D MakeButtonReflection()
-        {
-            const int n=64;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[n*n];
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                float u=(x+.5f)/n-.5f,v=(y+.5f)/n-.5f;
-                // Compact diagonal specular mark, following the upper-left bevel.
-                float a=(u+v)*.7071068f,b=(v-u)*.7071068f;
-                float d=Mathf.Sqrt(a*a/(.42f*.42f)+b*b/(.17f*.17f));
-                float alpha=.88f*Mathf.Clamp01((1f-d)*5f);
-                pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(alpha*255f));
-            }
-            t.SetPixels32(pixels);t.Apply(false,!keepBakePixels);return t;
-        }
         private static Texture2D MakeGlow()
         {
             const int n=96;
@@ -1163,7 +1145,6 @@ namespace NestPop.Presentation
             boldFont=Resources.Load<Font>("Fonts/Rubik-Bold")??uiFont;
             blackFont=Resources.Load<Font>("Fonts/Rubik-Black")??boldFont;
             raisedTexture=LoadBaked("raised",()=>MakePanel(1));recessedTexture=LoadBaked("recessed",()=>MakePanel(-1));
-            buttonReflection=LoadBaked("reflection",MakeButtonReflection);
             roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
             bg.transform.SetParent(obj.transform,false);
@@ -1966,7 +1947,6 @@ namespace NestPop.Presentation
                 }
             }
         }
-        private Color GameplaySettingsButtonColor()=>Color.Lerp(themeCurrent.cell,themeCurrent.background,.42f);
         private void CancelNewPopup()
         {
             bool restore=confirmFromSettings;confirmNewOpen=confirmFromSettings=false;
@@ -2467,7 +2447,6 @@ namespace NestPop.Presentation
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             ReleaseGenerated(raisedTexture);ReleaseGenerated(recessedTexture);
-            ReleaseGenerated(buttonReflection);
 
 
             ReleaseGenerated(menuGradient);
