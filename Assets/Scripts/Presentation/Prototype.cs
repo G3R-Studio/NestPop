@@ -1426,7 +1426,17 @@ namespace NestPop.Presentation
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            Label(new Rect(14,77,332,73),Number(DisplayedScore()),TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
+            // Match the wordmark extrusion while keeping the score aligned and readable.
+            string digits=Number(DisplayedScore());
+            int size=Mathf.RoundToInt(52*pulse);
+            var face=new Rect(14,77,332,73);
+            for(int depth=6;depth>=1;depth--)
+            {
+                var side=face;side.x+=depth*.23f;side.y+=depth*.85f;
+                Color shade=Color.Lerp(tint*.43f,tint*.72f,1-depth/6f);shade.a=1;
+                Label(side,digits,TextStyle(size,shade,FontWeight.Black));
+            }
+            Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
