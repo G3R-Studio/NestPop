@@ -246,8 +246,6 @@ namespace NestPop.Presentation
         private Rect lastSafe;
         private int lastWidth,lastHeight;
         private float nextMenuFrame, nextAtmosphereFrame;
-        private int performanceProfile=1;
-        private const string PerformanceKey="nestpop.performance.v1";
 
         private string T(string en,string ru)=>russian?ru:en;
         private System.Globalization.CultureInfo UiCulture=>System.Globalization.CultureInfo.GetCultureInfo(russian?"ru-RU":"en-US");
@@ -337,7 +335,6 @@ namespace NestPop.Presentation
 #if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
 #endif
-            performanceProfile=Mathf.Clamp(PlayerPrefs.GetInt(PerformanceKey,1),0,2);
             ConfigureFramePacing();
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("nestpop.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
@@ -360,16 +357,16 @@ namespace NestPop.Presentation
             QualitySettings.globalTextureMipmapLimit=0;
             double refresh=Screen.currentResolution.refreshRateRatio.value;
             int display=refresh>=30?Mathf.Clamp(Mathf.RoundToInt((float)refresh),30,144):60;
-            int limit=performanceProfile==0?30:performanceProfile==1?60:120;
+            const int limit=120;
             Application.targetFrameRate=Mathf.Min(display,limit);
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
         }
         private void RefreshDragBeforeRender()
         {
             float now=Time.unscaledTime;
-            if(now>=nextAtmosphereFrame){nextAtmosphereFrame=now+1f/(performanceProfile==2?30f:15f);UpdateAtmosphere(now);}
+            if(now>=nextAtmosphereFrame){nextAtmosphereFrame=now+1f/30f;UpdateAtmosphere(now);}
             // Animate the hint independently of the throttled menu redraw and pixel snapping.
-            if(performanceProfile!=0&&page==Page.Home&&studioHintTransform!=null&&studioHintTransform.gameObject.activeInHierarchy)
+            if(page==Page.Home&&studioHintTransform!=null&&studioHintTransform.gameObject.activeInHierarchy)
                 UpdateStudioHintMotion();
             // Only update the independent drag transform, not the board or the game state.
             if(root!=null&&dragRoot!=null&&page==Page.Play&&source>=0&&dragVisual!=null)
@@ -842,9 +839,9 @@ namespace NestPop.Presentation
         {
             if(grainLayer==null)return;
             bool play=page==Page.Play;
-            bool visible=performanceProfile!=0&&page!=Page.Studio&&page!=Page.Splash&&page!=Page.OrbitPop;
+            bool visible=page!=Page.Studio&&page!=Page.Splash&&page!=Page.OrbitPop;
             if(!visible){grainLayer.enabled=patternLayer.enabled=lightWarm.enabled=lightCool.enabled=false;return;}
-            grainLayer.enabled=performanceProfile==2;lightWarm.enabled=lightCool.enabled=true;
+            grainLayer.enabled=true;lightWarm.enabled=lightCool.enabled=true;
             float strength=play?.65f:1f;
             float w=Mathf.Max(1,Screen.width),h=Mathf.Max(1,Screen.height);
             float unit=Mathf.Min(w/360f,h/660f);
@@ -857,7 +854,7 @@ namespace NestPop.Presentation
             // Keep the playfield free of decorative shapes; retain grain and ambient lighting.
             patternLayer.enabled=visible&&!play;
             patternLayer.color=new Color(1,1,1,.045f*strength);
-            float t=reducedEffects||performanceProfile==1?0f:now;
+            float t=reducedEffects?0f:now;
             Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(1f,.77f,.52f);
             Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.83f,.47f,.48f);
             warm.a=.115f*strength;cool.a=.09f*strength;
@@ -1649,7 +1646,7 @@ namespace NestPop.Presentation
         }
         private void UpdateStudioHintMotion()
         {
-            float offset=reducedEffects||performanceProfile==0?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
+            float offset=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
             studioHintTransform.anchoredPosition=new Vector2(174,-VisualY(667+offset));
         }
         private void DrawStudioFooter()
@@ -2019,7 +2016,7 @@ namespace NestPop.Presentation
         }
         private void DrawSettingsPopup()
         {
-            if(!popupBlurReady&&performanceProfile==2)
+            if(!popupBlurReady)
             {
                 if(!popupBlurPending){popupBlurPending=true;StartCoroutine(CapturePopupBlur(popupBlurGeneration));}
                 return;
@@ -2030,7 +2027,7 @@ namespace NestPop.Presentation
             DrawPopupBackdrop();
             bool paused=page==Page.Play;
             bool canRestart=paused&&mode!=Mode.Classic&&!InLesson;
-            float height=paused?(canRestart?438:385):279,top=(660-height)*.5f;
+            float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
             Color popupFace=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
             Color popupShadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
@@ -2054,11 +2051,9 @@ namespace NestPop.Presentation
             Label(new Rect(226,top+132,88,23),T("Language","Язык"),caption);
             if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
             {reducedEffects=!reducedEffects;SaveComfort();}
-            if(Action(new Rect(55,top+219,250,42),T("Performance: ","Графика: ")+(performanceProfile==0?T("Eco","Экономичная"):performanceProfile==1?T("Balanced","Баланс"):T("High","Максимум"))))
-            {performanceProfile=(performanceProfile+1)%3;PlayerPrefs.SetInt(PerformanceKey,performanceProfile);PlayerPrefs.Save();ConfigureFramePacing();nextAtmosphereFrame=0;InvalidatePopupBlur();redraw=true;}
-            if(paused&&Action(new Rect(55,top+271,250,42),T("Reset theme","Сбросить тему"),silent:true)) {ResetCurrentTheme();drawingSettings=false;return;}
-            if(canRestart&&Action(new Rect(55,top+324,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
-            if(paused&&Action(new Rect(55,top+(canRestart?377:324),250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true)) {ResetCurrentTheme();drawingSettings=false;return;}
+            if(canRestart&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+(canRestart?325:272),250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
             drawingSettings=false;
         }
         private void DrawMenu()
@@ -2368,8 +2363,8 @@ namespace NestPop.Presentation
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
-            bool menuTick=(page==Page.Modes||(!reducedEffects&&performanceProfile!=0&&(page==Page.Home||page==Page.End)))&&now>=nextMenuFrame;
-            if(menuTick)nextMenuFrame=now+1f/(performanceProfile==2?30f:15f);
+            bool menuTick=(page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End)))&&now>=nextMenuFrame;
+            if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
