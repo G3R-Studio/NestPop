@@ -280,8 +280,8 @@ namespace NestPop.Presentation
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
-        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Accent=new Color32(113,235,174,255);
-        private static readonly Color ButtonColor=new Color32(112,75,64,255);
+        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(230,213,201,255), Surface=new Color32(99,73,63,255), Accent=new Color32(168,223,189,255);
+        private static readonly Color ButtonColor=new Color32(103,75,66,255);
         private struct GameplayPalette
         {
             public Color background,board,cell,accent;
@@ -871,14 +871,14 @@ namespace NestPop.Presentation
             var patternUV=new Rect(.08f,.12f,w/tile,h/tile);
             if(grainLayer.uvRect!=grainUV)grainLayer.uvRect=grainUV;
             if(patternLayer.uvRect!=patternUV)patternLayer.uvRect=patternUV;
-            grainLayer.color=new Color(1,1,1,.028f*strength);
+            grainLayer.color=new Color(1,1,1,.014f*strength);
             // Keep the playfield free of decorative shapes; retain grain and ambient lighting.
-            patternLayer.enabled=visible&&!play;
+            patternLayer.enabled=false;
             patternLayer.color=new Color(1,1,1,.045f*strength);
             float t=reducedEffects?0f:now;
             Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(1f,.77f,.52f);
             Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.83f,.47f,.48f);
-            warm.a=.115f*strength;cool.a=.09f*strength;
+            warm.a=.045f*strength;cool.a=.035f*strength;
             lightWarm.color=warm;lightCool.color=cool;
             float diameter=Mathf.Max(w,h)*1.12f;
             var lightSize=new Vector2(diameter,diameter);
@@ -906,7 +906,7 @@ namespace NestPop.Presentation
             if(texture==null)return;
             if(!drawingSettings&&texture!=gear&&texture!=closeIcon&&texture!=soundOnIcon&&texture!=soundOffIcon&&texture!=vibrationOnIcon&&texture!=vibrationOffIcon)
             {
-                float depth=Mathf.Clamp(Mathf.Min(rect.width,rect.height)*.085f,1f,3.5f);
+                float depth=Mathf.Clamp(Mathf.Min(rect.width,rect.height)*.055f,.8f,2f);
                 for(int i=3;i>=1;i--)
                 {
                     float offset=depth*i/3f;
@@ -1623,14 +1623,14 @@ namespace NestPop.Presentation
             // One raised button style across every page, including compact icon buttons.
             if(!invisible)
             {
-            float depth=Mathf.Clamp(r.height*.055f,2f,3f);
+            float depth=Mathf.Clamp(r.height*.035f,1f,2f);
             Rounded(new Rect(r.x,r.y+depth+1f,r.width,r.height),
-                new Color(.10f,.06f,.05f,.24f*buttonFace.a),.85f);
+                new Color(.10f,.06f,.05f,.12f*buttonFace.a),.85f);
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
-                new Color(buttonFace.r*.66f,buttonFace.g*.66f,buttonFace.b*.66f,buttonFace.a),.85f);
-            Rounded(r,buttonFace,.85f,Relief.Raised);
+                new Color(buttonFace.r*.82f,buttonFace.g*.82f,buttonFace.b*.82f,buttonFace.a),.85f);
+            Rounded(r,buttonFace,.85f,drawingSettings||icon==gear?Relief.Raised:Relief.Flat);
             float spec=Mathf.Clamp(r.height*.17f,5f,8f);
-            Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
+            if(drawingSettings||icon==gear)Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
             if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
@@ -1683,7 +1683,7 @@ namespace NestPop.Presentation
         }
         private void Card(Rect r,Color color)
         {
-            Rounded(r,color,1.1f,Relief.Raised);
+            Rounded(r,color,1.1f,drawingSettings?Relief.Raised:Relief.Flat);
         }
         private void DrawNestedMark(Vector2 center,float size,float angle=0,float spread=0)
         {
@@ -1926,7 +1926,7 @@ namespace NestPop.Presentation
                     tilt+=(i%2==0?1:-1)*24*(1-Ease(enter))+12*exit;
                 }
                 // Gentle independent bobbing; the extrusion and decorations follow the glyph.
-                if(!reducedEffects)lift+=2.2f*scale*Mathf.Sin(Time.unscaledTime*2.2f+i*.85f);
+                if(!reducedEffects)lift+=1.2f*scale*Mathf.Sin(Time.unscaledTime*2.2f+i*.85f);
                 var face=new Rect(center.x+offsets[i]*scale-32*letterScale,
                     center.y+(LogoLift[i]+(xo?0:i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
@@ -2192,9 +2192,9 @@ namespace NestPop.Presentation
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
                     Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
                     Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(achieved?targets[i]:System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
-                    Rounded(new Rect(82,y+58,236,9),new Color(.19f,.11f,.12f,.65f),2f);
+                    Rounded(new Rect(82,y+58,236,5),new Color(.19f,.11f,.12f,.65f),2f);
                     float ratio=achieved?1f:Mathf.Clamp01((float)progress[i]/targets[i]);
-                    if(ratio>0)Rounded(new Rect(82,y+58,236*ratio,9),Accent,2f);
+                    if(ratio>0)Rounded(new Rect(82,y+58,236*ratio,5),Accent,2f);
                 }
                 if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
@@ -2258,7 +2258,7 @@ namespace NestPop.Presentation
                     T("Deep thinker","Стратег"),T("Master","Мастер"),T("Champion","Чемпион"),T("Legend","Легенда"),
                     T("Double clear","Двойной успех"),T("Five in a row","Пять подряд"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
                     T("Puzzle solver","Решатель"),T("Puzzle expert","Знаток головоломок"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")};}
-        private string[] AchievementGoals(){return new string[]{T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
+        private string[] AchievementGoals(){return new string[]{T("Clear stacks","Собрать конструкции"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
                     T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),
                     T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Finish games","Завершить партии"),
                     T("Puzzles solved","Решено головоломок"),T("Puzzles solved","Решено головоломок"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")};}
