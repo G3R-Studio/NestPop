@@ -2029,9 +2029,8 @@ namespace NestPop.Presentation
                 float phase=turns-Mathf.Floor(turns);
                 float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
                 float spread=8*Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.68f));
-                var center=new Vector2(180,332-7*Mathf.Sin(phase*Mathf.PI));
+                var center=new Vector2(180,350-7*Mathf.Sin(phase*Mathf.PI));
                 DrawNestedMark(center,122,turn,spread);
-                Label(new Rect(0,438,360,38),T("Loading...","Загрузка..."),TextStyle(20,Ink,FontWeight.Medium));
                 return;
             }
             if(page==Page.Home)
