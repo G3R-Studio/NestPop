@@ -1623,14 +1623,14 @@ namespace NestPop.Presentation
             // One raised button style across every page, including compact icon buttons.
             if(!invisible)
             {
-            float depth=Mathf.Clamp(r.height*.055f,2f,3f);
-            Rounded(new Rect(r.x,r.y+depth+1f,r.width,r.height),
-                new Color(.10f,.06f,.05f,.24f*buttonFace.a),.85f);
+            float depth=Mathf.Clamp(r.height*.04f,1.5f,2.4f);
+            Rounded(new Rect(r.x,r.y+depth+.5f,r.width,r.height),
+                new Color(.10f,.06f,.05f,.15f*buttonFace.a),.85f);
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
-                new Color(buttonFace.r*.66f,buttonFace.g*.66f,buttonFace.b*.66f,buttonFace.a),.85f);
+                new Color(buttonFace.r*.79f,buttonFace.g*.79f,buttonFace.b*.79f,buttonFace.a),.85f);
             Rounded(r,buttonFace,.85f,Relief.Raised);
-            float spec=Mathf.Clamp(r.height*.17f,5f,8f);
-            Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
+            float spec=Mathf.Clamp(r.height*.13f,4f,6f);
+            Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.48f),buttonReflection);
             if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
@@ -2047,7 +2047,7 @@ namespace NestPop.Presentation
             float width=Screen.width/canvasScale,height=Screen.height/canvasScale;
             var rect=new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,height);
             if(popupBlur!=null)Fill(rect,Color.white,popupBlur);
-            Fill(rect,new Color(0,0,0,.62f),Texture2D.whiteTexture);
+            Fill(rect,new Color(0,0,0,.76f),Texture2D.whiteTexture);
         }
         private void DrawNewPopup()
         {
