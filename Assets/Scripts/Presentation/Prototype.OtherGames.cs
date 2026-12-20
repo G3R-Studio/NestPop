@@ -224,6 +224,7 @@ namespace NestPop.Presentation
             for(int a=0;a<8;a++)OrbitRay(a,new Color(.45f,.59f,.72f,.13f));
             int pick=orbitDrag>=0&&orbitMoved?orbitDrag:orbitPick;
             int preview=pick>=0?orbit.PreviewPlace(pick,orbitHover):0;
+            bool over=orbit.Over;
             if(orbitSwipe>=0&&orbitMoved)
             {
                 Vector2 a=orbitStart-new Vector2(180,294),b=orbitPointer-new Vector2(180,294);
@@ -237,7 +238,7 @@ namespace NestPop.Presentation
             {
                 Vector2 p=OrbitCenter(i);
                 OrbitDisk(p,30,new Color32(15,24,39,255));
-                if(pick>=0&&orbit.CanPlace(pick,i))
+                if(!over&&pick>=0&&orbit.CanPlace(pick,i))
                 {
                     Color hint=OrbitColors[orbit.tray[pick]];hint.a=.65f;
                     OrbitDisk(p,29,hint);OrbitDisk(p,24,OrbitBg);
@@ -314,6 +315,7 @@ namespace NestPop.Presentation
         }
         private void DrawLayer()
         {
+            bool over=layer.Over;
             OtherHeader("LayerPop",layer.score,LayerKey);
             Label(new Rect(12,88,336,28),T("Blocked: ","Блокировки: ")+layer.BlockedCount,caption);
             for(int i=0;i<16;i++)
@@ -342,9 +344,9 @@ namespace NestPop.Presentation
                 }
             }
             if(Action(new Rect(42,537,276,36),T("Rotate selected piece","Повернуть фигуру"))&&layerPick>=0){layerRotation=(layerRotation+1)%4;redraw=true;}
-            Label(new Rect(12,578,336,23),layer.Over?T("Game over","Игра окончена"):T("Select piece, then anchor cell","Выбери фигуру и клетку"),caption);
-            if(layer.Over&&Action(new Rect(42,600,276,25),T("Play again","Играть снова"),true)){layer=OtherGames.LayerState.New(NewSessionSeed());layerPick=-1;layerRotation=0;SaveLayer();return;}
-            if(Action(new Rect(42,layer.Over?630:609,276,27),T("Other games","Другие игры")))Navigate(Page.OtherGames);
+            Label(new Rect(12,578,336,23),over?T("Game over","Игра окончена"):T("Select piece, then anchor cell","Выбери фигуру и клетку"),caption);
+            if(over&&Action(new Rect(42,600,276,25),T("Play again","Играть снова"),true)){layer=OtherGames.LayerState.New(NewSessionSeed());layerPick=-1;layerRotation=0;SaveLayer();return;}
+            if(Action(new Rect(42,over?630:609,276,27),T("Other games","Другие игры")))Navigate(Page.OtherGames);
         }
     }
 }

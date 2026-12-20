@@ -1648,7 +1648,8 @@ namespace NestPop.Presentation
         private void UpdateStudioHintMotion()
         {
             float offset=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
-            studioHintTransform.anchoredPosition=new Vector2(174,-VisualY(667+offset));
+            var position=new Vector2(174,-VisualY(667+offset));
+            if(studioHintTransform.anchoredPosition!=position)studioHintTransform.anchoredPosition=position;
         }
         private void DrawStudioFooter()
         {
@@ -1838,6 +1839,7 @@ namespace NestPop.Presentation
             new Color32(255,199,43,255),new Color32(57,207,250,255),
             new Color32(255,107,153,255),new Color32(255,178,52,255),
             new Color32(107,232,174,255),new Color32(179,136,255,255),new Color32(57,207,250,255)};
+        private static readonly float[] LogoOffsets={-83,-28,28,83,-59,0,59}, XoLogoOffsets={-145,-89,-33,23,92,148};
         private static readonly float[] LogoTilt={-7,2,-3,7,-6,3,-3};
         private static readonly float[] LogoLift={3,-3,-3,3,3,-3,2};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
@@ -1853,7 +1855,7 @@ namespace NestPop.Presentation
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.
             string name=xo?"NESTXO":"NESTPOP";
-            float[] offsets=xo?new float[]{-145,-89,-33,23,92,148}:new float[]{-83,-28,28,83,-59,0,59};
+            float[] offsets=xo?XoLogoOffsets:LogoOffsets;
             for(int i=0;i<name.Length;i++)
             {
                 float rowScale=xo||i<4?1f:1.04f;
@@ -2362,7 +2364,7 @@ namespace NestPop.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||activeAchievement>=0||achievementQueue.Count>0||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
+            bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<.85f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
             bool menuTick=(page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
