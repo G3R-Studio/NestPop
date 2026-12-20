@@ -2088,8 +2088,8 @@ namespace NestPop.Presentation
             Color popupFace=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
             Color popupShadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
             Color popupButton=paused?GameplaySettingsButtonColor():ButtonColor;
-            Rounded(new Rect(24,top+5,312,height),popupShadow,1f);
-            Card(new Rect(24,top,312,height),popupFace);
+            Rounded(new Rect(24,top+3,312,height),popupShadow,1f);
+            Rounded(new Rect(24,top,312,height),popupFace,1.1f,Relief.Flat);
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
             if(Action(new Rect(289,top+12,34,34),"",false,popupButton,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(62,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
@@ -2121,14 +2121,14 @@ namespace NestPop.Presentation
             if(page==Page.Splash)
             {
                 float t=Time.unscaledTime-pageEntered;
-                DrawWordmark(new Vector2(180,116),.90f,1);
+                DrawWordmark(new Vector2(180,116),.80f,1);
                 float turns=t/.85f;
                 float phase=turns-Mathf.Floor(turns);
                 float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
                 float spread=8*Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.68f));
                 var center=new Vector2(180,332-7*Mathf.Sin(phase*Mathf.PI));
-                DrawNestedMark(center,122,turn,spread);
-                Label(new Rect(0,438,360,38),T("Loading...","Загрузка..."),TextStyle(20,Ink,FontWeight.Medium));
+                DrawNestedMark(center,104,turn,spread);
+                Label(new Rect(0,438,360,38),T("Loading...","Загрузка..."),TextStyle(16,Muted,FontWeight.Medium));
                 return;
             }
             if(page==Page.Home)
@@ -2313,11 +2313,11 @@ namespace NestPop.Presentation
             DrawWordmark(new Vector2(180,49),.64f,1);
             Label(new Rect(12,104,336,43),classic?T("Game over","Игра окончена"):
                 success?T("Victory!","Победа!"):T("Challenge ended","Испытание окончено"),TextStyle(28,Ink,true));
-            Card(new Rect(24,156,312,280),Surface);
+            Card(new Rect(24,156,312,280),Color.Lerp(Surface,Accent,.035f));
             IconLabel(new Rect(42,172,276,24),classic&&game.Score>0&&game.Score>=best?T("Personal best","Личный рекорд"):T("Final score","Итоговый счёт"),smallCaps,trophyIcon,20);
-            Label(new Rect(40,197,280,72),Number(t>=1?game.Score:(long)(game.Score*(double)t)),TextStyle(54,Ink,FontWeight.Black));
+            Label(new Rect(32,194,296,78),Number(t>=1?game.Score:(long)(game.Score*(double)t)),TextStyle(56,Ink,FontWeight.Black));
             Label(new Rect(40,270,280,26),classic?T("Best  ","Рекорд  ")+Number(best):!success?T("Failed","Провалено"):mode==Mode.Sprint?T("Goal  ","Цель  ")+Number(SprintGoal):T("Solved","Решено"),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
-            Rounded(new Rect(44,304,272,1),new Color(1,1,1,.16f));
+            Rounded(new Rect(44,304,272,1),new Color(1,1,1,.10f));
             EndMetric(new Rect(42,316,92,55),T("Best combo","Комбо"),"×"+summary.combo);
             EndMetric(new Rect(134,316,92,55),T("Cleared","Собрано"),Number(summary.clears));
             EndMetric(new Rect(226,316,92,55),T("Time","Время"),DurationText(summary.seconds));
