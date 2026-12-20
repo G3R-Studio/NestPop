@@ -199,6 +199,8 @@ namespace NestPop.Presentation
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
         private readonly AudioClip[] mergeClips=new AudioClip[6];
         private bool appPaused;
+        private float lastRenderActivity;
+        private const float IdleRenderDelay=2f;
         private bool sound = true, vibration = true;
         private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames, OrbitPop, LayerPop }
         private Page page=Page.Home;
@@ -360,6 +362,18 @@ namespace NestPop.Presentation
             const int limit=120;
             Application.targetFrameRate=Mathf.Min(display,limit);
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
+        }
+        private void UpdateRenderPacing(float now,bool busy)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            // Keep simulation/input at display rate; only skip redundant GPU frames.
+            if(busy)lastRenderActivity=now;
+            int interval=1;
+            if(bootReady&&!busy&&now-lastRenderActivity>=IdleRenderDelay)
+                interval=Mathf.Max(1,Application.targetFrameRate/30);
+            if(UnityEngine.Rendering.OnDemandRendering.renderFrameInterval!=interval)
+                UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=interval;
+#endif
         }
         private void RefreshDragBeforeRender()
         {
@@ -2373,6 +2387,9 @@ namespace NestPop.Presentation
             bool menuTick=(page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
+            // Only throttle settled gameplay and static optional-game selection/session pages.
+            bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames;
+            UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||popupBlurPending||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
@@ -2476,6 +2493,7 @@ namespace NestPop.Presentation
         }
         private void OnDestroy()
         {
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             Application.onBeforeRender -= RefreshDragBeforeRender;
             if(orbitDisc!=null)Destroy(orbitDisc);
             InvalidatePopupBlur();
