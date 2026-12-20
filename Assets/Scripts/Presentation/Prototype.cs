@@ -2157,22 +2157,22 @@ namespace NestPop.Presentation
             }
             if(page==Page.OtherGames||page==Page.OrbitPop||page==Page.LayerPop){DrawOtherGames();return;}
             if(page==Page.NestXO){DrawNestXO();return;}
-            if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);
+            if(page==Page.Modes)DrawWordmark(new Vector2(180,49),.64f,1);
             else if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
             if(page==Page.Modes)
             {
-                Label(new Rect(0,153,360,44),T("Game modes","Режимы игры"),menuTitle);
-                Card(new Rect(24,204,312,166),Surface);
+                Label(new Rect(0,105,360,40),T("Game modes","Режимы игры"),menuTitle);
+                Card(new Rect(24,158,312,182),Surface);
                 
-                IconLabel(new Rect(32,213,296,30),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
-                Label(new Rect(32,247,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
-                Label(new Rect(32,277,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
-                if(Action(new Rect(42,313,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
-                Card(new Rect(24,392,312,150),Surface);
+                IconLabel(new Rect(32,170,296,34),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
+                Label(new Rect(32,207,296,28),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
+                Label(new Rect(32,236,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
+                if(Action(new Rect(42,282,276,44),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
+                Card(new Rect(24,354,312,170),Surface);
                 
-                IconLabel(new Rect(32,402,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
-                Label(new Rect(32,439,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
-                if(Action(new Rect(42,485,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
+                IconLabel(new Rect(32,366,296,34),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
+                Label(new Rect(32,407,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
+                if(Action(new Rect(42,466,276,44),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
@@ -2188,10 +2188,11 @@ namespace NestPop.Presentation
                 {
                     int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
                     int y=174+slot*84;bool achieved=(achievementMask&(1<<i))!=0||progress[i]>=targets[i];
-                    Card(new Rect(24,y,312,77),Surface);
+                    Card(new Rect(24,y,312,77),achieved?Color.Lerp(Surface,Accent,.09f):Surface);
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
-                    Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
-                    Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(achieved?targets[i]:System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
+                    else AccentIcon(new Rect(40,y+21,24,24),medalIcon,.42f);
+                    Label(new Rect(76,y+5,244,27),names[i],TextStyle(18,Ink,true));
+                    Label(new Rect(76,y+30,244,22),goals[i]+" · "+Number(achieved?targets[i]:System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
                     Rounded(new Rect(82,y+58,236,5),new Color(.19f,.11f,.12f,.65f),2f);
                     float ratio=achieved?1f:Mathf.Clamp01((float)progress[i]/targets[i]);
                     if(ratio>0)Rounded(new Rect(82,y+58,236*ratio,5),Accent,2f);
@@ -2205,9 +2206,9 @@ namespace NestPop.Presentation
             {
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
                 int matches=stats.completed+stats.abandoned;
-                string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
+                string[] labels={T("Finished / left","Завершено / выход"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Конструкции"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
-                Card(new Rect(24,151,312,100),Surface);
+                Card(new Rect(24,151,312,100),Color.Lerp(Surface,Accent,.07f));
                 
                 Label(new Rect(24,157,312,23),T("Personal best","Личный рекорд"),smallCaps);
                 IconLabel(new Rect(36,181,288,60),Number(best),scoreStyle,trophyIcon,39,9);
