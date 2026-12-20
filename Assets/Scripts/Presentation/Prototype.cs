@@ -396,7 +396,7 @@ namespace NestPop.Presentation
             vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
             // Web browsers require a user gesture before initializing game audio.
 #if !UNITY_WEBGL || UNITY_EDITOR
-            BuildAudio();
+            if(sound)yield return StartCoroutine(PrepareAudio());
 #endif
             yield return null;
             long.TryParse(PlayerPrefs.GetString("nestpop.best","0"),out best);
@@ -509,14 +509,20 @@ namespace NestPop.Presentation
         }
         private void BuildAudio()
         {
+            if(audioSource!=null)return;
+            var work=PrepareAudio();while(work.MoveNext()){}
+        }
+        private System.Collections.IEnumerator PrepareAudio()
+        {
+            if(audioSource!=null)yield break;
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
-            pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);
-            placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);
-            returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);
-            buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);
-            clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);
+            pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);yield return null;
+            placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);yield return null;
+            returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);yield return null;
+            buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);yield return null;
+            clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);yield return null;
             for(int i=0;i<mergeClips.Length;i++)
-                mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);
+            {mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);yield return null;}
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
@@ -2041,9 +2047,7 @@ namespace NestPop.Presentation
             if(Action(new Rect(289,top+12,34,34),"",false,popupButton,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(62,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
             {sound=!sound;if(!sound){if(audioSource!=null)audioSource.Stop();}else {
-#if UNITY_WEBGL && !UNITY_EDITOR
                 if(audioSource==null)BuildAudio();
-#endif
                 Play(buttonClip);}PlayerPrefs.SetInt("nestpop.sound",sound?1:0);PlayerPrefs.Save();}
             if(Action(new Rect(152,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("nestpop.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
