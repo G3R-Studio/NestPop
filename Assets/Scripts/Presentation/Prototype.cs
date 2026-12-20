@@ -1393,7 +1393,7 @@ namespace NestPop.Presentation
             for(int n=p.Outer;n>=p.Inner;n--)
             {
                 var shadow=rect;shadow.y+=2.5f;
-                Fill(shadow,new Color(.10f,.15f,.25f,.40f*alpha),sprites[(int)p.Shape,n]);
+                Fill(shadow,new Color(.10f,.15f,.25f,.23f*alpha),sprites[(int)p.Shape,n]);
             }
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
@@ -1439,13 +1439,13 @@ namespace NestPop.Presentation
             Color tint=rainbow?Color.white:Color.Lerp(Ink,themeCurrent.accent,.65f*Mathf.Sin(Mathf.PI*t));
             if(!reducedEffects&&age<.65f&&scoreAward>0)
             {
-                Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
+                Color halo=themeCurrent.accent;halo.a=.075f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
             // Match the wordmark extrusion while keeping the score aligned and readable.
             string digits=Number(DisplayedScore());
-            int size=Mathf.RoundToInt(52*pulse);
-            var face=new Rect(14,77,332,73);
+            int size=Mathf.RoundToInt(50*pulse);
+            var face=new Rect(14,73,332,73);
             for(int depth=4;depth>=1;depth--)
             {
                 var side=face;side.y+=depth*.65f;
@@ -1903,7 +1903,7 @@ namespace NestPop.Presentation
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
-        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,166),1,1);
+        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,160),.94f,1);
         private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1,bool xo=false)
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.
@@ -2137,8 +2137,8 @@ namespace NestPop.Presentation
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
                 
-                IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
-                Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
+                IconLabel(new Rect(24,260,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
+                Label(new Rect(0,290,360,36),Number(best),TextStyle(30,Ink,FontWeight.Medium));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
@@ -2468,12 +2468,12 @@ namespace NestPop.Presentation
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
-            Rounded(new Rect(10+shake,164,340,340),themeCurrent.board,1f,Relief.Recessed);
+            Rounded(new Rect(10+shake,164,340,340),themeCurrent.board,1f,Relief.Flat);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);r.x+=shake;
                 bool legalHover=hover==i&&Legal(i);
-                Rounded(r,legalHover?Color.Lerp(themeCurrent.cell,themeCurrent.accent,.35f):themeCurrent.cell,2f,Relief.Recessed);
+                Rounded(r,legalHover?Color.Lerp(themeCurrent.cell,themeCurrent.accent,.35f):themeCurrent.cell,2f,Relief.Flat);
                 var p=game.Board(i);
                 if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover)
