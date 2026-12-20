@@ -1619,7 +1619,7 @@ namespace NestPop.Presentation
         }
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false,bool invisible=false)
         {
-            Color buttonFace=face??(primary?Accent:drawingSettings&&page==Page.Play?GameplaySettingsButtonColor():ButtonColor);
+            Color buttonFace=face??(primary?Accent:ButtonColor);
             // One raised button style across every page, including compact icon buttons.
             if(!invisible)
             {
@@ -1627,15 +1627,6 @@ namespace NestPop.Presentation
             // Solid side wall, no detached shadow or glossy bevel.
             if(drawingSettings&&!primary)buttonFace=Color.Lerp(buttonFace,Color.white,.09f);
             Color side=Color.Lerp(buttonFace,Color.black,drawingSettings?.48f:.23f);
-            if(drawingSettings&&page==Page.Play)
-            {
-                Color window=Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f);
-                float faceL=.2126f*buttonFace.r+.7152f*buttonFace.g+.0722f*buttonFace.b;
-                float windowL=.2126f*window.r+.7152f*window.g+.0722f*window.b;
-                float target=Mathf.Max(faceL*.48f,Mathf.Min(faceL*.76f,windowL-.055f));
-                side=buttonFace*(target/Mathf.Max(.001f,faceL));
-                depth=4f;
-            }
             side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
             Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Flat);
@@ -2063,9 +2054,9 @@ namespace NestPop.Presentation
             DrawPopupBackdrop();
             bool paused=page==Page.Play;
             const float height=218;float top=(660-height)*.5f+(paused?extraHeight*.30f:0);
-            Color face=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
-            Color shadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
-            Color button=paused?GameplaySettingsButtonColor():ButtonColor;
+            Color face=Surface;
+            Color shadow=new Color32(47,30,27,255);
+            Color button=ButtonColor;
             Rounded(new Rect(24,top+5,312,height),shadow,1f);Card(new Rect(24,top,312,height),face);
             Label(new Rect(42,top+12,248,42),T("Start over?","Начать заново?"),TextStyle(25,Ink,true));
             if(Action(new Rect(289,top+12,34,34),"",false,button,icon:closeIcon)){CancelNewPopup();drawingSettings=false;return;}
@@ -2093,9 +2084,9 @@ namespace NestPop.Presentation
             bool canRestart=paused&&mode!=Mode.Classic&&!InLesson;
             float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
-            Color popupFace=paused?Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f):Surface;
-            Color popupShadow=paused?Color.Lerp(themeCurrent.board,Color.black,.30f):new Color32(47,30,27,255);
-            Color popupButton=paused?GameplaySettingsButtonColor():ButtonColor;
+            Color popupFace=Surface;
+            Color popupShadow=new Color32(47,30,27,255);
+            Color popupButton=ButtonColor;
             Rounded(new Rect(24,top+5,312,height),popupShadow,1f);
             Card(new Rect(24,top,312,height),popupFace);
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
@@ -2450,7 +2441,8 @@ namespace NestPop.Presentation
             {
                 DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
             }
-            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,InLesson?ButtonColor:GameplaySettingsButtonColor(),17,InLesson?null:gear)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
+            if(!InLesson)Fill(Around(new Vector2(319,31),26),Ink,gear);
+            if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,ButtonColor,17,null,invisible:!InLesson)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
             if(!InLesson&&mode==Mode.Classic)
                 IconLabel(new Rect(14,9,116,20),T("Best","Рекорд"),smallCaps,trophyIcon,18,4);
             else
