@@ -2109,9 +2109,16 @@ namespace NestPop.Presentation
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
+#if UNITY_EDITOR
                 if(Action(new Rect(42,491,276,42),T("Other games","Другие игры"),false,ButtonColor,18)){Persist();Navigate(Page.OtherGames);return;}
-                if(Action(new Rect(42,548,134,42),T("Statistics","Статистика"),false,ButtonColor,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
-                if(Action(new Rect(184,548,134,42),T("Achievements","Достижения"),false,ButtonColor,14)){achievementPage=0;Navigate(Page.Achievements);return;}
+#endif
+#if UNITY_EDITOR
+                const float secondaryMenuY=548;
+#else
+                const float secondaryMenuY=491;
+#endif
+                if(Action(new Rect(42,secondaryMenuY,134,42),T("Statistics","Статистика"),false,ButtonColor,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
+                if(Action(new Rect(184,secondaryMenuY,134,42),T("Achievements","Достижения"),false,ButtonColor,14)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
                 return;
             }
