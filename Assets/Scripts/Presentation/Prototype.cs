@@ -2190,11 +2190,12 @@ namespace NestPop.Presentation
                     int y=174+slot*84;bool achieved=(achievementMask&(1<<i))!=0||progress[i]>=targets[i];
                     Card(new Rect(24,y,312,77),Surface);
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
+                    else AccentIcon(new Rect(40,y+21,24,24),medalIcon,.75f);
                     Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
                     Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(achieved?targets[i]:System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
-                    Rounded(new Rect(82,y+58,236,9),new Color(.19f,.11f,.12f,.65f),2f);
+                    Rounded(new Rect(82,y+59,236,6),new Color(.19f,.11f,.12f,.65f),2f);
                     float ratio=achieved?1f:Mathf.Clamp01((float)progress[i]/targets[i]);
-                    if(ratio>0)Rounded(new Rect(82,y+58,236*ratio,9),Accent,2f);
+                    if(ratio>0)Rounded(new Rect(82,y+59,236*ratio,6),Accent,2f);
                 }
                 if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
