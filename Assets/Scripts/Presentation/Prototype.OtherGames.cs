@@ -175,7 +175,11 @@ namespace NestPop.Presentation
         {
             float a=sector*Mathf.PI/4-Mathf.PI/2;
             Vector2 dir=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-            for(int k=0;k<15;k++)OrbitDisk(new Vector2(180,294)+dir*(44+k*6.15f),13,color);
+            Vector2 center=new Vector2(180,294)+dir*87;
+            Fill(new Rect(center.x-45,center.y-2,90,4),color,Texture2D.whiteTexture);
+            var tr=images[imageCursor-1].rectTransform;
+            tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(center.x,-VisualY(center.y));
+            tr.localRotation=Quaternion.Euler(0,0,-a*Mathf.Rad2Deg);
         }
         private void DrawOrbit()
         {
