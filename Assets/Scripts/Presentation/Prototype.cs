@@ -899,7 +899,23 @@ namespace NestPop.Presentation
             Color color=texture==statisticsIcon?new Color32(116,210,255,255):
                 texture==boltIcon?new Color32(113,235,174,255):
                 texture==puzzleIcon?new Color32(199,164,255,255):new Color32(255,209,75,255);
-            color.a=alpha;Fill(rect,color,texture);
+            color.a=alpha;DrawRaisedIcon(rect,color,texture);
+        }
+        private void DrawRaisedIcon(Rect rect,Color color,Texture texture)
+        {
+            if(texture==null)return;
+            if(!drawingSettings&&texture!=gear&&texture!=closeIcon&&texture!=soundOnIcon&&texture!=soundOffIcon&&texture!=vibrationOnIcon&&texture!=vibrationOffIcon)
+            {
+                float depth=Mathf.Clamp(Mathf.Min(rect.width,rect.height)*.085f,1f,3.5f);
+                for(int i=3;i>=1;i--)
+                {
+                    float offset=depth*i/3f;
+                    var side=rect;side.y+=offset;
+                    Color shade=Color.Lerp(color*.68f,color*.88f,1-i/3f);shade.a=color.a;
+                    Fill(side,shade,texture);
+                }
+            }
+            Fill(rect,color,texture);
         }
         private static Texture2D MakePanel(int relief=0)
         {
@@ -1615,7 +1631,7 @@ namespace NestPop.Presentation
             Rounded(r,buttonFace,.85f,Relief.Raised);
             float spec=Mathf.Clamp(r.height*.17f,5f,8f);
             Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
-            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
+            if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
             int id=buttonCursor++;
@@ -1949,7 +1965,7 @@ namespace NestPop.Presentation
                         Fill(Around(tip+new Vector2(depth*.23f,depth)*letterScale,(compact?21:25)*letterScale),new Color(.58f,.39f,.08f,letterAlpha),sparkleIcon);
                         images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-15);
                     }
-                    AccentIcon(Around(tip,(compact?21:25)*letterScale),sparkleIcon,letterAlpha);
+                    Fill(Around(tip,(compact?21:25)*letterScale),new Color(1f,.82f,.29f,letterAlpha),sparkleIcon);
                     images[imageCursor-1].rectTransform.localRotation=Quaternion.Euler(0,0,tilt-15);
                 }
             }
