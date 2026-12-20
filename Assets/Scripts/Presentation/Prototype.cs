@@ -1625,7 +1625,8 @@ namespace NestPop.Presentation
             {
             float depth=Mathf.Clamp(r.height*.075f,2.5f,4f);
             // Solid side wall, no detached shadow or glossy bevel.
-            Color side=Color.Lerp(buttonFace,Color.black,.23f);side.a=buttonFace.a;
+            if(drawingSettings&&!primary)buttonFace=Color.Lerp(buttonFace,Color.white,.09f);
+            Color side=Color.Lerp(buttonFace,Color.black,drawingSettings?.48f:.23f);side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
             Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Flat);
             if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
@@ -2431,8 +2432,7 @@ namespace NestPop.Presentation
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
-            float age=Mathf.Clamp01((Time.unscaledTime-pageEntered)/.16f);
-            pageGroup.alpha=.84f+.16f*age;
+            pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
