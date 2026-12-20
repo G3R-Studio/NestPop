@@ -2038,7 +2038,7 @@ namespace NestPop.Presentation
             }
             if(page==Page.Home)
             {
-                DrawRaisedIcon(Around(new Vector2(327,28),26),Ink,gear);
+                DrawRaisedIcon(Around(new Vector2(327,28),26),new Color32(222,222,222,255),gear);
                 if(Action(new Rect(308,9,38,38),"",invisible:true))Settings();
                 // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
@@ -2348,7 +2348,7 @@ namespace NestPop.Presentation
             {
                 DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
             }
-            if(!InLesson)DrawRaisedIcon(Around(new Vector2(319,31),26),Ink,gear);
+            if(!InLesson)DrawRaisedIcon(Around(new Vector2(319,31),26),new Color32(222,222,222,255),gear);
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,ButtonColor,17,null,invisible:!InLesson)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
             if(!InLesson&&mode==Mode.Classic)
                 IconLabel(new Rect(14,9,116,20),T("Best","Рекорд"),smallCaps,trophyIcon,18,4);
