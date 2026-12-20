@@ -1310,12 +1310,12 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
         }
-        private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false)
+        private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
         {
             var g=Pool(texts,ref textCursor);
             var gradient=g.GetComponent<ScoreRainbow>();
             if(rainbow&&gradient==null)gradient=g.gameObject.AddComponent<ScoreRainbow>();
-            if(gradient!=null){if(gradient.enabled!=rainbow)gradient.enabled=rainbow;if(rainbow)g.SetVerticesDirty();}
+            if(gradient!=null){if(gradient.enabled!=rainbow)gradient.enabled=rainbow;if(rainbow){gradient.Brightness=rainbowDepth;g.SetVerticesDirty();}}
             var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;
             var anchor=new Vector2(0,1);if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=anchor)tr.pivot=anchor;
             float pixelScale=Mathf.Max(.01f,canvasScale);
@@ -1430,11 +1430,12 @@ namespace NestPop.Presentation
             string digits=Number(DisplayedScore());
             int size=Mathf.RoundToInt(52*pulse);
             var face=new Rect(14,77,332,73);
-            for(int depth=6;depth>=1;depth--)
+            for(int depth=4;depth>=1;depth--)
             {
-                var side=face;side.x+=depth*.23f;side.y+=depth*.85f;
-                Color shade=Color.Lerp(tint*.43f,tint*.72f,1-depth/6f);shade.a=1;
-                Label(side,digits,TextStyle(size,shade,FontWeight.Black));
+                var side=face;side.y+=depth*.65f;
+                float light=1f-depth*.045f;
+                Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
+                Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
             }
             Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)

@@ -5,6 +5,7 @@ namespace NestPop.Presentation
 {
     public sealed class ScoreRainbow : BaseMeshEffect
     {
+        public float Brightness=1f;
         public override void ModifyMesh(VertexHelper mesh)
         {
             if(!IsActive()||mesh.currentVertCount==0)return;
@@ -16,7 +17,7 @@ namespace NestPop.Presentation
             for(int i=0;i<mesh.currentVertCount;i++)
             {
                 mesh.PopulateUIVertex(ref v,i);
-                Color color=Color.HSVToRGB(Mathf.Repeat(phase+(v.position.x-min)/width*.72f,1),.48f,1f);
+                Color color=Color.HSVToRGB(Mathf.Repeat(phase+(v.position.x-min)/width*.72f,1),.48f,Brightness);
                 color.a=v.color.a/255f;v.color=color;mesh.SetUIVertex(v,i);
             }
         }
