@@ -1629,7 +1629,11 @@ namespace NestPop.Presentation
             Color side=Color.Lerp(buttonFace,Color.black,drawingSettings?.48f:.23f);
             if(drawingSettings&&page==Page.Play)
             {
-                side=Color.Lerp(buttonFace,Color.black,.72f);
+                Color window=Color.Lerp(themeCurrent.board,themeCurrent.cell,.55f);
+                float faceL=.2126f*buttonFace.r+.7152f*buttonFace.g+.0722f*buttonFace.b;
+                float windowL=.2126f*window.r+.7152f*window.g+.0722f*window.b;
+                float target=Mathf.Max(faceL*.48f,Mathf.Min(faceL*.76f,windowL-.055f));
+                side=buttonFace*(target/Mathf.Max(.001f,faceL));
                 depth=4f;
             }
             side.a=buttonFace.a;
