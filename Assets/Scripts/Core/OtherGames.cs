@@ -28,12 +28,11 @@ namespace NestPop.OtherGames
         private void Refill()
         {
             charges=Math.Min(5,charges+1);
-            int occupied=Array.FindAll(board,v=>v>=0).Length;
-            int[] best=new int[3]; int bestValue=int.MinValue;
+            int occupied=0;foreach(int v in board)if(v>=0)occupied++;
+            int[] candidate=new int[3]; int bestValue=int.MinValue;
             int candidates=occupied<=8?1:16;
             for(int k=0;k<candidates;k++)
             {
-                int[] candidate=new int[3];
                 for(int i=0;i<3;i++)candidate[i]=RandomSource.Next(ref rng,4);
                 int value=0;
                 foreach(int color in candidate)
@@ -49,22 +48,32 @@ namespace NestPop.OtherGames
                 }
                 if(candidate[0]!=candidate[1])value++;
                 if(candidate[2]!=candidate[0]&&candidate[2]!=candidate[1])value++;
-                if(value>bestValue){bestValue=value;best=candidate;}
+                if(value>bestValue){bestValue=value;Array.Copy(candidate,tray,3);}
             }
-            Array.Copy(best,tray,3);
         }
         public bool CanPlace(int slot,int cell)=>!Over&&slot>=0&&slot<3&&cell>=0&&cell<24&&tray[slot]>=0&&board[cell]<0;
         public int PreviewPlace(int slot,int cell)
         {
             if(!CanPlace(slot,cell))return 0;
-            int[] copy=(int[])board.Clone();copy[cell]=tray[slot];return MatchMask(copy);
+            int mask=0;
+            for(int a=0;a<8;a++)
+            {
+                int x=cell==a?tray[slot]:board[a],y=cell==8+a?tray[slot]:board[8+a],z=cell==16+a?tray[slot]:board[16+a];
+                if(x>=0&&x==y&&x==z)mask|=1<<a;
+            }
+            return mask;
         }
         public int PreviewRotate(int ring,int direction)
         {
             if(ring<0||ring>=3||(direction!=1&&direction!=-1)||charges==0)return 0;
-            int[] copy=(int[])board.Clone();
-            for(int a=0;a<8;a++)copy[ring*8+(a+direction+8)%8]=board[ring*8+a];
-            return MatchMask(copy);
+            int mask=0;
+            for(int a=0;a<8;a++)
+            {
+                int from=(a-direction+8)%8;
+                int x=board[ring==0?from:a],y=board[8+(ring==1?from:a)],z=board[16+(ring==2?from:a)];
+                if(x>=0&&x==y&&x==z)mask|=1<<a;
+            }
+            return mask;
         }
         private static int MatchMask(int[] cells)
         {
@@ -81,7 +90,9 @@ namespace NestPop.OtherGames
         }
         private void Shift(int ring,int direction)
         {
-            int[] tmp=new int[8];for(int a=0;a<8;a++)tmp[(a+direction+8)%8]=board[ring*8+a];Array.Copy(tmp,0,board,ring*8,8);
+            int offset=ring*8;
+            if(direction==1){int last=board[offset+7];for(int a=7;a>0;a--)board[offset+a]=board[offset+a-1];board[offset]=last;}
+            else{int first=board[offset];for(int a=0;a<7;a++)board[offset+a]=board[offset+a+1];board[offset+7]=first;}
         }
         public bool Rotate(int ring,int direction)
         {
@@ -110,7 +121,14 @@ namespace NestPop.OtherGames
         public int score,sets;
         public uint rng;
         public struct Cell{public int x,y;public Cell(int x,int y){this.x=x;this.y=y;}}
-        public static Cell[] Shape(int shape,int rotation)
+        private static class ShapeCache
+        {
+            internal static readonly Cell[][] Cells=Build();
+            private static Cell[][] Build(){var result=new Cell[16][];for(int s=0;s<4;s++)for(int r=0;r<4;r++)result[s*4+r]=BuildShape(s,r);return result;}
+        }
+        public static Cell[] Shape(int shape,int rotation)=>(Cell[])CachedShape(shape,rotation).Clone();
+        private static Cell[] CachedShape(int shape,int rotation)=>ShapeCache.Cells[(shape>=0&&shape<3?shape:3)*4+Math.Max(0,rotation%4)];
+        private static Cell[] BuildShape(int shape,int rotation)
         {
             Cell[] cells=shape==0?new[]{new Cell(0,0)}:shape==1?new[]{new Cell(0,0),new Cell(1,0)}:shape==2?new[]{new Cell(0,0),new Cell(1,0),new Cell(0,1)}:new[]{new Cell(0,0),new Cell(1,0),new Cell(2,0)};
             for(int k=0;k<rotation%4;k++)
@@ -121,7 +139,7 @@ namespace NestPop.OtherGames
             }
             return cells;
         }
-        private int Target(){return new[]{3,6,5}[RandomSource.Next(ref rng,3)];}
+        private int Target(){int n=RandomSource.Next(ref rng,3);return n==0?3:n==1?6:5;}
         public static LayerState New(uint seed)
         {
             var s=new LayerState{rng=seed};for(int i=0;i<16;i++)s.targets[i]=s.Target();s.Refill();return s;
@@ -130,7 +148,7 @@ namespace NestPop.OtherGames
         {
             return board!=null&&board.Length==16&&targets!=null&&targets.Length==16&&trayColors!=null&&trayColors.Length==3&&trayShapes!=null&&trayShapes.Length==3&&Array.TrueForAll(board,v=>v==-1||v==0||v==1||v==2||v==4)&&Array.TrueForAll(targets,v=>v==3||v==5||v==6)&&Array.TrueForAll(trayColors,v=>v>=-1&&v<3)&&Array.Exists(trayColors,v=>v>=0)&&Array.TrueForAll(trayShapes,v=>v>=0&&v<4)&&score>=0&&sets>=0&&rng!=0;
         }
-        public int BlockedCount=>Array.FindAll(board,v=>v<0).Length;
+        public int BlockedCount{get{int count=0;foreach(int v in board)if(v<0)count++;return count;}}
         private void Refill()
         {
             for(int i=0;i<3;i++){trayColors[i]=RandomSource.Next(ref rng,3);trayShapes[i]=RandomSource.Next(ref rng,sets<2?2:4);}sets++;
@@ -139,7 +157,7 @@ namespace NestPop.OtherGames
         {
             if(slot<0||slot>=3||trayColors[slot]<0||rotation<0||rotation>3)return false;
             int color=1<<trayColors[slot];
-            foreach(var p in Shape(trayShapes[slot],rotation))
+            foreach(var p in CachedShape(trayShapes[slot],rotation))
             {
                 int xx=x+p.x,yy=y+p.y;if(xx<0||xx>=4||yy<0||yy>=4)return false;
                 int v=board[yy*4+xx];if(v<0||(v&color)!=0)return false;
@@ -150,7 +168,7 @@ namespace NestPop.OtherGames
         {
             if(!CanPlace(slot,x,y,rotation))return false;
             int color=1<<trayColors[slot],cleared=0;
-            foreach(var p in Shape(trayShapes[slot],rotation))
+            foreach(var p in CachedShape(trayShapes[slot],rotation))
             {
                 int i=(y+p.y)*4+x+p.x;
                 if(board[i]==0)board[i]=color;

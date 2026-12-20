@@ -145,7 +145,7 @@ namespace NestPop.Presentation
         private bool OrbitPlace(int slot,int cell)
         {
             if(!orbit.CanPlace(slot,cell))return false;
-            int old=orbit.score;orbitBefore=(int[])orbit.board.Clone();orbitBefore[cell]=orbit.tray[slot];
+            int old=orbit.score;if(orbitBefore==null)orbitBefore=new int[24];Array.Copy(orbit.board,orbitBefore,24);orbitBefore[cell]=orbit.tray[slot];
             if(!orbit.Place(slot,cell))return false;
             orbitAnimationRing=-1;orbitAnimationAt=Time.unscaledTime;orbitScoreGain=orbit.score-old;OrbitMoveFeedback();return true;
         }
