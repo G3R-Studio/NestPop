@@ -206,9 +206,6 @@ namespace NestPop.Presentation
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
-        private Texture2D popupBlur;
-        private bool popupBlurReady,popupBlurPending;
-        private int popupBlurGeneration;
         private int settingsFirstButton=int.MaxValue;
         private bool russian, hasSession;
         private bool tutorialDone;
@@ -1597,7 +1594,7 @@ namespace NestPop.Presentation
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
             studioHintTransform=null;
-            InvalidatePopupBlur();
+            
             redraw=true;
             ResetOrbitGesture();source=hover=activeFinger=-1;ResetFeel();page=next;nextAtmosphereFrame=0;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
@@ -1677,7 +1674,7 @@ namespace NestPop.Presentation
         private void CloseSettings()
         {
             settingsOpen=false;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
-            InvalidatePopupBlur();
+            
             foreach(var button in uiButtons)button.interactable=false;
         }
         private void Card(Rect r,Color color)
@@ -1975,71 +1972,6 @@ namespace NestPop.Presentation
             bool restore=confirmFromSettings;confirmNewOpen=confirmFromSettings=false;
             if(restore){settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;foreach(var b in uiButtons)b.interactable=false;}
             else CloseSettings();
-        }
-        private void InvalidatePopupBlur()
-        {
-            popupBlurGeneration++;popupBlurPending=popupBlurReady=false;
-            if(popupBlur!=null){Destroy(popupBlur);popupBlur=null;}
-        }
-        private System.Collections.IEnumerator CapturePopupBlur(int generation)
-        {
-            // Capture the fully rendered overlay UI, before drawing the modal.
-            yield return new WaitForEndOfFrame();
-            if(generation!=popupBlurGeneration||!settingsOpen)yield break;
-            Texture2D full=null,result=null;
-            RenderTexture previous=RenderTexture.active;
-            try
-            {
-                int w=Mathf.Max(1,Mathf.RoundToInt(Screen.width/(Mathf.Max(.01f,canvasScale)*2f)));
-                int h=Mathf.Max(1,Mathf.RoundToInt(Screen.height/(Mathf.Max(.01f,canvasScale)*2f)));
-                // Read the displayed framebuffer in Texture2D coordinates.
-                // Avoid render-target Blit orientation differences across graphics APIs.
-                RenderTexture.active=null;
-                full=new Texture2D(Screen.width,Screen.height,TextureFormat.RGBA32,false);
-                full.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0,false);
-                var source=full.GetPixels32();
-                int sw=full.width,sh=full.height;
-                var pixels=new Color32[w*h];var tmp=new Color32[pixels.Length];
-                for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-                {
-                    float sx=(x+.5f)*sw/w-.5f,sy=(y+.5f)*sh/h-.5f;
-                    int x0=Mathf.Clamp(Mathf.FloorToInt(sx),0,sw-1),y0=Mathf.Clamp(Mathf.FloorToInt(sy),0,sh-1);
-                    int x1=Mathf.Min(x0+1,sw-1),y1=Mathf.Min(y0+1,sh-1);
-                    float fx=Mathf.Clamp01(sx-x0),fy=Mathf.Clamp01(sy-y0);
-                    pixels[y*w+x]=Color32.Lerp(Color32.Lerp(source[y0*sw+x0],source[y0*sw+x1],fx),
-                        Color32.Lerp(source[y1*sw+x0],source[y1*sw+x1],fx),fy);
-                }
-                // Separable five-tap Gaussian, at half logical resolution.
-                BlurPopupPixels(pixels,tmp,w,h,true);
-                BlurPopupPixels(tmp,pixels,w,h,false);
-                result=new Texture2D(w,h,TextureFormat.RGBA32,false);
-                result.SetPixels32(pixels);result.filterMode=FilterMode.Bilinear;result.wrapMode=TextureWrapMode.Clamp;
-                result.Apply(false,!keepBakePixels);
-                popupBlur=result;result=null;
-            }
-            catch(System.Exception ex){Debug.LogWarning("Nest Pop popup blur: "+ex.Message);}
-            finally
-            {
-                RenderTexture.active=previous;
-                if(full!=null)Destroy(full);
-                if(result!=null)Destroy(result);
-            }
-            popupBlurPending=false;popupBlurReady=true;redraw=true;
-        }
-        private static void BlurPopupPixels(Color32[] src,Color32[] dst,int w,int h,bool horizontal)
-        {
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                int r=0,g=0,b=0;
-                for(int k=-2;k<=2;k++)
-                {
-                    int weight=k==0?6:Mathf.Abs(k)==1?4:1;
-                    int sx=horizontal?Mathf.Clamp(x+k,0,w-1):x;
-                    int sy=horizontal?y:Mathf.Clamp(y+k,0,h-1);
-                    Color32 c=src[sy*w+sx];r+=c.r*weight;g+=c.g*weight;b+=c.b*weight;
-                }
-                dst[y*w+x]=new Color32((byte)(r/16),(byte)(g/16),(byte)(b/16),255);
-            }
         }
         private void DrawPopupBackdrop()
         {
@@ -2409,7 +2341,7 @@ namespace NestPop.Presentation
             canvasScale=scale;
             if(layoutChanged)
             {
-                if(settingsOpen)InvalidatePopupBlur();
+                if(settingsOpen)
                 lastSafe=safe;lastWidth=Screen.width;lastHeight=Screen.height;
                 extraHeight=Mathf.Max(0,safe.height/scale-660);
                 root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax));
@@ -2424,7 +2356,7 @@ namespace NestPop.Presentation
             bool clicked=clickedButton>=0;
             // Only throttle settled gameplay and static optional-game selection/session pages.
             bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames;
-            UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||popupBlurPending||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
+            UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
@@ -2531,7 +2463,7 @@ namespace NestPop.Presentation
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             Application.onBeforeRender -= RefreshDragBeforeRender;
             if(orbitDisc!=null)Destroy(orbitDisc);
-            InvalidatePopupBlur();
+            
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
             ReleaseGenerated(raisedTexture);ReleaseGenerated(recessedTexture);
