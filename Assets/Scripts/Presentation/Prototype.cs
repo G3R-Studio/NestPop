@@ -1249,8 +1249,6 @@ namespace NestPop.Presentation
             Vector2 visual=pointer;
             if(ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch)&&held)
                 visual=Logical(screen)+touchOffset;
-            int visualHover=Hit(visual,false);
-            if(visualHover>=0&&Legal(visualHover))visual=Vector2.Lerp(visual,BoardRect(visualHover).center,.24f);
             Vector2 position=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
             if(dragRoot.anchoredPosition!=position)dragRoot.anchoredPosition=position;
             float lift=1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
