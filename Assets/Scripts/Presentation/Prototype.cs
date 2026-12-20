@@ -280,8 +280,8 @@ namespace NestPop.Presentation
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
-        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(230,213,201,255), Surface=new Color32(99,73,63,255), Accent=new Color32(168,223,189,255);
-        private static readonly Color ButtonColor=new Color32(103,75,66,255);
+        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(230,213,201,255), Surface=new Color32(87,75,68,255), Accent=new Color32(168,223,189,255);
+        private static readonly Color ButtonColor=new Color32(104,89,79,255);
         private struct GameplayPalette
         {
             public Color background,board,cell,accent;
@@ -346,7 +346,7 @@ namespace NestPop.Presentation
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
-            menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
+            menuGradient=MakeMenuGradient();closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
@@ -774,7 +774,7 @@ namespace NestPop.Presentation
             var pixels=new Color[8*256];
             for(int y=0;y<256;y++)
             {
-                Color col=Color.Lerp(new Color32(165,105,82,255),new Color32(99,64,65,255),y/255f);
+                Color col=Color.Lerp(new Color32(137,116,100,255),new Color32(91,79,73,255),y/255f);
                 for(int x=0;x<8;x++)pixels[y*8+x]=col;
             }
             t.SetPixels(pixels);t.Apply(false,!keepBakePixels);return t;
@@ -1628,9 +1628,9 @@ namespace NestPop.Presentation
                 new Color(.10f,.06f,.05f,.12f*buttonFace.a),.85f);
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height),
                 new Color(buttonFace.r*.82f,buttonFace.g*.82f,buttonFace.b*.82f,buttonFace.a),.85f);
-            Rounded(r,buttonFace,.85f,drawingSettings||icon==gear?Relief.Raised:Relief.Flat);
+            Rounded(r,buttonFace,.85f,Relief.Flat);
             float spec=Mathf.Clamp(r.height*.17f,5f,8f);
-            if(drawingSettings||icon==gear)Fill(new Rect(r.x+3.5f,r.y+3f,spec,spec),new Color(1f,1f,1f,.88f),buttonReflection);
+            // Matte buttons retain their original icon artwork without corner glare.
             if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
@@ -2188,7 +2188,7 @@ namespace NestPop.Presentation
                 {
                     int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
                     int y=174+slot*84;bool achieved=(achievementMask&(1<<i))!=0||progress[i]>=targets[i];
-                    Card(new Rect(24,y,312,77),achieved?Color.Lerp(Surface,Accent,.09f):Surface);
+                    if(slot>0)Rounded(new Rect(32,y-4,296,1),new Color(1,1,1,.12f));
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
                     else AccentIcon(new Rect(40,y+21,24,24),medalIcon,.42f);
                     Label(new Rect(76,y+5,244,27),names[i],TextStyle(18,Ink,true));
@@ -2206,7 +2206,7 @@ namespace NestPop.Presentation
             {
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
                 int matches=stats.completed+stats.abandoned;
-                string[] labels={T("Finished / left","Завершено / выход"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Конструкции"),T("Play time (min)","Время игры (мин)")};
+                string[] labels={T("Finished / left","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Конструкции"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,151,312,100),Color.Lerp(Surface,Accent,.07f));
                 
@@ -2216,7 +2216,7 @@ namespace NestPop.Presentation
                 {
                     int x=24+i%2*160,y=260+i/2*105;
                     int width=i==4?312:152;
-                    Card(new Rect(x,y,width,94),Surface);
+                    if(i<4)Rounded(new Rect(x+10,y+91,width-20,1),new Color(1,1,1,.13f));
                     Label(new Rect(x+3,y+10,width-6,25),labels[i],smallCaps);
                     Label(new Rect(x+3,y+38,width-6,44),values[i],metric);
                 }
@@ -2469,7 +2469,7 @@ namespace NestPop.Presentation
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
-            Rounded(new Rect(10+shake,164,340,340),themeCurrent.board,1f,Relief.Flat);
+            Rounded(new Rect(10+shake,164,340,340),Color.Lerp(themeCurrent.board,themeCurrent.cell,.30f),1f,Relief.Flat);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);r.x+=shake;
