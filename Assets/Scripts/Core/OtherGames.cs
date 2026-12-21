@@ -75,12 +75,6 @@ namespace NestPop.OtherGames
             }
             return mask;
         }
-        private static int MatchMask(int[] cells)
-        {
-            int mask=0;
-            for(int a=0;a<8;a++)if(cells[a]>=0&&cells[a]==cells[8+a]&&cells[a]==cells[16+a])mask|=1<<a;
-            return mask;
-        }
         public bool Place(int slot,int cell)
         {
             if(!CanPlace(slot,cell))return false;
