@@ -1,27 +1,33 @@
+# Unity generated caches and local editor state
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
-/[Bb]uild/
-/[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
-.vs/
-.idea/
-*.csproj
-*.sln
-*.user
-*.apk
-*.aab
-*.ipa
-*.keystore
-*.jks
-.DS_Store
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
 
-# Native Android build intermediates generated locally
+# Generated build outputs
+/[Bb]uild/
+/[Bb]uilds/
 /.utmp/
 /.gradle/
 /.cxx/
+*.apk
+*.aab
+*.ipa
 
-*.slnx
-/Assets/Branding/INNEST-Android-Background.png
-/Assets/Branding/INNEST-Android-Background.png.meta
+# Local IDE files
+/.vs/
+/.idea/
+/*.csproj
+/*.sln
+/*.slnx
+*.user
+.DS_Store
+
+# Private signing credentials (never commit)
+*.keystore
+*.jks
+
+# Assets, Packages, ProjectSettings and all Unity .meta files are tracked.
