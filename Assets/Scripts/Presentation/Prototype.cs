@@ -1869,7 +1869,7 @@ namespace NestPop.Presentation
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
-        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,166),1,1);
+        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,92),.78f,1);
         private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1,bool xo=false)
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.
@@ -2028,8 +2028,9 @@ namespace NestPop.Presentation
             {
                 DrawRaisedIcon(Around(new Vector2(327,28),26),new Color32(222,222,222,255),gear);
                 if(Action(new Rect(308,9,38,38),"",invisible:true))Settings();
-                // The wordmark is the only hero element on the home screen.
+                // GERO is a menu-only companion.
                 DrawHomeWordmark();
+                DrawGeroHome();
                 
                 IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
