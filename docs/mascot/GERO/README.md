@@ -29,3 +29,7 @@ Separate body, limbs, face and crest into aligned transparent layers; create bli
 - Start/resume game and navigate to other screens: no mascot draw or animation.
 - Return home; verify pooled UI and no repeated texture loads.
 - Profile Android and WebGL builds; verify frame pacing, memory and no regressions.
+
+## v0.2 — menu motion
+
+Approved home composition: preserve the 112 × 112 design bounds at (124,153). Entry bounce, breathing, subtle sway, tap jump, idle settling after 25 seconds and wake stretch are implemented. Reduced effects and settings use a static pose. Optional aligned transparent GeroBlink.png and GeroSleep.png in Assets/Resources/G3R/Mascot enable eye poses; until supplied the master remains visible. Actual wave and gaze require separate art. Unity/device testing pending.
