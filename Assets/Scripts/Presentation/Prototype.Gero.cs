@@ -7,6 +7,7 @@ namespace NestPop.Presentation
     {
         private Texture2D geroMaster, geroBlink, geroSleep;
         private bool geroLoadAttempted;
+        private GeroRig geroRig;
         private float geroReactionAt = -100f, geroWakeAt = -100f;
         private float geroActivityAt, geroEntry = -1f, geroNextBlink, geroBlinkUntil;
         private uint geroRandom = 123456789u;
@@ -22,6 +23,7 @@ namespace NestPop.Presentation
             if (!geroLoadAttempted)
             {
                 geroLoadAttempted = true;
+                geroRig = new GeroRig();
                 geroMaster = Resources.Load<Texture2D>("G3R/Mascot/GeroMaster");
                 geroBlink = Resources.Load<Texture2D>("G3R/Mascot/GeroBlink");
                 geroSleep = Resources.Load<Texture2D>("G3R/Mascot/GeroSleep");
@@ -58,8 +60,26 @@ namespace NestPop.Presentation
                 if (idle >= 28f && geroSleep != null) frame = geroSleep;
                 else if (now < geroBlinkUntil && geroBlink != null) frame = geroBlink;
             }
-            Fill(GeroMotion.Pose(bounds, now, still, now - geroReactionAt,
-                now - geroEntry, idle, now - geroWakeAt), Color.white, frame);
+            var pose = GeroMotion.Pose(bounds, now, still, now - geroReactionAt,
+                now - geroEntry, idle, now - geroWakeAt);
+            if (geroRig != null && geroRig.Ready)
+            {
+                bool closed = !still && (idle >= 28f || now < geroBlinkUntil);
+                for (int i = 0; i < geroRig.Count; i++)
+                {
+                    geroRig.PartPose(i, now, now - geroEntry, now - geroReactionAt,
+                        idle, still, out Vector2 pivot, out float angle, out Vector2 offset);
+                    var part = pose;
+                    part.position += offset;
+                    Fill(part, Color.white, geroRig.TextureAt(i, closed));
+                    var tr = images[imageCursor - 1].rectTransform;
+                    tr.pivot = new Vector2(pivot.x, 1f - pivot.y);
+                    tr.anchoredPosition = new Vector2(part.x + part.width * pivot.x,
+                        -VisualY(part.y + part.height * pivot.y));
+                    tr.localRotation = Quaternion.Euler(0f, 0f, angle);
+                }
+            }
+            else Fill(pose, Color.white, frame);
         }
     }
 }
