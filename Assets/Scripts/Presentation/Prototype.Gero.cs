@@ -71,7 +71,11 @@ namespace NestPop.Presentation
                 {
                     geroRig.PartPose(i, now, now - geroEntry, now - geroReactionAt,
                         idle, still, out Vector2 pivot, out float angle, out Vector2 offset);
-                    var part = pose;
+                    var part = geroRig.Profile != null ? geroRig.Profile.Apply(i, pose) : pose;
+                    if (geroRig.Profile != null) {
+                        pivot = geroRig.Profile.parts[i].pivot;
+                        angle += geroRig.Profile.parts[i].angle;
+                    }
                     part.position += offset * (pose.width / 112f);
                     Fill(part, Color.white, geroRig.TextureAt(i, closed));
                     var tr = images[imageCursor - 1].rectTransform;

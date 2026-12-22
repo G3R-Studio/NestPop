@@ -13,9 +13,12 @@ namespace G3R.Mascot
         private readonly Texture2D[] layers = new Texture2D[Names.Length];
         private readonly Texture2D eyesClosed;
         public bool Ready { get; private set; }
+        public GeroRigProfile Profile { get; private set; }
 
         public GeroRig()
         {
+            Profile = Resources.Load<GeroRigProfile>("G3R/Mascot/GeroRigProfile");
+            if (Profile != null) Profile.Initialize();
             Ready = true;
             for (int i = 0; i < Names.Length; i++)
             {
