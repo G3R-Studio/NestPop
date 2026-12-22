@@ -7,6 +7,8 @@ namespace NestPop.Presentation
     {
         private Texture2D geroMaster, geroBlink, geroSleep;
         private bool geroLoadAttempted;
+        // Enable only after the replacement artwork passes visual review.
+        private static readonly bool GeroRigArtApproved = false;
         private GeroRig geroRig;
         private float geroReactionAt = -100f, geroWakeAt = -100f;
         private float geroActivityAt, geroEntry = -1f, geroNextBlink, geroBlinkUntil;
@@ -23,7 +25,7 @@ namespace NestPop.Presentation
             if (!geroLoadAttempted)
             {
                 geroLoadAttempted = true;
-                geroRig = new GeroRig();
+                if (GeroRigArtApproved) geroRig = new GeroRig();
                 geroMaster = Resources.Load<Texture2D>("G3R/Mascot/GeroMaster");
                 geroBlink = Resources.Load<Texture2D>("G3R/Mascot/GeroBlink");
                 geroSleep = Resources.Load<Texture2D>("G3R/Mascot/GeroSleep");
