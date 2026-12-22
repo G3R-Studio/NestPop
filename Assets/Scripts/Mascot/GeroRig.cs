@@ -20,10 +20,11 @@ namespace G3R.Mascot
             for (int i = 0; i < Names.Length; i++)
             {
                 layers[i] = Resources.Load<Texture2D>("G3R/Mascot/Rig/" + Names[i]);
-                if (layers[i] == null) Ready = false;
+                if (layers[i] == null || layers[i].width != layers[i].height) Ready = false;
+                if (i > 0 && layers[i] != null && layers[0] != null && layers[i].width != layers[0].width) Ready = false;
             }
             eyesClosed = Resources.Load<Texture2D>("G3R/Mascot/Rig/EyesClosed");
-            if (eyesClosed == null) Ready = false;
+            if (eyesClosed == null || layers[0] == null || eyesClosed.width != layers[0].width || eyesClosed.height != layers[0].height) Ready = false;
         }
 
         public int Count => layers.Length;
@@ -50,10 +51,10 @@ namespace G3R.Mascot
             float joy = reaction >= 0f && reaction < .65f
                 ? Mathf.Sin(Mathf.PI * reaction / .65f) : 0f;
             float awake = 1f - Mathf.Clamp01((idle - 25f) / 3f);
-            if (index == 9) angle = (wave * 24f + joy * 15f + Mathf.Sin(time * 2f) * 3f) * awake;
-            if (index == 2) angle = (-joy * 14f + Mathf.Sin(time * 2f + 1f) * 3f) * awake;
-            if (index == 4) angle = Mathf.Sin(time * 3f) * 3f * awake - joy * 8f;
-            if (index == 7) offset = new Vector2(Mathf.Sin(time * .7f) * 1.4f * awake, 0f);
+            if (index == 9) angle = (wave * 14f + joy * 9f + Mathf.Sin(time * 2f) * 3f) * awake;
+            if (index == 2) angle = (-joy * 9f + Mathf.Sin(time * 2f + 1f) * 3f) * awake;
+            if (index == 4) angle = Mathf.Sin(time * 3f) * 2f * awake - joy * 5f;
+            if (index == 7 && idle < 28f) offset = new Vector2(Mathf.Sin(time * .7f) * 1.4f * awake, 0f);
             if (index == 0 || index == 1) angle = (index == 0 ? 1f : -1f) * joy * 5f;
         }
     }

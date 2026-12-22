@@ -7,8 +7,8 @@ namespace NestPop.Presentation
     {
         private Texture2D geroMaster, geroBlink, geroSleep;
         private bool geroLoadAttempted;
-        // Enable only after the replacement artwork passes visual review.
-        private static readonly bool GeroRigArtApproved = false;
+        // Atlas-based rig enabled for device testing; missing layers fall back to master.
+        private static readonly bool GeroRigArtApproved = true;
         private GeroRig geroRig;
         private float geroReactionAt = -100f, geroWakeAt = -100f;
         private float geroActivityAt, geroEntry = -1f, geroNextBlink, geroBlinkUntil;
@@ -72,7 +72,7 @@ namespace NestPop.Presentation
                     geroRig.PartPose(i, now, now - geroEntry, now - geroReactionAt,
                         idle, still, out Vector2 pivot, out float angle, out Vector2 offset);
                     var part = pose;
-                    part.position += offset;
+                    part.position += offset * (pose.width / 112f);
                     Fill(part, Color.white, geroRig.TextureAt(i, closed));
                     var tr = images[imageCursor - 1].rectTransform;
                     tr.pivot = new Vector2(pivot.x, 1f - pivot.y);

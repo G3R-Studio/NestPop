@@ -10,3 +10,7 @@ FootLeft.png, FootRight.png, ArmRight.png, Body.png, Crest.png, Belly.png, Cheek
 Left/right refer to screen coordinates. Body must contain no face, limbs, crest or belly. Pivots are normalized top-left coordinates in GeroRig.cs and are provisional until calibrated against exported artwork. All layers are required to activate the rig.
 
 The concept sheet is a visual reference only; it is not a usable sprite atlas. Verify neutral composite against the master before activation, then check wave, blink, gaze, sleep, jump, reduced effects, settings and navigation in Unity. Mesh deformation and pointer tracking remain future work.
+
+## v0.4 atlas trial
+
+The eleven replacement atlas layers are enabled for Unity testing. The original master remains the fallback if any texture is missing or dimensions disagree. Rotation amplitudes are conservative to limit seams. Pivots remain provisional pending visual motion checks. Test neutral composition, wave, tap, blink, sleep, reduced effects and navigation before release. This is a transform rig, not mesh skinning.
