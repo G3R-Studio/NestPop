@@ -45,16 +45,27 @@ namespace G3R.Mascot
             if (index == 2) pivot = new Vector2(.75f, .54f);
             if (index == 9) pivot = new Vector2(.25f, .54f);
             if (index == 4) pivot = new Vector2(.46f, .22f);
+            // Neutral registration in 112-unit menu coordinates.
+            // Keep the slight perspective asymmetry of the original character.
+            if (index == 0) offset = new Vector2(3f, -2f);
+            if (index == 1) offset = new Vector2(-3f, -2f);
+            if (index == 2) offset = new Vector2(-3f, 2f);
+            if (index == 9) offset = new Vector2(3f, -1f);
+            if (index == 4) offset = new Vector2(-3f, 2f);
+            if (index == 5) offset = new Vector2(0f, -2f);
+            if (index == 6) offset = new Vector2(0f, -1f);
+            if (index == 7) offset = new Vector2(0f, 1f);
+            if (index == 8) offset = new Vector2(0f, 1f);
             if (still) return;
             float wave = entry >= 0f && entry < 1.8f
                 ? Mathf.Sin(entry * 12f) * Mathf.Sin(Mathf.PI * entry / 1.8f) : 0f;
             float joy = reaction >= 0f && reaction < .65f
                 ? Mathf.Sin(Mathf.PI * reaction / .65f) : 0f;
             float awake = 1f - Mathf.Clamp01((idle - 25f) / 3f);
-            if (index == 9) angle = (wave * 14f + joy * 9f + Mathf.Sin(time * 2f) * 3f) * awake;
+            if (index == 9) angle = (wave * 10f + joy * 7f + Mathf.Sin(time * 2f) * 3f) * awake;
             if (index == 2) angle = (-joy * 9f + Mathf.Sin(time * 2f + 1f) * 3f) * awake;
             if (index == 4) angle = Mathf.Sin(time * 3f) * 2f * awake - joy * 5f;
-            if (index == 7 && idle < 28f) offset = new Vector2(Mathf.Sin(time * .7f) * 1.4f * awake, 0f);
+            if (index == 7 && idle < 28f) offset += new Vector2(Mathf.Sin(time * .7f) * .65f * awake, 0f);
             if (index == 0 || index == 1) angle = (index == 0 ? 1f : -1f) * joy * 5f;
         }
     }
