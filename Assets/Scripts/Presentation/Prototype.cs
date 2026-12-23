@@ -718,7 +718,7 @@ namespace NestPop.Presentation
             {
                 case 0:return T("Drag the ring into the glowing cell","Перетащи кольцо в подсвеченную клетку");
                 case 1:return T("Drag the small piece inside the matching ring","Перетащи маленькую фигуру внутрь кольца");
-                case 2:return T("Add another layer from below. Board pieces stay in place.","Добавь слой снизу. Фигуры на поле остаются на месте."");
+                case 2:return T("Add another layer from below. Board pieces stay in place.","Добавь слой снизу. Фигуры на поле остаются на месте.");
                 case 3:return T("Complete four layers to clear the cell","Собери четыре слоя, чтобы освободить клетку");
                 default:return T("Complete the highlighted stack to make room","Собери выделенную фигуру, чтобы освободить место");
             }
