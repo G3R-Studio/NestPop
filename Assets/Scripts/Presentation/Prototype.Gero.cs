@@ -79,9 +79,13 @@ namespace NestPop.Presentation
                 float sway = Mathf.Sin(now * 1.8f);
                 GeroPart(bounds, geroRig[3], 130, 210, motion * (3f * sway + 12f * pulse + 10f * joy));
                 GeroPart(bounds, geroRig[4], 202, 212, motion * (-3f * sway - 12f * pulse - 10f * joy));
-                GeroPart(bounds, geroRig[1], 103, 151, motion * (4f * sway + 22f * pulse + 28f * happy + 35f * joy + 12f * sad));
-                GeroPart(bounds, geroRig[2], 237, 145, motion * (-4f * sway - wave - 22f * pulse - 28f * happy - 35f * joy - 12f * sad));
                 Fill(bounds, Color.white, geroRig[0]);
+                // Front-facing arms: keep the shoulder attached and prevent inward swings.
+                // Screen-left lifts clockwise, screen-right lifts counterclockwise.
+                float leftLift = Mathf.Clamp(4f * sway + 22f * pulse + 28f * happy + 35f * joy - 12f * sad, -8f, 65f);
+                float rightLift = Mathf.Clamp(4f * sway + wave + 22f * pulse + 28f * happy + 35f * joy - 12f * sad, -8f, 75f);
+                GeroPart(bounds, geroRig[1], 103, 151, -motion * leftLift);
+                GeroPart(bounds, geroRig[2], 237, 145, motion * rightLift);
                 GeroPart(bounds, geroRig[5], 167, 66, motion * (5f * Mathf.Sin(now * 2.4f - .8f) + 18f * Mathf.Sin(tap * Mathf.PI * 2f) * (1f - tap) + 12f * Mathf.Sin(now * 10f - 1f) * (geroMood == GeroMood.Celebrate ? 1f : 0f)));
             }
             for (int i = rigReady ? 3 : 0; i < geroLayers.Length; i++)
