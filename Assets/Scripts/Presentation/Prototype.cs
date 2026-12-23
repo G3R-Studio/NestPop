@@ -410,7 +410,7 @@ namespace NestPop.Presentation
             long.TryParse(PlayerPrefs.GetString("nestpop.best","0"),out best);
             stats=PlayerStatistics.Load();
             tutorialDone=PlayerPrefs.GetInt("nestpop.tutorial.v1",0)!=0;
-            if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game))
+            if(Game.TryLoad(PlayerPrefs.GetString(SaveKey,""),out game)&&!game.IsDailyPuzzle)
             {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;recordCelebrated=PlayerPrefs.GetInt("nestpop.session.record",0)!=0&&game.Score>0&&game.Score==best;}
             else{game=null;hasSession=false;}
             if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
@@ -445,7 +445,7 @@ namespace NestPop.Presentation
             {endInputLocked=false;redraw=true;}
             if(BackPressed()){HandleBack();return;}
             if(appPaused)return;
-            if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused)
+            if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused&&!settingsOpen)
             {
                 int previous=Mathf.CeilToInt(sprintSeconds);
                 sprintSeconds=Mathf.Max(0,sprintSeconds-Time.unscaledDeltaTime);
@@ -458,11 +458,11 @@ namespace NestPop.Presentation
                 }
                 if(sprintSaveClock>=5f&&source<0){sprintSaveClock=0;Persist(false);}
             }
-            if(page==Page.Play&&!InLesson&&!over&&!appPaused&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
+            if(page==Page.Play&&!InLesson&&!over&&!appPaused&&!settingsOpen&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
             if(page==Page.NestXO){TickNestXO();return;}
             if(page==Page.OrbitPop){TickOrbit();return;}
             if(!settingsOpen)HandleCanvasInput();
-            if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && stats!=null)
+            if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && !settingsOpen && stats!=null)
             {
                 stats.Tick(Time.unscaledDeltaTime);
                 checkpoint+=Time.unscaledDeltaTime;
@@ -589,7 +589,7 @@ namespace NestPop.Presentation
                 sprintSeconds=PlayerPrefs.GetFloat("nestpop.sprint.seconds",0);
                 if(restart||!sprintSession||sprintMoves<0||sprintMoves>=SprintLimit||
                     float.IsNaN(sprintSeconds)||sprintSeconds<=0||sprintSeconds>SprintDuration||
-                    !Game.TryLoad(PlayerPrefs.GetString("nestpop.sprint.save",""),out game)||game.IsOver||game.Score>=SprintGoal)
+                    !Game.TryLoad(PlayerPrefs.GetString("nestpop.sprint.save",""),out game)||game.IsDailyPuzzle||game.AdaptiveDifficulty||game.IsOver||game.Score>=SprintGoal)
                 {game=new Game(NewSessionSeed(),false);sprintMoves=0;sprintSeconds=SprintDuration;freshRun=true;}
                 over=false;
             }
