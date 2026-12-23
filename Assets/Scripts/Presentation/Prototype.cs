@@ -711,23 +711,23 @@ namespace NestPop.Presentation
         {
             switch(lesson)
             {
-                case 0:return T("Drag the blue ring to the highlighted cell","Перетащи синее кольцо в выделенную клетку");
-                case 1:return T("Put the small core inside the ring","Вложи ядро внутрь кольца");
-                case 2:return T("Add a layer from the tray; placed pieces stay fixed","Добавь слой из лотка. Фигуры на поле неподвижны");
-                case 3:return T("Complete all four layers","Собери четыре слоя");
-                default:return T("Free space on the full board","Освободи место на полном поле");
+                case 0:return T("Drag the ring into the glowing cell","Перетащи кольцо в подсвеченную клетку");
+                case 1:return T("Drag the small piece inside the matching ring","Перетащи маленькую фигуру внутрь кольца");
+                case 2:return T("Add another layer from below. Board pieces stay in place.","Добавь слой снизу. Фигуры на поле остаются на месте."");
+                case 3:return T("Complete four layers to clear the cell","Собери четыре слоя, чтобы освободить клетку");
+                default:return T("Complete the highlighted stack to make room","Собери выделенную фигуру, чтобы освободить место");
             }
         }
         private bool LessonSource(int i)=>!InLesson||i==0;
         private void LessonGuide()
         {
-            if(!InLesson)return;
+            if(!InLesson||moveTarget>=0)return;
             var a=TrayRect(0);
             var b=BoardRect(LessonTarget(lesson));
-            float pulse=.35f+.25f*Mathf.Sin(Time.unscaledTime*5);
+            float pulse=reducedEffects?.48f:.35f+.25f*Mathf.Sin(Time.unscaledTime*5);
             Fill(Around(a.center,76),new Color(.4f,.7f,1,pulse),glow);
             Fill(b,new Color(.35f,1,.75f,pulse),panel);
-            if(source<0)
+            if(source<0&&!reducedEffects)
             {
                 float t=Mathf.PingPong((Time.unscaledTime-lessonTime)*.75f,1);
                 var p=Vector2.Lerp(a.center,b.center,t);
@@ -2321,7 +2321,7 @@ namespace NestPop.Presentation
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
-                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
+                (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||(InLesson&&!reducedEffects)));
             bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
