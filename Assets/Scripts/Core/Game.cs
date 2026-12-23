@@ -50,8 +50,14 @@ namespace NestPop.Core
         public bool IsFixed(int i)=>IsDailyPuzzle&&i>=0&&i<BoardSize&&board[i]!=null;
         public bool CanMoveBoard(int i)=>false;
         public bool IsDailyPuzzle=>dailySupply!=null;
-        public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+tray.Count(p=>p!=null);
-        public int Occupied=>board.Count(p=>p!=null);
+        public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+CountPieces(tray);
+        public int Occupied=>CountPieces(board);
+        private static int CountPieces(Piece[] pieces)
+        {
+            int count=0;
+            for(int i=0;i<pieces.Length;i++)if(pieces[i]!=null)count++;
+            return count;
+        }
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount;
         public int RefillCount=>refillCount;
@@ -115,9 +121,10 @@ namespace NestPop.Core
             if(s=="-")return null;
             var fields=s.Split(':');
             if(fields.Length!=3)throw new FormatException();
-            var p=new Piece((Shape)int.Parse(fields[0],CultureInfo.InvariantCulture),int.Parse(fields[1],CultureInfo.InvariantCulture),int.Parse(fields[2],CultureInfo.InvariantCulture));
-            if(p.Complete)throw new FormatException();
-            return p;
+            int shape=int.Parse(fields[0],CultureInfo.InvariantCulture);
+            int outer=int.Parse(fields[1],CultureInfo.InvariantCulture),inner=int.Parse(fields[2],CultureInfo.InvariantCulture);
+            if(shape<0||shape>=6||inner<0||outer>3||inner>outer||(outer==3&&inner==0))throw new FormatException();
+            return Piece.Cached((Shape)shape,outer,inner);
         }
         private Game() {}
         public static bool TryLoad(string snapshot,out Game game)
@@ -204,7 +211,7 @@ namespace NestPop.Core
                 long gain=AdaptiveDifficulty&&!IsDailyPuzzle?(joining?(result.Outer-result.Inner+1==3?250L:150L):25L):(joining?(result.Outer-result.Inner+1==3?20L:10L):0L);
                 Score=Score>long.MaxValue-gain?long.MaxValue:Score+gain;
             }
-            if (tray.All(p => p == null)) Refill();
+            if (CountPieces(tray)==0) Refill();
             return true;
         }
         public bool IsOver => DailySolved||!Reachable(board, tray);
