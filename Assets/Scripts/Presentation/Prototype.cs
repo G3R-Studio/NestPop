@@ -1676,7 +1676,7 @@ namespace NestPop.Presentation
             Color gold=new Color32(255,209,75,255);
             const string name="G3R";
             for(int i=0;i<name.Length;i++)
-                Label(new Rect(148+i*21,609,22,25),name[i].ToString(),TextStyle(23,i==1?gold:white,FontWeight.Black));
+                Label(new Rect(148+i*21,609,22,25),name[i],TextStyle(23,i==1?gold:white,FontWeight.Black));
             const string subtitle="Studio";
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
@@ -1847,7 +1847,7 @@ namespace NestPop.Presentation
             const string name="G3R";
             float[] centers={111,180,249};
             for(int i=0;i<name.Length;i++)
-                Label(new Rect(centers[i]-44,269+rise,88,84),name[i].ToString(),
+                Label(new Rect(centers[i]-44,269+rise,88,84),name[i],
                     TextStyle(88,i==1?gold:white,FontWeight.Black),alpha);
             const string subtitle="Studio";
             for(int i=0;i<subtitle.Length;i++)
@@ -1859,6 +1859,8 @@ namespace NestPop.Presentation
             new Color32(255,107,153,255),new Color32(255,178,52,255),
             new Color32(107,232,174,255),new Color32(179,136,255,255),new Color32(57,207,250,255)};
         private static readonly float[] LogoOffsets={-83,-28,28,83,-59,0,59}, XoLogoOffsets={-145,-89,-33,23,92,148};
+        private static readonly string[] NestLogoGlyphs={"N","E","S","T","P","O","P"};
+        private static readonly string[] XoLogoGlyphs={"N","E","S","T","X","O"};
         private static readonly float[] LogoTilt={-7,2,-3,7,-6,3,-3};
         private static readonly float[] LogoLift={3,-3,-3,3,3,-3,2};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
@@ -1873,7 +1875,7 @@ namespace NestPop.Presentation
         private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1,bool xo=false)
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.
-            string name=xo?"NESTXO":"NESTPOP";
+            string[] name=xo?XoLogoGlyphs:NestLogoGlyphs;
             float[] offsets=xo?XoLogoOffsets:LogoOffsets;
             for(int i=0;i<name.Length;i++)
             {
@@ -1901,9 +1903,9 @@ namespace NestPop.Presentation
                 {
                     var layer=face;layer.y+=depth*letterScale;layer.x+=depth*(compact?.18f:.23f)*letterScale;
                     Color side=Color.Lerp(color*.48f,color*.77f,1-depth/(float)layers);side.a=letterAlpha;
-                    LogoGlyph(layer,name[i].ToString(),side,tilt,letterScale);
+                    LogoGlyph(layer,name[i],side,tilt,letterScale);
                 }
-                LogoGlyph(face,name[i].ToString(),color,tilt,letterScale);
+                LogoGlyph(face,name[i],color,tilt,letterScale);
                 if(i==1&&crownIcon!=null)
                 {
                     float angle=tilt*Mathf.Deg2Rad;
@@ -2319,11 +2321,12 @@ namespace NestPop.Presentation
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||InLesson));
-            bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||page==Page.Modes||(!reducedEffects&&(page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
+            bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
-            // Only throttle settled gameplay and static optional-game selection/session pages.
-            bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames;
+            // Reduced-motion menus are static and can share settled gameplay render pacing.
+            bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames||
+                (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements));
             UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
             redraw=clicked;wasAnimating=animating;
