@@ -1869,7 +1869,7 @@ namespace NestPop.Presentation
             tr.anchoredPosition=new Vector2(rect.center.x,-VisualY(rect.center.y));
             tr.localRotation=Quaternion.Euler(0,0,tilt);
         }
-        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,104),.78f,1);
+        private void DrawHomeWordmark() => DrawWordmark(new Vector2(180,166),1,1);
         private void DrawWordmark(Vector2 center,float scale,float alpha,float phase=-1,bool xo=false)
         {
             // NEST / POP: compact two-line wordmark with the original extruded style.

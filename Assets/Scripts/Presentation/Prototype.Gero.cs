@@ -45,11 +45,13 @@ namespace NestPop.Presentation
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
+        private static readonly Rect GeroHomeBounds = new Rect(282, 274, 62, 62);
+
         private void DrawGero()
         {
             if (!LoadGero()) return;
             float now = Time.unscaledTime;
-            if (!settingsOpen && Action(new Rect(128, 172, 104, 104), "", silent: true, invisible: true))
+            if (!settingsOpen && Action(GeroHomeBounds, "", silent: true, invisible: true))
             { geroTapAt = now; SetGeroMood(GeroMood.Happy, 1.4f); }
             if (now >= geroMoodUntil) geroMood = GeroMood.Neutral;
             float tap = Mathf.Clamp01((now - geroTapAt) / .45f);
@@ -57,7 +59,11 @@ namespace NestPop.Presentation
             float idleTime = geroIdleAt >= 0f ? now - geroIdleAt : now;
             float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * 1.2f;
             if (!reducedEffects && geroMood == GeroMood.Celebrate) bounce += Mathf.Abs(Mathf.Sin(now * 10f)) * 8f;
-            var bounds = new Rect(128, 172 - bounce, 104, 104 + breath);
+            // Keep motion proportional to the compact side placement.
+            float sizeScale = GeroHomeBounds.width / 104f;
+            var bounds = GeroHomeBounds;
+            bounds.y -= bounce * sizeScale;
+            bounds.height += breath * sizeScale;
             bool rigReady = System.Array.TrueForAll(geroRig, texture => texture != null);
             if (rigReady)
             {
