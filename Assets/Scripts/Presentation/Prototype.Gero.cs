@@ -69,22 +69,28 @@ namespace NestPop.Presentation
         private void OnGUI()
         {
             if (page != Page.Home || settingsOpen) return;
-            float width = Mathf.Min(180f, Screen.width * .45f);
-            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 300 : 34), GUI.skin.box);
-            if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test"))
+            // Use the same logical 360-wide coordinate space as the game UI.
+            float scale = Mathf.Min(Screen.width / 360f, Screen.height / 660f);
+            if (scale <= 0f) return;
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float width = 168f;
+            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 250 : 42), GUI.skin.box);
+            if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test", GUILayout.Height(30)))
                 geroDebugOpen = !geroDebugOpen;
             if (geroDebugOpen)
             {
                 GUILayout.Label(LoadGero() ? "Textures: OK" : "Textures: missing");
-                if (GUILayout.Button("Idle / breathing")) GeroDebugPlay(0);
-                if (GUILayout.Button("Blink")) GeroDebugPlay(1);
-                if (GUILayout.Button("Greeting / arms")) GeroDebugPlay(2);
-                if (GUILayout.Button("Tap / jump + smile")) GeroDebugPlay(3);
-                if (GUILayout.Button("Reset preview")) GeroDebugPlay(4);
+                if (GUILayout.Button("Idle / breathing", GUILayout.Height(28))) GeroDebugPlay(0);
+                if (GUILayout.Button("Blink", GUILayout.Height(28))) GeroDebugPlay(1);
+                if (GUILayout.Button("Greeting / arms", GUILayout.Height(28))) GeroDebugPlay(2);
+                if (GUILayout.Button("Tap / jump + smile", GUILayout.Height(28))) GeroDebugPlay(3);
+                if (GUILayout.Button("Reset preview", GUILayout.Height(28))) GeroDebugPlay(4);
                 bool reduced = GUILayout.Toggle(reducedEffects, "Reduced effects");
                 if (reduced != reducedEffects) { reducedEffects = reduced; redraw = true; }
             }
             GUILayout.EndArea();
+            GUI.matrix = previousMatrix;
         }
 
         private void GeroDebugPlay(int animation)
