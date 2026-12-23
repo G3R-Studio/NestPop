@@ -17,7 +17,10 @@ self.addEventListener('fetch',event=>{
  event.respondWith((async()=>{
  const cache=await caches.open(CACHE);
  if(req.mode==='navigate'){
-   try{return await fetch(req);}catch{return (await cache.match('index.html'))||Response.error();}
+   // Keep the entry page and Unity assets on the same installed build.
+   const entry=await cache.match(new URL('index.html',self.registration.scope).href);
+   if(entry)return entry;
+   try{return await fetch(req);}catch{return Response.error();}
  }
  if(/\/icon-\d+\.png$|\/manifest\.webmanifest$/.test(new URL(req.url).pathname)){
    try{const response=await fetch(req,{cache:'no-cache'});if(response.ok)return response;}catch{}
