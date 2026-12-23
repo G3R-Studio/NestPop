@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NestPop.Presentation
 {
@@ -77,16 +78,28 @@ namespace NestPop.Presentation
                 bounds.y = oldBottom - bounds.height;
                 bounds.x = oldCenter - bounds.width * .5f;
                 float sway = Mathf.Sin(now * 1.8f);
-                GeroPart(bounds, geroRig[3], 130, 210, motion * (3f * sway + 12f * pulse + 10f * joy));
-                GeroPart(bounds, geroRig[4], 202, 212, motion * (-3f * sway - 12f * pulse - 10f * joy));
-                Fill(bounds, Color.white, geroRig[0]);
-                // Front-facing arms: keep the shoulder attached and prevent inward swings.
-                // Screen-left lifts clockwise, screen-right lifts counterclockwise.
-                float leftLift = Mathf.Clamp(4f * sway + 22f * pulse + 28f * happy + 35f * joy - 12f * sad, -8f, 65f);
-                float rightLift = Mathf.Clamp(4f * sway + wave + 22f * pulse + 28f * happy + 35f * joy - 12f * sad, -8f, 75f);
-                GeroPart(bounds, geroRig[1], 103, 151, -motion * leftLift);
-                GeroPart(bounds, geroRig[2], 237, 145, motion * rightLift);
-                GeroPart(bounds, geroRig[5], 167, 66, motion * (5f * Mathf.Sin(now * 2.4f - .8f) + 18f * Mathf.Sin(tap * Mathf.PI * 2f) * (1f - tap) + 12f * Mathf.Sin(now * 10f - 1f) * (geroMood == GeroMood.Celebrate ? 1f : 0f)));
+                // Bend each limb along its length, keeping the root inside the body.
+                float leftLift = Mathf.Clamp(4f * sway + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 68f);
+                float rightLift = Mathf.Clamp(4f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 75f);
+                float crestBend = motion * (4f * Mathf.Sin(now * 2.4f - .8f)
+                    + 12f * Mathf.Sin(tap * Mathf.PI * 2f - .5f) * (1f - tap)
+                    + 9f * Mathf.Sin(now * 10f - 1f) * (geroMood == GeroMood.Celebrate ? 1f : 0f));
+#if UNITY_EDITOR
+                if (geroDebugManualPose)
+                {
+                    leftLift = rightLift = geroDebugArmLift;
+                    crestBend = motion * geroDebugCrestBend;
+                }
+#endif
+                GeroSoftPart(bounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (3f * sway + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
+                GeroSoftPart(bounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (-3f * sway - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
+                // Arms behind body: the overlapping roots are hidden by the body silhouette.
+                GeroSoftPart(bounds, geroRig[1], 103, 151, -.5f, .866f, 48f, motion * leftLift, 0f, new Rect(55, 134, 72, 78));
+                GeroSoftPart(bounds, geroRig[2], 237, 145, .588f, .809f, 48f, -motion * rightLift, 0f, new Rect(213, 127, 70, 78));
+                // The green silhouette includes the crest base. Warp it and the gold
+                // overlay identically, so no undeformed silhouette is left behind.
+                GeroSoftPart(bounds, geroRig[0], 167, 76, 0, -1, 45f, 0f, crestBend, new Rect(75, 24, 188, 210));
+                GeroSoftPart(bounds, geroRig[5], 167, 76, 0, -1, 45f, 0f, crestBend, new Rect(143, 24, 48, 58));
             }
             for (int i = rigReady ? 3 : 0; i < geroLayers.Length; i++)
             {
@@ -130,21 +143,21 @@ namespace NestPop.Presentation
                 Fill(rect, Color.white, texture);
             }
         }
-        // Rotate a full-canvas layer about its anatomical attachment point.
-        private void GeroPart(Rect bounds, Texture2D texture, float svgX, float svgY, float angle)
+        private void GeroSoftPart(Rect bounds, Texture2D texture, float x, float y,
+            float dx, float dy, float length, float angle, float bend, Rect sourceRegion)
         {
-            Vector2 pivot = new Vector2(bounds.x + (svgX - 42f) / 256f * bounds.width,
-                bounds.y + (svgY - 12f) / 256f * bounds.height);
-            Vector2 delta = bounds.position - pivot;
-            float a = -angle * Mathf.Deg2Rad;
-            float c = Mathf.Cos(a), sn = Mathf.Sin(a);
-            bounds.position = pivot + new Vector2(delta.x * c - delta.y * sn, delta.x * sn + delta.y * c);
-            Fill(bounds, Color.white, texture);
-            images[imageCursor - 1].rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
+            Fill(bounds, Color.white, texture, true);
+            RawImage image = images[imageCursor - 1];
+            var mesh = image.GetComponent<GeroSoftMesh>();
+            if (mesh == null) mesh = image.gameObject.AddComponent<GeroSoftMesh>();
+            mesh.Configure(new Vector2(x, y), new Vector2(dx, dy), length, angle, bend, sourceRegion);
         }
 
 #if UNITY_EDITOR
         private bool geroDebugOpen;
+        private bool geroDebugManualPose;
+        private float geroDebugArmLift;
+        private float geroDebugCrestBend;
         private void OnGUI()
         {
             if (page != Page.Home || settingsOpen) return;
@@ -154,13 +167,13 @@ namespace NestPop.Presentation
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             float width = 168f;
-            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 440 : 42), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 548 : 42), GUI.skin.box);
             if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test", GUILayout.Height(30)))
                 geroDebugOpen = !geroDebugOpen;
             if (geroDebugOpen)
             {
                 GUILayout.Label(LoadGero() ? "Textures: OK" : "Textures: missing");
-                GUILayout.Label(geroRig != null && System.Array.TrueForAll(geroRig, t => t != null) ? "Rig: OK" : "Rig: missing");
+                GUILayout.Label(geroRig != null && System.Array.TrueForAll(geroRig, t => t != null) ? "Soft rig: OK" : "Rig: missing");
                 if (GUILayout.Button("Idle / breathing", GUILayout.Height(28))) GeroDebugPlay(0);
                 if (GUILayout.Button("Blink", GUILayout.Height(28))) GeroDebugPlay(1);
                 if (GUILayout.Button("Greeting / arms", GUILayout.Height(28))) GeroDebugPlay(2);
@@ -171,6 +184,17 @@ namespace NestPop.Presentation
                 if (GUILayout.Button("Surprise", GUILayout.Height(26))) SetGeroMood(GeroMood.Surprise, 3f);
                 if (GUILayout.Button("Celebrate", GUILayout.Height(26))) SetGeroMood(GeroMood.Celebrate, 3f);
                 if (GUILayout.Button("Sleep", GUILayout.Height(26))) SetGeroMood(GeroMood.Sleep, 5f);
+                bool manual = GUILayout.Toggle(geroDebugManualPose, "Manual soft rig pose");
+                if (manual != geroDebugManualPose) { geroDebugManualPose = manual; redraw = true; }
+                if (geroDebugManualPose)
+                {
+                    GUILayout.Label("Arm lift: " + Mathf.RoundToInt(geroDebugArmLift));
+                    float lift = GUILayout.HorizontalSlider(geroDebugArmLift, -5f, 75f);
+                    GUILayout.Label("Crest bend: " + Mathf.RoundToInt(geroDebugCrestBend));
+                    float bend = GUILayout.HorizontalSlider(geroDebugCrestBend, -18f, 18f);
+                    if (lift != geroDebugArmLift || bend != geroDebugCrestBend)
+                    { geroDebugArmLift = lift; geroDebugCrestBend = bend; redraw = true; }
+                }
                 bool reduced = GUILayout.Toggle(reducedEffects, "Reduced effects");
                 if (reduced != reducedEffects) { reducedEffects = reduced; redraw = true; }
             }
@@ -181,6 +205,7 @@ namespace NestPop.Presentation
         private void GeroDebugPlay(int animation)
         {
             float now = Time.unscaledTime;
+            geroDebugManualPose = false;
             geroTapAt = geroGreetingAt = geroBlinkAt = -100f;
             geroIdleAt = now;
             SetGeroMood(GeroMood.Neutral, 0f);
