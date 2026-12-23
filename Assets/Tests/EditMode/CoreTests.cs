@@ -156,7 +156,7 @@ public class CoreTests
                     for(int t=0;t<Game.BoardSize;t++)
                     {
                         if(!tray&&(s==t||g.Board(t)==null))continue;
-                        if(g.Board(t)==null||Piece.CanJoin(p,g.Board(t)))moves.Add((tray,s,t));
+                        if(g.CanMove(tray,s,t))moves.Add((tray,s,t));
                     }
                 }
                 Assert.Greater(moves.Count,0);
@@ -288,6 +288,7 @@ public class CoreTests
                 for(int t=0;t<Game.BoardSize;t++)
                 {
                     if(!tray&&(s==t||game.Board(t)==null))continue;
+                    if(!game.CanMove(tray,s,t))continue;
                     var q=game.Board(t);var joined=q==null?p:Piece.Join(p,q);
                     if(joined==null)continue;
                     int rank=joined.Complete?100:q!=null?40+joined.Outer-joined.Inner:0;
@@ -536,6 +537,55 @@ public class CoreTests
             var tray=SmartGenerator.GenerateForDifficulty(board,()=>seed=unchecked(seed*1664525u+1013904223u),6,(SmartGenerator.TrayDifficulty)level);
             int budget=12000;
             Assert.AreEqual(3,SmartGenerator.AnalyzeTray(board,tray,ref budget).MaxPlaced);
+        }
+    }
+
+    // Independent physical-cell search, without canonical keys or shared child sets.
+    private static int ReferenceMaxPlaced(Piece[] board,Piece[] tray,int mask)
+    {
+        int best=0;
+        for(int i=0;i<tray.Length;i++)
+        {
+            if((mask&(1<<i))!=0)continue;
+            for(int j=0;j<board.Length;j++)
+            {
+                var old=board[j];
+                var joined=old==null?tray[i]:Piece.Join(old,tray[i]);
+                if(joined==null)continue;
+                board[j]=joined.Complete?null:joined;
+                int placed=1+ReferenceMaxPlaced(board,tray,mask|(1<<i));
+                board[j]=old;
+                best=System.Math.Max(best,placed);
+            }
+        }
+        return best;
+    }
+    [Test] public void CanonicalSearchMatchesPhysicalSearchUnderPressure()
+    {
+        var random=new System.Random(812);
+        for(int sample=0;sample<60;sample++)
+        {
+            var board=new Piece[Game.BoardSize];
+            int occupied=14+sample%3;
+            for(int j=0;j<occupied;j++)
+            {
+                int outer=random.Next(4),inner=random.Next(outer+1);
+                if(outer==3&&inner==0)inner=1;
+                board[j]=new Piece((Shape)random.Next(6),outer,inner);
+            }
+            var tray=new Piece[Game.TraySize];
+            for(int j=0;j<tray.Length;j++)
+            {
+                int layer=random.Next(4);
+                tray[j]=new Piece((Shape)random.Next(6),layer,layer);
+            }
+            var original=(Piece[])board.Clone();
+            int expected=ReferenceMaxPlaced(board,tray,0),budget=12000;
+            var actual=SmartGenerator.AnalyzeTray(board,tray,ref budget);
+            Assert.IsTrue(actual.Complete,"Sample "+sample);
+            Assert.AreEqual(expected,actual.MaxPlaced,"Sample "+sample);
+            Assert.AreEqual(expected==tray.Length,actual.WinningFirstMoves>0,"Sample "+sample);
+            CollectionAssert.AreEqual(original,board);
         }
     }
 
