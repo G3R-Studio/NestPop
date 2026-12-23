@@ -17,6 +17,7 @@
   resize();
   if(observer)observer.disconnect();
   if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(resize);observer.observe(canvas);}
+  window.removeEventListener('resize',resize);
   window.addEventListener('resize',resize);
  };
  window.nestPopFrameQuality=function(fps,p95,slow){
@@ -26,9 +27,11 @@
   else if(fps>=target*.97&&p95<19&&slow<=2){good++;bad=0;}
   else{bad=0;good=0;}
   let next=density;
-  if(bad>=2)next=Math.max(Math.min(1.5,ceiling),density-.5);
+  // Allow genuinely constrained GPUs to reach CSS-pixel resolution.
+  if(bad>=2)next=Math.max(1,density-.5);
   else if(good>=6)next=Math.min(ceiling,density+.5);
   if(next!==density){density=next;bad=good=0;resize();}
+  else if(bad>=2||good>=6){bad=good=0;}
  };
  // Start offline preparation only after the actual game menu is ready.
  let started=false;
