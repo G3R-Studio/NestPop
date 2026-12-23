@@ -50,10 +50,14 @@ namespace NestPop.Core
                 // compatible layer rather than completing entire stacks.
                 var candidate=RandomTray(next,shapes);
                 if(attempt%3==2)AddCompatibleLayer(board,candidate,next,shapes);
-                int[] ids=new int[candidate.Length];
-                for(int i=0;i<ids.Length;i++)ids[i]=(int)candidate[i].Shape*4+candidate[i].Inner;
-                Array.Sort(ids);
-                int key=ids[0]*576+ids[1]*24+ids[2];
+                // Three fixed tray slots: sort scalar codes without allocating an array.
+                int a=(int)candidate[0].Shape*4+candidate[0].Inner;
+                int b=(int)candidate[1].Shape*4+candidate[1].Inner;
+                int c=(int)candidate[2].Shape*4+candidate[2].Inner;
+                if(a>b){int tmp=a;a=b;b=tmp;}
+                if(b>c){int tmp=b;b=c;c=tmp;}
+                if(a>b){int tmp=a;a=b;b=tmp;}
+                int key=a*576+b*24+c;
                 if(!seen.Add(key))continue;
                 // Give each candidate a separate cap; one complex state
                 // must not exhaust the entire refill budget.
@@ -145,14 +149,17 @@ namespace NestPop.Core
             var memo=new Dictionary<(ulong,ulong,ulong),bool>();
             var winning=new HashSet<(ulong,ulong,ulong)>();
             var result=new TrayAnalysis{Complete=true};
-            Analyze(roots,tray,0,board.Length,memo,winning,ref result,ref budget,true);
+            // DFS consumes one part per level. Sibling calls can safely reuse
+            // the same child set, while ancestors retain their own sets.
+            var childSets=new HashSet<(ulong,ulong,ulong)>[tray.Length];
+            Analyze(roots,tray,0,board.Length,memo,winning,childSets,ref result,ref budget,true);
             result.WinningStates=winning.Count;
             return result;
         }
 
         private static bool Analyze(List<Piece> roots,Piece[] tray,int mask,int capacity,
             Dictionary<(ulong,ulong,ulong),bool> memo,HashSet<(ulong,ulong,ulong)> winning,
-            ref TrayAnalysis result,ref int budget,bool first=false)
+            HashSet<(ulong,ulong,ulong)>[] childSets,ref TrayAnalysis result,ref int budget,bool first=false)
         {
             var key=StateKey(roots,mask);
             if(memo.TryGetValue(key,out bool cached))return cached;
@@ -166,7 +173,9 @@ namespace NestPop.Core
                 memo[key]=true;return true;
             }
             bool any=false,win=false;
-            var children=new HashSet<(ulong,ulong,ulong)>();
+            var children=childSets[placed];
+            if(children==null)childSets[placed]=children=new HashSet<(ulong,ulong,ulong)>();
+            else children.Clear();
             for(int i=0;i<tray.Length;i++)
             {
                 if((mask&(1<<i))!=0)continue;
@@ -174,7 +183,7 @@ namespace NestPop.Core
                 if(roots.Count<capacity)
                 {
                     roots.Add(tray[i]);var child=StateKey(roots,nextMask);
-                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,ref result,ref budget);}
+                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,childSets,ref result,ref budget);}
                     roots.RemoveAt(roots.Count-1);if(!result.Complete)return false;
                 }
                 for(int j=0;j<roots.Count;j++)
@@ -183,7 +192,7 @@ namespace NestPop.Core
                     if(merged==null)continue;
                     roots.RemoveAt(j);if(!merged.Complete)roots.Add(merged);
                     var child=StateKey(roots,nextMask);
-                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,ref result,ref budget);}
+                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,childSets,ref result,ref budget);}
                     if(!merged.Complete)roots.RemoveAt(roots.Count-1);roots.Insert(j,previous);
                     if(!result.Complete)return false;
                 }
