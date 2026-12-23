@@ -2028,8 +2028,8 @@ namespace NestPop.Presentation
             {
                 DrawRaisedIcon(Around(new Vector2(327,28),26),new Color32(222,222,222,255),gear);
                 if(Action(new Rect(308,9,38,38),"",invisible:true))Settings();
-                // The wordmark is the only hero element on the home screen.
                 DrawHomeWordmark();
+                DrawGero();
                 
                 IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
