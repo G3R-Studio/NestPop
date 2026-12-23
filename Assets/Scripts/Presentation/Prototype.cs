@@ -1218,7 +1218,7 @@ namespace NestPop.Presentation
             int previousHover=hover;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
             float sampleNow=Time.unscaledTime;
-            if(sampleNow-trailSampleAt>=.025f&&(trailCount==0||Vector2.Distance(pointer,trailPoints[0])>=5))
+            if(!reducedEffects&&sampleNow-trailSampleAt>=.025f&&(trailCount==0||(pointer-trailPoints[0]).sqrMagnitude>=25f))
             {
                 for(int k=Mathf.Min(trailCount,trailPoints.Length-1);k>0;k--){trailPoints[k]=trailPoints[k-1];trailTimes[k]=trailTimes[k-1];}
                 trailPoints[0]=pointer;trailTimes[0]=sampleNow;trailCount=Mathf.Min(trailCount+1,trailPoints.Length);trailSampleAt=sampleNow;redraw=true;
@@ -1229,7 +1229,7 @@ namespace NestPop.Presentation
         }
         private void UpdateDragOverlay()
         {
-            var p=page==Page.Play&&!settingsOpen?Held():null;
+            var p=page==Page.Play&&!settingsOpen&&!appPaused&&game!=null?Held():null;
             if(p==null)
             {
                 if(dragRoot.gameObject.activeSelf)dragRoot.gameObject.SetActive(false);
@@ -1242,7 +1242,7 @@ namespace NestPop.Presentation
                 visual=Logical(screen)+touchOffset;
             Vector2 position=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
             if(dragRoot.anchoredPosition!=position)dragRoot.anchoredPosition=position;
-            float lift=1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
+            float lift=reducedEffects?1f:1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
             Vector3 visualScale=Vector3.one*(canvasScale*lift);
             if(dragRoot.localScale!=visualScale)dragRoot.localScale=visualScale;
             if(dragVisual==p)return;
@@ -1296,7 +1296,7 @@ namespace NestPop.Presentation
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
         {
             var g=Pool(texts,ref textCursor);
-            var gradient=g.GetComponent<ScoreRainbow>();
+            g.TryGetComponent<ScoreRainbow>(out var gradient);
             if(rainbow&&gradient==null)gradient=g.gameObject.AddComponent<ScoreRainbow>();
             if(gradient!=null){if(gradient.enabled!=rainbow)gradient.enabled=rainbow;if(rainbow){gradient.Brightness=rainbowDepth;g.SetVerticesDirty();}}
             var tr=g.rectTransform;if(tr.localRotation!=Quaternion.identity)tr.localRotation=Quaternion.identity;
