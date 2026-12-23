@@ -2311,7 +2311,7 @@ namespace NestPop.Presentation
             canvasScale=scale;
             if(layoutChanged)
             {
-                if(settingsOpen)
+                // Cache layout metrics on every page, not only while settings are open.
                 lastSafe=safe;lastWidth=Screen.width;lastHeight=Screen.height;
                 extraHeight=Mathf.Max(0,safe.height/scale-660);
                 root.anchoredPosition=new Vector2(safe.x+(safe.width-360*scale)/2,-(Screen.height-safe.yMax));
