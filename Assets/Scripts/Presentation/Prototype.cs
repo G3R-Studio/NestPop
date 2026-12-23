@@ -1678,7 +1678,7 @@ namespace NestPop.Presentation
         {
             Color white=new Color32(244,247,252,255);
             Color gold=new Color32(255,209,75,255);
-            const string name="G3R";
+            string[] name=StudioLogoGlyphs;
             for(int i=0;i<name.Length;i++)
                 Label(new Rect(148+i*21,609,22,25),name[i],TextStyle(23,i==1?gold:white,FontWeight.Black));
             const string subtitle="Studio";
@@ -1848,7 +1848,7 @@ namespace NestPop.Presentation
             float rise=7*(1-alpha);
             Color white=new Color32(244,247,252,255);
             Color gold=new Color32(255,209,75,255);
-            const string name="G3R";
+            string[] name=StudioLogoGlyphs;
             float[] centers={111,180,249};
             for(int i=0;i<name.Length;i++)
                 Label(new Rect(centers[i]-44,269+rise,88,84),name[i],
@@ -1863,6 +1863,7 @@ namespace NestPop.Presentation
             new Color32(255,107,153,255),new Color32(255,178,52,255),
             new Color32(107,232,174,255),new Color32(179,136,255,255),new Color32(57,207,250,255)};
         private static readonly float[] LogoOffsets={-83,-28,28,83,-59,0,59}, XoLogoOffsets={-145,-89,-33,23,92,148};
+        private static readonly string[] StudioLogoGlyphs={"G","3","R"};
         private static readonly string[] NestLogoGlyphs={"N","E","S","T","P","O","P"};
         private static readonly string[] XoLogoGlyphs={"N","E","S","T","X","O"};
         private static readonly float[] LogoTilt={-7,2,-3,7,-6,3,-3};
@@ -2242,6 +2243,7 @@ namespace NestPop.Presentation
             while(page==Page.End&&!reducedEffects&&Time.unscaledTime-pageEntered<.85f)yield return null;
             if(page!=Page.End){sharing=false;yield break;}
             yield return new WaitForEndOfFrame();
+            if(page!=Page.End){sharing=false;yield break;}
             byte[] png=null;
             Texture2D card=null;
             try
