@@ -7,6 +7,7 @@ namespace NestPop.Presentation
     {
         private Texture2D[] geroLayers;
         private bool geroLoaded;
+        private bool geroRigReady;
         private enum GeroMood { Neutral, Happy, Sad, Surprise, Celebrate, Sleep }
         private GeroMood geroMood;
         private float geroMoodUntil;
@@ -35,6 +36,7 @@ namespace NestPop.Presentation
                 string[] rig = { "rig_body", "arm_left", "arm_right", "foot_left", "foot_right", "crest" };
                 geroRig = new Texture2D[rig.Length];
                 for (int i = 0; i < rig.Length; i++) geroRig[i] = Resources.Load<Texture2D>("GERO/" + rig[i]);
+                geroRigReady = System.Array.TrueForAll(geroRig, texture => texture != null);
                 string[] faces = { "eyes_happy", "eyes_sad", "eyes_sleep", "mouth_happy", "mouth_sad", "mouth_surprise", "mouth_sleep" };
                 geroFaces = new Texture2D[faces.Length];
                 for (int i = 0; i < faces.Length; i++) geroFaces[i] = Resources.Load<Texture2D>("GERO/" + faces[i]);
@@ -45,7 +47,7 @@ namespace NestPop.Presentation
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
-        private static readonly Rect GeroHomeBounds = new Rect(282, 274, 62, 62);
+        private static readonly Rect GeroHomeBounds = new Rect(272, 218, 76, 76);
 
         private void DrawGero()
         {
@@ -64,7 +66,7 @@ namespace NestPop.Presentation
             var bounds = GeroHomeBounds;
             bounds.y -= bounce * sizeScale;
             bounds.height += breath * sizeScale;
-            bool rigReady = System.Array.TrueForAll(geroRig, texture => texture != null);
+            bool rigReady = geroRigReady;
             if (rigReady)
             {
                 float motion = reducedEffects ? 0f : 1f;
