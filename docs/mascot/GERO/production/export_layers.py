@@ -16,6 +16,12 @@ groups = {
     "arms": ["arm-left", "arm-right"],
     "eyes": ["eye-left", "eye-right", "glint-left", "glint-right"],
     "mouth": ["mouth"],
+    "rig_body": ["body", "highlight", "belly", "brand-three", "blush-left", "blush-right"],
+    "arm_left": ["arm-left"],
+    "arm_right": ["arm-right"],
+    "foot_left": ["foot-left"],
+    "foot_right": ["foot-right"],
+    "crest": ["horn"],
 }
 OUT.mkdir(parents=True, exist_ok=True)
 for name, ids in groups.items():
