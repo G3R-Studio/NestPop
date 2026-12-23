@@ -196,7 +196,7 @@ namespace NestPop.Presentation
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
         private AudioSource audioSource;
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
-        private readonly AudioClip[] mergeClips=new AudioClip[6];
+        private AudioClip mergeClip;
         private bool appPaused;
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
@@ -484,34 +484,7 @@ namespace NestPop.Presentation
             stats.Save();
             if(immediate)FlushSave();else QueueSave();
         }
-        // Original procedural audio: no downloaded samples or external dependencies.
-        private const int AudioRate=24000;
-        private static readonly int[] NestNotes={60,62,64,67,69,72};
-        private static double Hz(int midi)=>440.0*System.Math.Pow(2,(midi-69)/12.0);
-        private static void Voice(float[] buffer,int offset,float duration,int midi,float volume)
-        {
-            int length=Mathf.Min(Mathf.RoundToInt(duration*AudioRate),buffer.Length-offset);
-            double f=Hz(midi);
-            for(int i=0;i<length;i++)
-            {
-                double t=i/(double)AudioRate,u=i/(double)length;
-                double env=System.Math.Min(1,t/.008)*System.Math.Exp(-5*u)*System.Math.Min(1,(1-u)*12);
-                double phase=2*System.Math.PI*f*t;
-                double wave=System.Math.Sin(phase)+.16*System.Math.Sin(phase*2)+.055*System.Math.Sin(phase*3.01);
-                buffer[offset+i]+=(float)(wave*env*volume);
-            }
-        }
-        private static AudioClip Sequence(string name,float duration,int[] notes,float spacing,float volume)
-        {
-            var samples=new float[Mathf.CeilToInt(AudioRate*duration)];
-            for(int i=0;i<notes.Length;i++)
-                Voice(samples,Mathf.RoundToInt(i*spacing*AudioRate),Mathf.Min(.38f,duration-i*spacing),notes[i],volume);
-            return Clip(name,samples);
-        }
-        private static AudioClip Clip(string name,float[] samples)
-        {
-            var clip=AudioClip.Create(name,samples.Length,1,AudioRate,false);clip.SetData(samples,0);return clip;
-        }
+        // Kenney Interface Sounds (CC0), bundled in Resources/Audio/SFX.
         private void BuildAudio()
         {
             if(audioSource!=null)return;
@@ -521,16 +494,25 @@ namespace NestPop.Presentation
         {
             if(audioSource!=null)yield break;
             audioSource=gameObject.AddComponent<AudioSource>();audioSource.playOnAwake=false;audioSource.spatialBlend=0;
-            pickClip=Sequence("Lift",.12f,new[]{72},0,.13f);yield return null;
-            placeClip=Sequence("Set",.17f,new[]{55,67},.035f,.11f);yield return null;
-            returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);yield return null;
-            buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);yield return null;
-            clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);yield return null;
-            for(int i=0;i<mergeClips.Length;i++)
-            {mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);yield return null;}
+            pickClip=LoadSound("pick");yield return null;
+            placeClip=LoadSound("place");yield return null;
+            returnClip=LoadSound("return");yield return null;
+            buttonClip=LoadSound("button");yield return null;
+            clearClip=LoadSound("complete");yield return null;
+            mergeClip=LoadSound("merge");yield return null;
+        }
+        private static AudioClip LoadSound(string name)
+        {
+            var clip=Resources.Load<AudioClip>("Audio/SFX/"+name);
+            if(clip==null)Debug.LogWarning("Missing NestPop audio: "+name);
+            return clip;
         }
         private void Play(AudioClip clip)
-        {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
+        {
+            if(!sound||appPaused||audioSource==null||clip==null)return;
+            float volume=clip==pickClip ? .45f:clip==placeClip ? .55f:clip==returnClip ? .35f:clip==buttonClip ? .30f:clip==mergeClip ? .65f:.70f;
+            audioSource.PlayOneShot(clip,volume);
+        }
         private static uint NewSessionSeed()
         {
             uint seed=System.BitConverter.ToUInt32(System.Guid.NewGuid().ToByteArray(),0);
@@ -855,7 +837,7 @@ namespace NestPop.Presentation
             bool visible=page!=Page.Studio&&page!=Page.Splash&&page!=Page.OrbitPop;
             if(!visible){grainLayer.enabled=patternLayer.enabled=lightWarm.enabled=lightCool.enabled=false;return;}
             grainLayer.enabled=true;lightWarm.enabled=lightCool.enabled=true;
-            float strength=play?.65f:1f;
+            float strength=play ? .65f:1f;
             float w=Mathf.Max(1,Screen.width),h=Mathf.Max(1,Screen.height);
             float unit=Mathf.Min(w/360f,h/660f);
             float tile=Mathf.Max(1,340f*unit);
@@ -1076,7 +1058,7 @@ namespace NestPop.Presentation
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
-                Play(completed!=null?clearClip:before!=null?mergeClips[(int)result.Shape]:placeClip);
+                Play(completed!=null?clearClip:before!=null?mergeClip:placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
@@ -1809,7 +1791,7 @@ namespace NestPop.Presentation
                     Color tint=mark==1?blue:pink;
                     var order=mark==1?xoPlayer:xoBot;
                     bool oldest=xoWinner==0&&order.Count==3&&order[0]==i;
-                    float opacity=oldest?.55f:1f;
+                    float opacity=oldest ? .55f:1f;
                     Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,new Color(.20f,.10f,.10f,.8f),FontWeight.Black),opacity);
                     Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black),opacity);
                 }
@@ -2401,7 +2383,7 @@ namespace NestPop.Presentation
                         Fill(r,halo,panel);
                         DrawPiece(ghost,r,.82f);
                     }
-                    else DrawPiece(ghost,r,p!=null?.65f:.32f);
+                    else DrawPiece(ghost,r,p!=null ? .65f:.32f);
                 }
                 if(flash==i)
                 {
@@ -2464,8 +2446,6 @@ namespace NestPop.Presentation
             ReleaseGenerated(glow);
             foreach(var t in sprites)ReleaseGenerated(t);
             if(audioSource!=null)audioSource.Stop();
-            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
-            foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
