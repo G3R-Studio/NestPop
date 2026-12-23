@@ -2103,7 +2103,7 @@ namespace NestPop.Presentation
             {
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
                 int matches=stats.completed+stats.abandoned;
-                string[] labels={T("Finished / abandoned","Завершено / прервано"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
+                string[] labels={T("Finished / quit","Завершено / выход"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,151,312,100),Surface);
                 
@@ -2152,14 +2152,22 @@ namespace NestPop.Presentation
                 yield return null;
             }
         }
-        private string[] AchievementNames(){return new string[]{T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
+        private string[] achievementNamesCache;
+        private string[] achievementGoalsCache;
+        private bool achievementCacheRussian;
+        private void RefreshAchievementLanguage()
+        {
+            if(achievementCacheRussian==russian)return;
+            achievementCacheRussian=russian;achievementNamesCache=null;achievementGoalsCache=null;
+        }
+        private string[] AchievementNames(){RefreshAchievementLanguage();return achievementNamesCache??(achievementNamesCache=new string[]{T("First nest","Первое гнездо"),T("Collector","Коллекционер"),T("Nest expert","Мастер вложений"),T("Architect","Архитектор"),
                     T("Deep thinker","Стратег"),T("Master","Мастер"),T("Champion","Чемпион"),T("Legend","Легенда"),
                     T("Double clear","Двойной успех"),T("Five in a row","Пять подряд"),T("Unstoppable","Неудержимый"),T("Veteran","Ветеран"),
-                    T("Puzzle solver","Решатель"),T("Puzzle expert","Знаток головоломок"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")};}
-        private string[] AchievementGoals(){return new string[]{T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),T("Clear stacks","Уничтожить фигуры"),
+                    T("Puzzle solver","Решатель"),T("Puzzle expert","Знаток головоломок"),T("Sprinter","Спринтер"),T("Marathoner","Марафонец")});}
+        private string[] AchievementGoals(){RefreshAchievementLanguage();return achievementGoalsCache??(achievementGoalsCache=new string[]{T("Clear stacks","Собрать фигуры"),T("Clear stacks","Собрать фигуры"),T("Clear stacks","Собрать фигуры"),T("Clear stacks","Собрать фигуры"),
                     T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),T("High score","Рекорд"),
                     T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Best combo","Лучшее комбо"),T("Finish games","Завершить партии"),
-                    T("Puzzles solved","Решено головоломок"),T("Puzzles solved","Решено головоломок"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")};}
+                    T("Puzzles solved","Решено головоломок"),T("Puzzles solved","Решено головоломок"),T("Sprint wins","Победы спринта"),T("Sprint wins","Победы спринта")});}
         private long[] AchievementProgress(){long combo=System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0);
                 return new long[]{Clears,Clears,Clears,Clears,best,best,best,best,combo,combo,combo,stats.completed,dailyWins,dailyWins,sprintWins,sprintWins};}
         private static readonly long[] AchievementTargets={1,50,250,1500,10000,50000,250000,1000000,2,5,12,100,5,50,5,50};
@@ -2213,7 +2221,7 @@ namespace NestPop.Presentation
             Card(new Rect(24,156,312,280),Surface);
             IconLabel(new Rect(42,172,276,24),classic&&game.Score>0&&game.Score>=best?T("Personal best","Личный рекорд"):T("Final score","Итоговый счёт"),smallCaps,trophyIcon,20);
             Label(new Rect(40,197,280,72),Number(t>=1?game.Score:(long)(game.Score*(double)t)),TextStyle(54,Ink,FontWeight.Black));
-            Label(new Rect(40,270,280,26),classic?T("Best  ","Рекорд  ")+Number(best):!success?T("Failed","Провалено"):mode==Mode.Sprint?T("Goal  ","Цель  ")+Number(SprintGoal):T("Solved","Решено"),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
+            Label(new Rect(40,270,280,26),classic?T("Best  ","Рекорд  ")+Number(best):!success?T("Try again","Попробуй ещё"):mode==Mode.Sprint?T("Goal  ","Цель  ")+Number(SprintGoal):T("Solved","Решено"),TextStyle(15,!classic&&!success?new Color32(255,111,111,255):new Color32(255,215,146,255),FontWeight.Medium));
             Rounded(new Rect(44,304,272,1),new Color(1,1,1,.16f));
             EndMetric(new Rect(42,316,92,55),T("Best combo","Комбо"),"×"+summary.combo);
             EndMetric(new Rect(134,316,92,55),T("Cleared","Собрано"),Number(summary.clears));
