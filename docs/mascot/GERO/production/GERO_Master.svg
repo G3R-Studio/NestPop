@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="42 12 256 256"><defs><radialGradient id="gerobg"><stop stop-color="#50645e"/><stop offset="1" stop-color="#263c37"/></radialGradient><radialGradient id="gerobody" cx=".35" cy=".22" r=".85"><stop stop-color="#e0ffce"/><stop offset=".45" stop-color="#a1e9ab"/><stop offset="1" stop-color="#56ac83"/></radialGradient><linearGradient id="gerohorn" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe99c"/><stop offset="1" stop-color="#edae43"/></linearGradient><radialGradient id="geropatch"><stop stop-color="#fff8d9"/><stop offset="1" stop-color="#e5ebbc"/></radialGradient></defs><g id="gero"><g id="foot-left"><ellipse cx="130" cy="218" rx="26" ry="18" fill="#71c799"/></g>
+<g id="foot-right"><ellipse cx="202" cy="220" rx="26" ry="18" fill="#65b78e"/></g>
+<g id="arm-left"><ellipse cx="91" cy="173" rx="19" ry="32" transform="rotate(30 91 173)" fill="url(#gerobody)"/></g>
+<g id="arm-right"><ellipse cx="248" cy="166" rx="18" ry="31" transform="rotate(-36 248 166)" fill="url(#gerobody)"/></g>
+<g id="body"><path d="M92 159 C79 117 100 79 135 66 C145 62 149 45 150 31 C173 35 184 49 184 64 C229 67 255 102 251 154 C252 202 219 228 170 228 C119 228 87 206 92 159Z" fill="url(#gerobody)"/></g>
+<g id="horn"><path d="M150 31 Q174 35 184 64 Q169 65 153 75 Q161 49 150 31Z" fill="url(#gerohorn)"/></g>
+<g id="highlight"><path d="M104 116 Q116 82 144 77" stroke="#efffdf" stroke-width="8" stroke-linecap="round" fill="none" opacity=".45"/></g>
+<g id="belly"><ellipse cx="170" cy="188" rx="39" ry="29" fill="url(#geropatch)" opacity=".8"/></g>
+<g id="brand-three"><path d="M159 173 Q185 168 183 180 Q181 187 170 189 Q184 189 181 199 Q177 208 159 203" fill="none" stroke="#70bc90" stroke-width="6" stroke-linecap="round"/></g>
+<g id="eye-left"><ellipse cx="135" cy="132" rx="13" ry="19" fill="#243e37"/></g>
+<g id="eye-right"><ellipse cx="202" cy="132" rx="13" ry="19" fill="#243e37"/></g>
+<g id="glint-left"><circle cx="131" cy="126" r="5" fill="#fffdf0"/></g>
+<g id="glint-right"><circle cx="198" cy="126" r="5" fill="#fffdf0"/></g>
+<g id="blush-left"><ellipse cx="112" cy="155" rx="12" ry="6" fill="#f3a6a0" opacity=".75"/></g>
+<g id="blush-right"><ellipse cx="224" cy="155" rx="12" ry="6" fill="#f3a6a0" opacity=".75"/></g>
+<g id="mouth"><path d="M158 151 Q168 166 180 151" stroke="#31594a" stroke-width="4" fill="none" stroke-linecap="round"/></g></g></svg>
