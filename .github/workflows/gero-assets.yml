@@ -1,0 +1,45 @@
+name: Export GERO textures
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/gero-assets.yml'
+      - 'docs/mascot/GERO/production/GERO_Master.svg'
+      - 'docs/mascot/GERO/production/export_layers.py'
+permissions:
+  contents: write
+concurrency:
+  group: gero-export-main
+  cancel-in-progress: false
+jobs:
+  export:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install cairosvg==2.7.1 pillow==11.3.0
+      - run: python docs/mascot/GERO/production/export_layers.py
+      - name: Validate textures
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          for name in ('body','feet','arms','eyes','mouth'):
+              p = Path('Assets/Resources/GERO') / (name + '.png')
+              with Image.open(p) as im:
+                  assert im.size == (512,512) and im.mode == 'RGBA', p
+                  assert im.getchannel('A').getextrema()[0] == 0, p
+                  assert im.getchannel('A').getbbox(), p
+          PY
+      - name: Commit generated assets
+        run: |
+          git add Assets/Resources/GERO/*.png
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Generate GERO runtime textures'
+          git push origin HEAD:main
