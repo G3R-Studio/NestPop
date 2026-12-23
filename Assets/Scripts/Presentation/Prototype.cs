@@ -402,6 +402,7 @@ namespace NestPop.Presentation
             yield return null;
             sound=PlayerPrefs.GetInt("nestpop.sound",1)!=0;
             vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
+            reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
             // Web browsers require a user gesture before initializing game audio.
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(sound)yield return StartCoroutine(PrepareAudio());
@@ -419,11 +420,12 @@ namespace NestPop.Presentation
             dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("nestpop.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("nestpop.sprint.wins",0);
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("nestpop.sprint.active",0)==1;
-            reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
             LoadThemeProgress(!hasSession);
-            achievementMask=PlayerPrefs.GetInt("nestpop.achievement.mask",UnlockedMask())|UnlockedMask();
+            int unlocked=UnlockedMask();
+            achievementMask=PlayerPrefs.GetInt("nestpop.achievement.mask",unlocked)|unlocked;
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
-            yield return StartCoroutine(PrewarmAchievements());
+            // Prewarm on demand: achievements are optional and should not delay the first menu.
+            if(hasSession)yield return StartCoroutine(PrewarmAchievements());
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
