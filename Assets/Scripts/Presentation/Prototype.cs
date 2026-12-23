@@ -364,13 +364,14 @@ namespace NestPop.Presentation
             if(busy)lastRenderActivity=now;
             int interval=1;
             if(bootReady&&!busy&&now-lastRenderActivity>=IdleRenderDelay)
-                interval=Mathf.Max(1,Application.targetFrameRate/30);
+                interval=Mathf.Max(1,Mathf.RoundToInt(Application.targetFrameRate/30f));
             if(UnityEngine.Rendering.OnDemandRendering.renderFrameInterval!=interval)
                 UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=interval;
 #endif
         }
         private void RefreshDragBeforeRender()
         {
+            if(appPaused)return;
             float now=Time.unscaledTime;
             if(now>=nextAtmosphereFrame){nextAtmosphereFrame=now+1f/30f;UpdateAtmosphere(now);}
             // Animate the hint independently of the throttled menu redraw and pixel snapping.
@@ -2314,7 +2315,7 @@ namespace NestPop.Presentation
         }
         private void LateUpdate()
         {
-            if(root==null)return;
+            if(root==null||appPaused)return;
             Rect safe=Screen.safeArea;float scale=Mathf.Min(safe.width/360f,safe.height/660f);
             if(scale<=0)return;
             float now=Time.unscaledTime;
@@ -2464,6 +2465,6 @@ namespace NestPop.Presentation
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(!paused){ConfigureFramePacing();nextAtmosphereFrame=0;}if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
     }
 }
