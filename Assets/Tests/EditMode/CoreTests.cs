@@ -791,6 +791,49 @@ public class OptionalGameRegressionTests
         var b=NestPop.OtherGames.LayerState.Shape(2,1);
         Assert.AreEqual(x,b[0].x);Assert.AreEqual(y,b[0].y);
     }
+    [Test] public void OrbitCountersSaturateAndSnapshotRemainsValid()
+    {
+        var s=NestPop.OtherGames.OrbitState.New(12);
+        s.score=s.moves=s.totalCleared=int.MaxValue-1;
+        s.board[0]=s.board[8]=s.board[23]=2;
+        Assert.IsTrue(s.Rotate(2,1));
+        Assert.AreEqual(int.MaxValue,s.score);
+        Assert.AreEqual(int.MaxValue,s.moves);
+        Assert.AreEqual(int.MaxValue,s.totalCleared);
+        Assert.IsTrue(s.Rotate(2,-1));
+        Assert.AreEqual(int.MaxValue,s.moves);
+        var copy=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.OrbitState>(UnityEngine.JsonUtility.ToJson(s));
+        Assert.IsTrue(copy.Valid());
+        Assert.AreEqual(int.MaxValue,copy.score);
+        Assert.AreEqual(int.MaxValue,copy.moves);
+    }
+
+    [TestCase(-1,0,0)]
+    [TestCase(0,-1,0)]
+    [TestCase(0,0,-1)]
+    public void OrbitRejectsNegativeProgress(int moves,int cleared,int chain)
+    {
+        var s=NestPop.OtherGames.OrbitState.New(12);
+        s.moves=moves;s.totalCleared=cleared;s.bestChain=chain;
+        Assert.IsFalse(s.Valid());
+    }
+
+    [Test] public void LayerCountersSaturateAndSnapshotRemainsValid()
+    {
+        var s=NestPop.OtherGames.LayerState.New(12);
+        s.score=int.MaxValue-1;s.sets=int.MaxValue;
+        s.board[0]=1;s.targets[0]=5;
+        s.trayColors[0]=2;s.trayShapes[0]=0;
+        s.trayColors[1]=s.trayColors[2]=-1;
+        Assert.IsTrue(s.Place(0,0,0,0));
+        Assert.AreEqual(int.MaxValue,s.score);
+        Assert.AreEqual(int.MaxValue,s.sets);
+        var copy=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.LayerState>(UnityEngine.JsonUtility.ToJson(s));
+        Assert.IsTrue(copy.Valid());
+        Assert.AreEqual(int.MaxValue,copy.score);
+        Assert.AreEqual(int.MaxValue,copy.sets);
+    }
+
     [Test] public void OptionalGamesRoundTripThroughJson()
     {
         var a=NestPop.OtherGames.OrbitState.New(42);a.Place(0,0);
