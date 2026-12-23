@@ -1,8 +1,12 @@
 using System;
-using System.Collections.Generic;
 
 namespace NestPop.OtherGames
 {
+    internal static class Counters
+    {
+        internal static int Add(int value,int amount)=>(int)Math.Min(int.MaxValue,(long)value+amount);
+    }
+
     internal static class RandomSource
     {
         internal static int Next(ref uint state,int max){if(state==0)state=1;state^=state<<13;state^=state>>17;state^=state<<5;return (int)(state%(uint)max);}
@@ -22,7 +26,7 @@ namespace NestPop.OtherGames
         }
         public bool Valid()
         {
-            return board!=null&&board.Length==24&&tray!=null&&tray.Length==3&&Array.TrueForAll(board,v=>v>=-1&&v<4)&&Array.TrueForAll(tray,v=>v>=-1&&v<4)&&Array.Exists(tray,v=>v>=0)&&charges>=0&&charges<=5&&score>=0&&rng!=0;
+            return board!=null&&board.Length==24&&tray!=null&&tray.Length==3&&Array.TrueForAll(board,v=>v>=-1&&v<4)&&Array.TrueForAll(tray,v=>v>=-1&&v<4)&&Array.Exists(tray,v=>v>=0)&&charges>=0&&charges<=5&&score>=0&&moves>=0&&totalCleared>=0&&bestChain>=0&&rng!=0;
         }
         public bool Over=>charges==0&&Array.IndexOf(board,-1)<0;
         private void Refill()
@@ -78,7 +82,7 @@ namespace NestPop.OtherGames
         public bool Place(int slot,int cell)
         {
             if(!CanPlace(slot,cell))return false;
-            moves++;
+            moves=Counters.Add(moves,1);
             board[cell]=tray[slot];tray[slot]=-1;Resolve();
             if(Array.TrueForAll(tray,v=>v<0))Refill();return true;
         }
@@ -91,7 +95,7 @@ namespace NestPop.OtherGames
         public bool Rotate(int ring,int direction)
         {
             if(ring<0||ring>=3||(direction!=1&&direction!=-1)||charges==0)return false;
-            moves++;charges--;Shift(ring,direction);Resolve();return true;
+            moves=Counters.Add(moves,1);charges--;Shift(ring,direction);Resolve();return true;
         }
         private void Resolve()
         {
@@ -102,8 +106,8 @@ namespace NestPop.OtherGames
                 for(int a=0;a<8;a++)if(board[a]>=0&&board[a]==board[8+a]&&board[a]==board[16+a])
                 {board[a]=board[8+a]=board[16+a]=-1;count++;}
                 if(count==0)return;
-                lastWaves++;lastCleared+=count;totalCleared+=count;bestChain=Math.Max(bestChain,lastWaves);
-                score+=100*count*wave++;charges=Math.Min(5,charges+1);Shift(2,1);Shift(1,-1);
+                lastWaves++;lastCleared+=count;totalCleared=Counters.Add(totalCleared,count);bestChain=Math.Max(bestChain,lastWaves);
+                score=Counters.Add(score,100*count*wave++);charges=Math.Min(5,charges+1);Shift(2,1);Shift(1,-1);
             }
         }
     }
@@ -145,7 +149,7 @@ namespace NestPop.OtherGames
         public int BlockedCount{get{int count=0;foreach(int v in board)if(v<0)count++;return count;}}
         private void Refill()
         {
-            for(int i=0;i<3;i++){trayColors[i]=RandomSource.Next(ref rng,3);trayShapes[i]=RandomSource.Next(ref rng,sets<2?2:4);}sets++;
+            for(int i=0;i<3;i++){trayColors[i]=RandomSource.Next(ref rng,3);trayShapes[i]=RandomSource.Next(ref rng,sets<2?2:4);}sets=Counters.Add(sets,1);
         }
         public bool CanPlace(int slot,int x,int y,int rotation)
         {
@@ -169,7 +173,7 @@ namespace NestPop.OtherGames
                 else if((board[i]|color)==targets[i]){board[i]=0;targets[i]=Target();cleared++;}
                 else board[i]=-1;
             }
-            score+=100*cleared+50*Math.Max(0,cleared-1);trayColors[slot]=-1;
+            score=Counters.Add(score,100*cleared+50*Math.Max(0,cleared-1));trayColors[slot]=-1;
             if(Array.TrueForAll(trayColors,v=>v<0))Refill();return true;
         }
         public bool Over
