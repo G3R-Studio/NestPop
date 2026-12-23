@@ -1402,7 +1402,7 @@ namespace NestPop.Presentation
             float t=Mathf.Clamp01(age/.65f);
             float strength=reducedEffects?0:scoreClear?.22f:.10f;
             float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
-            bool rainbow=mode==Mode.Classic&&!InLesson&&recordCelebrated&&game.Score>0;
+            bool rainbow=!reducedEffects&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&game.Score>0;
             Color tint=rainbow?Color.white:Color.Lerp(Ink,themeCurrent.accent,.65f*Mathf.Sin(Mathf.PI*t));
             if(!reducedEffects&&age<.65f&&scoreAward>0)
             {
@@ -1480,7 +1480,7 @@ namespace NestPop.Presentation
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
         {
-            if(reducedEffects)return;
+            if(reducedEffects||t>=1f)return;
             int count=shape==Shape.Circle?12:shape==Shape.Triangle?9:shape==Shape.Star?10:shape==Shape.Cross?12:8;
             float travel=Ease(t),fade=(1-t)*(1-t);
             for(int j=0;j<count;j++)
@@ -1500,7 +1500,7 @@ namespace NestPop.Presentation
         // All effects use the existing pooled UI graphics; no per-frame particle objects.
         private void DrawFxRing(Vector2 center,float radius,Color color,float alpha,int count)
         {
-            if(reducedEffects)return;
+            if(reducedEffects||alpha<=0f)return;
             color.a=Mathf.Clamp01(alpha);
             for(int j=0;j<count;j++)
             {
@@ -1511,14 +1511,15 @@ namespace NestPop.Presentation
         }
         private void DrawFxFragments(Vector2 center,Color color,float t,int count,float reach,float size,bool rainbow)
         {
-            if(reducedEffects)return;
-            float p=Ease(t);
+            if(reducedEffects||t>=1f)return;
+            float p=Ease(t),fade=(1-t)*(1-t)*.95f;
+            float fragmentSize=Mathf.Max(1,size*(1-.65f*t));
             for(int j=0;j<count;j++)
             {
                 float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
                 Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
-                Color tint=rainbow?Colors[j%4]:color;tint.a=(1-t)*(1-t)*.95f;
-                Fill(Around(pos,Mathf.Max(1,size*(1-.65f*t))),tint,Texture2D.whiteTexture);
+                Color tint=rainbow?Colors[j%4]:color;tint.a=fade;
+                Fill(Around(pos,fragmentSize),tint,Texture2D.whiteTexture);
                 var tr=images[imageCursor-1].rectTransform;
                 tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
                 tr.localRotation=Quaternion.Euler(0,0,j*37+t*150);
