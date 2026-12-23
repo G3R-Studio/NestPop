@@ -446,8 +446,8 @@ namespace NestPop.Presentation
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
-            if(BackPressed()){HandleBack();return;}
             if(appPaused)return;
+            if(BackPressed()){HandleBack();return;}
             if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused&&!settingsOpen)
             {
                 int previous=Mathf.CeilToInt(sprintSeconds);
@@ -606,6 +606,8 @@ namespace NestPop.Presentation
         }
         private void ExitToHome()
         {
+            // Never leave a temporary lesson board attached to the real session.
+            if(InLesson){EndTutorial(false);return;}
             Persist();
             if(mode!=Mode.Classic)
             {
@@ -2346,7 +2348,7 @@ namespace NestPop.Presentation
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             pageGroup.alpha=1f;
-            if(page==Page.Play && InLesson && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
+            if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
