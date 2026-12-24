@@ -99,6 +99,34 @@ namespace NestPop.Presentation
                     p.b=(byte)Mathf.Clamp(Mathf.RoundToInt(p.b*light),0,255);
                     pixels[i]=p;
                 }
+                // Extend edge RGB into fully transparent texels before mip generation.
+                // Keep alpha unchanged; each pass reads only the previous pass.
+                var known = new bool[pixels.Length];
+                for (int i = 0; i < pixels.Length; i++) known[i] = pixels[i].a > 0;
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    var next = (bool[])known.Clone();
+                    for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int i = y*w+x;
+                        if (known[i]) continue;
+                        int rr=0, gg=0, bb=0, count=0;
+                        for (int dy=-1; dy<=1; dy++)
+                        for (int dx=-1; dx<=1; dx++)
+                        {
+                            int xx=x+dx, yy=y+dy;
+                            if (xx<0 || xx>=w || yy<0 || yy>=h) continue;
+                            int j=yy*w+xx;
+                            if (!known[j]) continue;
+                            rr+=pixels[j].r; gg+=pixels[j].g; bb+=pixels[j].b; count++;
+                        }
+                        if (count==0) continue;
+                        pixels[i]=new Color32((byte)(rr/count),(byte)(gg/count),(byte)(bb/count),0);
+                        next[i]=true;
+                    }
+                    known=next;
+                }
                 baked.SetPixels32(pixels); baked.Apply(true,true);
                 baked.filterMode=FilterMode.Trilinear; baked.wrapMode=TextureWrapMode.Clamp;
                 geroBakedTextures.Add(baked); return baked;
