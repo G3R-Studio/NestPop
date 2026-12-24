@@ -73,7 +73,7 @@ namespace NestPop.Presentation
             {
                 Graphics.Blit(source, rt);
                 RenderTexture.active = rt;
-                baked = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                baked = new Texture2D(w, h, TextureFormat.RGBA32, true);
                 baked.ReadPixels(new Rect(0, 0, w, h), 0, 0);
                 var pixels = baked.GetPixels32();
                 int left=w, right=0, bottom=h, top=0;
@@ -99,8 +99,8 @@ namespace NestPop.Presentation
                     p.b=(byte)Mathf.Clamp(Mathf.RoundToInt(p.b*light),0,255);
                     pixels[i]=p;
                 }
-                baked.SetPixels32(pixels); baked.Apply(false,true);
-                baked.filterMode=FilterMode.Bilinear; baked.wrapMode=TextureWrapMode.Clamp;
+                baked.SetPixels32(pixels); baked.Apply(true,true);
+                baked.filterMode=FilterMode.Trilinear; baked.wrapMode=TextureWrapMode.Clamp;
                 geroBakedTextures.Add(baked); return baked;
             }
             catch(System.Exception e)
