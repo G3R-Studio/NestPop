@@ -79,9 +79,6 @@ namespace NestPop.Presentation
             var bounds = GeroHomeBounds;
             bounds.y -= bounce * sizeScale;
             bounds.height += breath * sizeScale;
-            // A compact contact shadow anchors GERO to the same visual plane as the logo.
-            float shadowScale = 1f - Mathf.Clamp01(bounce / 14f) * .22f;
-            Fill(new Rect(GeroHomeBounds.x + 23f + (1f-shadowScale)*20f, GeroHomeBounds.y + 67f, 42f*shadowScale, 8f), new Color(.22f,.12f,.09f,.30f*shadowScale), glow);
             bool rigReady = geroRigReady;
             if (rigReady)
             {
