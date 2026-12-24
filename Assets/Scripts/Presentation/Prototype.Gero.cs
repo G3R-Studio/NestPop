@@ -154,7 +154,7 @@ namespace NestPop.Presentation
                     level=lower; mw=nw; mh=nh;
                 }
                 baked.Apply(false,true);
-                baked.filterMode=FilterMode.Trilinear; baked.wrapMode=TextureWrapMode.Clamp;
+                baked.filterMode=FilterMode.Trilinear; baked.mipMapBias=-.1f; baked.wrapMode=TextureWrapMode.Clamp;
                 geroBakedTextures.Add(baked); return baked;
             }
             catch(System.Exception e)
@@ -297,7 +297,7 @@ namespace NestPop.Presentation
 #if UNITY_EDITOR
         private bool geroDebugOpen;
         private int geroDebugFilter = 2;
-        private float geroDebugMipBias;
+        private float geroDebugMipBias = -.1f;
         private void ApplyGeroDebugSampling()
         {
             foreach (var texture in geroBakedTextures)
@@ -319,7 +319,7 @@ namespace NestPop.Presentation
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             float width = geroDebugOpen ? 165f : 92f;
-            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 555 : 30), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 610 : 30), GUI.skin.box);
             if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test", GUILayout.Height(20)))
                 geroDebugOpen = !geroDebugOpen;
             if (geroDebugOpen)
@@ -338,6 +338,9 @@ namespace NestPop.Presentation
                 if (GUILayout.Button("Celebrate", GUILayout.Height(20))) SetGeroMood(GeroMood.Celebrate, 3f);
                 if (GUILayout.Button("Sleep", GUILayout.Height(20))) SetGeroMood(GeroMood.Sleep, 5f);
                 GUILayout.Label("Screen: " + Screen.width + " x " + Screen.height);
+                GUILayout.Label("Baked layers: " + geroBakedTextures.Count);
+                if (geroBakedTextures.Count > 0)
+                    GUILayout.Label("Texture: " + geroBakedTextures[0].width + " x " + geroBakedTextures[0].height);
                 GUILayout.Label("Filter: " + ((FilterMode)geroDebugFilter).ToString());
                 if (GUILayout.Button("Change filter", GUILayout.Height(20)))
                 { geroDebugFilter = (geroDebugFilter + 1) % 3; ApplyGeroDebugSampling(); }
