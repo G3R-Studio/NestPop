@@ -21,11 +21,13 @@ Shader "NestPop/GeroRelief"
             fixed4 frag(v2f i):SV_Target
             {
                 fixed4 c=tex2D(_MainTex,i.uv);
-                float2 d=_MainTex_TexelSize.xy*2.0;
+                float2 d=_MainTex_TexelSize.xy*6.0;
                 float lightEdge=saturate(c.a-tex2D(_MainTex,i.uv+float2(-d.x,d.y)).a);
                 float darkEdge=saturate(c.a-tex2D(_MainTex,i.uv+float2(d.x,-d.y)).a);
                 float luminance=dot(c.rgb,float3(.299,.587,.114));
-                float relief=1.0+(luminance-.65)*.20+lightEdge*.13-darkEdge*.25;
+                float lowerRim=saturate(c.a-tex2D(_MainTex,i.uv+float2(d.x,-d.y)*1.8).a);
+                float relief=1.0+(luminance-.72)*.65+lightEdge*.18-darkEdge*.30-lowerRim*.15;
+                relief=clamp(relief,.58,1.12);
                 c.rgb=saturate(c.rgb*relief);
                 return c*i.color;
             }
