@@ -2353,6 +2353,7 @@ namespace NestPop.Presentation
             bool themeAnimating=TickTheme(now);
             bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||(InLesson&&!reducedEffects)));
+            bool geroFrame=page==Page.Home&&!settingsOpen&&!reducedEffects;
             bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
@@ -2360,7 +2361,7 @@ namespace NestPop.Presentation
             bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames||
                 (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements));
             UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
-            if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)return;
+            if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick&&!geroFrame)return;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             pageGroup.alpha=1f;
