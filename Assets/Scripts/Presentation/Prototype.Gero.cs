@@ -87,7 +87,7 @@ namespace NestPop.Presentation
                     float nx=(x-cx)/rx, ny=(y-cy)/ry;
                     float nz=Mathf.Sqrt(Mathf.Max(0,1-nx*nx-ny*ny));
                     float diffuse=Mathf.Clamp01(-.38f*nx+.48f*ny+.79f*nz);
-                    float light=.67f+.48f*diffuse;
+                    float light=.82f+.20f*diffuse;
                     // Preserve hue, facial markings and the exact transparency.
                     p.r=(byte)Mathf.Clamp(Mathf.RoundToInt(p.r*light),0,255);
                     p.g=(byte)Mathf.Clamp(Mathf.RoundToInt(p.g*light),0,255);
