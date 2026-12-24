@@ -21,14 +21,18 @@ Shader "NestPop/GeroRelief"
             fixed4 frag(v2f i):SV_Target
             {
                 fixed4 c=tex2D(_MainTex,i.uv);
-                float2 d=_MainTex_TexelSize.xy*6.0;
-                float lightEdge=saturate(c.a-tex2D(_MainTex,i.uv+float2(-d.x,d.y)).a);
-                float darkEdge=saturate(c.a-tex2D(_MainTex,i.uv+float2(d.x,-d.y)).a);
+                // Broad matte modelling, plus a narrow rounded bevel inside the silhouette.
+                float2 d=_MainTex_TexelSize.xy;
+                float2 direction=float2(-.65,.76);
+                float nearLight=saturate(c.a-tex2D(_MainTex,i.uv+direction*d*4).a);
+                float nearDark=saturate(c.a-tex2D(_MainTex,i.uv-direction*d*4).a);
+                float broadDark=saturate(c.a-tex2D(_MainTex,i.uv-direction*d*13).a);
+                float broadLight=saturate(c.a-tex2D(_MainTex,i.uv+direction*d*13).a);
                 float luminance=dot(c.rgb,float3(.299,.587,.114));
-                float lowerRim=saturate(c.a-tex2D(_MainTex,i.uv+float2(d.x,-d.y)*1.8).a);
-                float relief=1.0+(luminance-.72)*.65+lightEdge*.18-darkEdge*.30-lowerRim*.15;
-                relief=clamp(relief,.58,1.12);
-                c.rgb=saturate(c.rgb*relief);
+                float light=1.0+(luminance-.70)*.85;
+                light+=.10*broadLight+.12*nearLight-.24*broadDark-.16*nearDark;
+                light+=.24*(i.uv.y-.5)-.12*(i.uv.x-.5);
+                c.rgb=saturate(c.rgb*clamp(light,.52,1.15));
                 return c*i.color;
             }
             ENDCG
