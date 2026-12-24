@@ -100,7 +100,7 @@ namespace NestPop.Presentation
                     pixels[i]=p;
                 }
                 baked.SetPixels32(pixels); baked.Apply(false,true);
-                baked.filterMode=source.filterMode; baked.wrapMode=source.wrapMode;
+                baked.filterMode=FilterMode.Bilinear; baked.wrapMode=TextureWrapMode.Clamp;
                 geroBakedTextures.Add(baked); return baked;
             }
             catch(System.Exception e)
@@ -111,7 +111,7 @@ namespace NestPop.Presentation
             finally { RenderTexture.active=previous; RenderTexture.ReleaseTemporary(rt); }
         }
 
-        // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
+        // Uses the pooled UI renderer at the active home display cadence.
         private static readonly Rect GeroHomeBounds = new Rect(240, 289, 76, 76);
 
         private void DrawGero()
