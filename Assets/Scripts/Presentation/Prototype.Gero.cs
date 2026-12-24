@@ -112,7 +112,7 @@ namespace NestPop.Presentation
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
-        private static readonly Rect GeroHomeBounds = new Rect(240, 287, 76, 76);
+        private static readonly Rect GeroHomeBounds = new Rect(240, 292, 76, 76);
 
         private void DrawGero()
         {
@@ -166,8 +166,6 @@ namespace NestPop.Presentation
                     crestBend = motion * geroDebugCrestBend;
                 }
 #endif
-                GeroSoftPart(bounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f) + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
-                GeroSoftPart(bounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f + Mathf.PI) - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
                 // Arms behind body: the overlapping roots are hidden by the body silhouette.
                 GeroSoftPart(bounds, geroRig[1], 103, 151, -.5f, .866f, 48f, motion * leftLift, 0f, new Rect(55, 134, 72, 78));
                 GeroSoftPart(bounds, geroRig[2], 237, 145, .588f, .809f, 48f, -motion * rightLift, 0f, new Rect(213, 127, 70, 78));
@@ -175,6 +173,11 @@ namespace NestPop.Presentation
                 // overlay identically, so no undeformed silhouette is left behind.
                 GeroSoftPart(bounds, geroRig[0], 167, 76, 0, -1, 45f, 0f, crestBend, new Rect(75, 24, 188, 210));
                 GeroSoftPart(bounds, geroRig[5], 167, 76, 0, -1, 45f, 0f, crestBend, new Rect(143, 24, 48, 58));
+                // Feet overlap the lower body and button face in the seated pose.
+                var feetBounds = bounds;
+                feetBounds.y += 2f;
+                GeroSoftPart(feetBounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f) + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
+                GeroSoftPart(feetBounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f + Mathf.PI) - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
             }
             for (int i = rigReady ? 3 : 0; i < geroLayers.Length; i++)
             {
