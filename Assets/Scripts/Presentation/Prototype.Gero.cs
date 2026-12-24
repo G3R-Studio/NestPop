@@ -112,7 +112,7 @@ namespace NestPop.Presentation
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
-        private static readonly Rect GeroHomeBounds = new Rect(272, 218, 76, 76);
+        private static readonly Rect GeroHomeBounds = new Rect(240, 282, 76, 76);
 
         private void DrawGero()
         {
@@ -144,11 +144,11 @@ namespace NestPop.Presentation
                 float surprise = geroMood == GeroMood.Surprise ? 1f : 0f;
                 float sleep = geroMood == GeroMood.Sleep ? 1f : 0f;
                 float stretch = motion * (.06f * pulse + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
-                float oldBottom = bounds.yMax;
+                float oldBottom = bounds.y + bounds.height * (242f / 256f);
                 float oldCenter = bounds.center.x;
                 bounds.height *= 1f + stretch;
                 bounds.width *= 1f - stretch * .65f;
-                bounds.y = oldBottom - bounds.height;
+                bounds.y = oldBottom - bounds.height * (242f / 256f);
                 bounds.x = oldCenter - bounds.width * .5f;
                 float sway = Mathf.Sin(now * 1.8f);
                 // Bend each limb along its length, keeping the root inside the body.
