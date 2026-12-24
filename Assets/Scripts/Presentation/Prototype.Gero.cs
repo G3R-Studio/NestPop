@@ -112,7 +112,7 @@ namespace NestPop.Presentation
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
-        private static readonly Rect GeroHomeBounds = new Rect(240, 282, 76, 76);
+        private static readonly Rect GeroHomeBounds = new Rect(240, 287, 76, 76);
 
         private void DrawGero()
         {
@@ -124,13 +124,15 @@ namespace NestPop.Presentation
             float tap = GeroTapProgress(now);
             float bounce = reducedEffects ? 0f : Mathf.Sin(tap * Mathf.PI) * 7f;
             float idleTime = geroIdleAt >= 0f ? now - geroIdleAt : now;
-            float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * 1.2f;
+            float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * .75f;
             if (!reducedEffects && geroMood == GeroMood.Celebrate) bounce += Mathf.Abs(Mathf.Sin(now * 10f)) * 8f;
             // Keep motion proportional to the compact side placement.
             float sizeScale = GeroHomeBounds.width / 104f;
             var bounds = GeroHomeBounds;
             bounds.y -= bounce * sizeScale;
+            const float seatAnchor = 212f / 256f;
             bounds.height += breath * sizeScale;
+            bounds.y -= breath * sizeScale * seatAnchor;
             bool rigReady = geroRigReady;
             if (rigReady)
             {
@@ -144,11 +146,11 @@ namespace NestPop.Presentation
                 float surprise = geroMood == GeroMood.Surprise ? 1f : 0f;
                 float sleep = geroMood == GeroMood.Sleep ? 1f : 0f;
                 float stretch = motion * (.06f * pulse + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
-                float oldBottom = bounds.y + bounds.height * (242f / 256f);
+                float oldBottom = bounds.y + bounds.height * seatAnchor;
                 float oldCenter = bounds.center.x;
                 bounds.height *= 1f + stretch;
                 bounds.width *= 1f - stretch * .65f;
-                bounds.y = oldBottom - bounds.height * (242f / 256f);
+                bounds.y = oldBottom - bounds.height * seatAnchor;
                 bounds.x = oldCenter - bounds.width * .5f;
                 float sway = Mathf.Sin(now * 1.8f);
                 // Bend each limb along its length, keeping the root inside the body.
@@ -164,8 +166,8 @@ namespace NestPop.Presentation
                     crestBend = motion * geroDebugCrestBend;
                 }
 #endif
-                GeroSoftPart(bounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (3f * sway + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
-                GeroSoftPart(bounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (-3f * sway - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
+                GeroSoftPart(bounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f) + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
+                GeroSoftPart(bounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f + Mathf.PI) - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
                 // Arms behind body: the overlapping roots are hidden by the body silhouette.
                 GeroSoftPart(bounds, geroRig[1], 103, 151, -.5f, .866f, 48f, motion * leftLift, 0f, new Rect(55, 134, 72, 78));
                 GeroSoftPart(bounds, geroRig[2], 237, 145, .588f, .809f, 48f, -motion * rightLift, 0f, new Rect(213, 127, 70, 78));
