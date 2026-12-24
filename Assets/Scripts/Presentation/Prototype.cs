@@ -2054,12 +2054,12 @@ namespace NestPop.Presentation
                 DrawRaisedIcon(Around(new Vector2(327,28),26),new Color32(222,222,222,255),gear);
                 if(Action(new Rect(308,9,38,38),"",invisible:true))Settings();
                 DrawHomeWordmark();
-                DrawGero();
                 
                 IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
                 if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
+                DrawGero();
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
 #if UNITY_EDITOR
                 if(Action(new Rect(42,491,276,42),T("Other games","Другие игры"),false,ButtonColor,18)){Persist();Navigate(Page.OtherGames);return;}
