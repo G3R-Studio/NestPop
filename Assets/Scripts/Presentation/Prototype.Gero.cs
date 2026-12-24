@@ -22,7 +22,7 @@ namespace NestPop.Presentation
             redraw = true;
         }
         private const float GeroTapMotionDuration = .45f;
-        private const float GeroTapReactionDuration = 1.4f;
+        private const float GeroTapReactionDuration = GeroTapMotionDuration;
         private float geroTapAt = -100f;
         private float GeroTapProgress(float now) => Mathf.Clamp01((now - geroTapAt) / GeroTapMotionDuration);
         private bool TryGeroTap(float now)
