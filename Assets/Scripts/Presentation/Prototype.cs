@@ -196,7 +196,7 @@ namespace NestPop.Presentation
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
         private AudioSource audioSource;
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
-        private AudioClip mergeClip;
+        private AudioClip mergeClip, mergeThirdClip;
         private bool appPaused;
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
@@ -526,6 +526,7 @@ namespace NestPop.Presentation
             buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);yield return null;
             clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);yield return null;
             mergeClip=Sequence("Nest",.34f,new[]{60,67},.055f,.12f);yield return null;
+            mergeThirdClip=Sequence("Nest third layer",.34f,new[]{62,69},.055f,.12f);yield return null;
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
@@ -1074,7 +1075,7 @@ namespace NestPop.Presentation
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
-                Play(completed!=null?clearClip:before!=null?mergeClip:placeClip);
+                Play(completed!=null?clearClip:before!=null?(result.Outer-result.Inner>=2?mergeThirdClip:mergeClip):placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
@@ -2464,6 +2465,7 @@ namespace NestPop.Presentation
             if(audioSource!=null)audioSource.Stop();
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
             if(mergeClip!=null)Destroy(mergeClip);
+            if(mergeThirdClip!=null)Destroy(mergeThirdClip);
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
