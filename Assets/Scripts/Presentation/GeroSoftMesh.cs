@@ -13,8 +13,14 @@ namespace NestPop.Presentation
 
         public void Configure(Vector2 root, Vector2 direction, float span, float degrees, float displacement, Rect sourceRegion)
         {
-            origin = root; axis = direction.normalized; length = Mathf.Max(1f, span);
-            angle = degrees * Mathf.Deg2Rad; bend = displacement; region = sourceRegion;
+            Vector2 nextAxis = direction.normalized;
+            float nextLength = Mathf.Max(1f, span);
+            float nextAngle = degrees * Mathf.Deg2Rad;
+            if (enabled && origin == root && axis == nextAxis && length == nextLength
+                && angle == nextAngle && bend == displacement && region == sourceRegion)
+                return;
+            origin = root; axis = nextAxis; length = nextLength;
+            angle = nextAngle; bend = displacement; region = sourceRegion;
             enabled = true;
             graphic.SetVerticesDirty();
         }
