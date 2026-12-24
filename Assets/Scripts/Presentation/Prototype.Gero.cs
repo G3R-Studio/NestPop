@@ -9,6 +9,7 @@ namespace NestPop.Presentation
         private bool geroLoaded;
         private bool geroRigReady;
         private Material geroReliefMaterial;
+        private readonly System.Collections.Generic.List<Texture2D> geroBakedTextures = new System.Collections.Generic.List<Texture2D>();
         private enum GeroMood { Neutral, Happy, Sad, Surprise, Celebrate, Sleep }
         private GeroMood geroMood;
         private float geroMoodUntil;
@@ -41,8 +42,7 @@ namespace NestPop.Presentation
             if (!geroLoaded)
             {
                 geroLoaded = true;
-                var reliefShader = Resources.Load<Shader>("GERO/GeroRelief");
-                if (reliefShader != null && reliefShader.isSupported) geroReliefMaterial = new Material(reliefShader);
+
                 geroLayers = new Texture2D[GeroLayerNames.Length];
                 for (int i = 0; i < geroLayers.Length; i++)
                     geroLayers[i] = Resources.Load<Texture2D>("GERO/" + GeroLayerNames[i]);
@@ -50,6 +50,8 @@ namespace NestPop.Presentation
                 geroRig = new Texture2D[rig.Length];
                 for (int i = 0; i < rig.Length; i++) geroRig[i] = Resources.Load<Texture2D>("GERO/" + rig[i]);
                 geroRigReady = System.Array.TrueForAll(geroRig, texture => texture != null);
+                for (int i = 0; i < 3; i++) geroLayers[i] = BakeGeroVolume(geroLayers[i]);
+                for (int i = 0; i < geroRig.Length; i++) geroRig[i] = BakeGeroVolume(geroRig[i]);
                 string[] faces = { "eyes_happy", "eyes_sad", "eyes_sleep", "mouth_happy", "mouth_sad", "mouth_surprise", "mouth_sleep" };
                 geroFaces = new Texture2D[faces.Length];
                 for (int i = 0; i < faces.Length; i++) geroFaces[i] = Resources.Load<Texture2D>("GERO/" + faces[i]);
@@ -57,6 +59,51 @@ namespace NestPop.Presentation
             foreach (var layer in geroLayers)
                 if (layer == null) return false;
             return true;
+        }
+
+        // Bake lighting into the original alpha masks once; the rig UVs and pivots stay intact.
+        private Texture2D BakeGeroVolume(Texture2D source)
+        {
+            if (source == null) return null;
+            int w = source.width, h = source.height;
+            var previous = RenderTexture.active;
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
+            Texture2D baked = null;
+            try
+            {
+                Graphics.Blit(source, rt);
+                RenderTexture.active = rt;
+                baked = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                baked.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                var pixels = baked.GetPixels32();
+                int left=w, right=0, bottom=h, top=0;
+                for(int y=0;y<h;y++) for(int x=0;x<w;x++)
+                    if(pixels[y*w+x].a>128){left=Mathf.Min(left,x);right=Mathf.Max(right,x);bottom=Mathf.Min(bottom,y);top=Mathf.Max(top,y);}
+                float rx=Mathf.Max(1,(right-left)*.5f), ry=Mathf.Max(1,(top-bottom)*.5f);
+                float cx=(left+right)*.5f, cy=(bottom+top)*.5f;
+                for(int y=0;y<h;y++) for(int x=0;x<w;x++)
+                {
+                    int i=y*w+x; Color32 p=pixels[i]; if(p.a==0)continue;
+                    float nx=(x-cx)/rx, ny=(y-cy)/ry;
+                    float nz=Mathf.Sqrt(Mathf.Max(0,1-nx*nx-ny*ny));
+                    float diffuse=Mathf.Clamp01(-.38f*nx+.48f*ny+.79f*nz);
+                    float light=.67f+.48f*diffuse;
+                    // Preserve hue, facial markings and the exact transparency.
+                    p.r=(byte)Mathf.Clamp(Mathf.RoundToInt(p.r*light),0,255);
+                    p.g=(byte)Mathf.Clamp(Mathf.RoundToInt(p.g*light),0,255);
+                    p.b=(byte)Mathf.Clamp(Mathf.RoundToInt(p.b*light),0,255);
+                    pixels[i]=p;
+                }
+                baked.SetPixels32(pixels); baked.Apply(false,true);
+                baked.filterMode=source.filterMode; baked.wrapMode=source.wrapMode;
+                geroBakedTextures.Add(baked); return baked;
+            }
+            catch(System.Exception e)
+            {
+                if(baked!=null)Destroy(baked);
+                Debug.LogWarning("GERO texture bake failed: "+e.Message); return source;
+            }
+            finally { RenderTexture.active=previous; RenderTexture.ReleaseTemporary(rt); }
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
