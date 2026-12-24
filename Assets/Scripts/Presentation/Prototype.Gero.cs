@@ -127,7 +127,33 @@ namespace NestPop.Presentation
                     }
                     known=next;
                 }
-                baked.SetPixels32(pixels); baked.Apply(true,true);
+                baked.SetPixels32(pixels, 0);
+                // Downsample straight-alpha textures using alpha-weighted RGB.
+                int mw=w, mh=h;
+                var level=pixels;
+                for (int mip=1; mip<baked.mipmapCount; mip++)
+                {
+                    int nw=Mathf.Max(1,mw/2), nh=Mathf.Max(1,mh/2);
+                    var lower=new Color32[nw*nh];
+                    for(int y=0;y<nh;y++) for(int x=0;x<nw;x++)
+                    {
+                        int a=0, rr=0, gg=0, bb=0, ur=0, ug=0, ub=0;
+                        for(int dy=0;dy<2;dy++) for(int dx=0;dx<2;dx++)
+                        {
+                            var p=level[Mathf.Min(mh-1,y*2+dy)*mw+Mathf.Min(mw-1,x*2+dx)];
+                            a+=p.a; rr+=p.r*p.a; gg+=p.g*p.a; bb+=p.b*p.a;
+                            ur+=p.r; ug+=p.g; ub+=p.b;
+                        }
+                        lower[y*nw+x]=new Color32(
+                            (byte)(a>0?(rr+a/2)/a:ur/4),
+                            (byte)(a>0?(gg+a/2)/a:ug/4),
+                            (byte)(a>0?(bb+a/2)/a:ub/4),
+                            (byte)((a+2)/4));
+                    }
+                    baked.SetPixels32(lower,mip);
+                    level=lower; mw=nw; mh=nh;
+                }
+                baked.Apply(false,true);
                 baked.filterMode=FilterMode.Trilinear; baked.wrapMode=TextureWrapMode.Clamp;
                 geroBakedTextures.Add(baked); return baked;
             }
