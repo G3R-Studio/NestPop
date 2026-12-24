@@ -19,7 +19,16 @@ namespace NestPop.Presentation
             geroMoodUntil = Time.unscaledTime + duration;
             redraw = true;
         }
+        private const float GeroTapMotionDuration = .45f;
+        private const float GeroTapReactionDuration = 1.4f;
         private float geroTapAt = -100f;
+        private bool TryGeroTap(float now)
+        {
+            if (now - geroTapAt < GeroTapReactionDuration) return false;
+            geroTapAt = now;
+            SetGeroMood(GeroMood.Happy, GeroTapReactionDuration);
+            return true;
+        }
         private float geroGreetingAt = -100f;
         private float geroBlinkAt = -100f;
         private float geroIdleAt = -100f;
@@ -54,9 +63,9 @@ namespace NestPop.Presentation
             if (!LoadGero()) return;
             float now = Time.unscaledTime;
             if (!settingsOpen && Action(GeroHomeBounds, "", silent: true, invisible: true))
-            { geroTapAt = now; SetGeroMood(GeroMood.Happy, 1.4f); }
+                TryGeroTap(now);
             if (now >= geroMoodUntil) geroMood = GeroMood.Neutral;
-            float tap = Mathf.Clamp01((now - geroTapAt) / .45f);
+            float tap = Mathf.Clamp01((now - geroTapAt) / GeroTapMotionDuration);
             float bounce = reducedEffects ? 0f : Mathf.Sin(tap * Mathf.PI) * 7f;
             float idleTime = geroIdleAt >= 0f ? now - geroIdleAt : now;
             float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * 1.2f;
