@@ -2467,6 +2467,7 @@ namespace NestPop.Presentation
             Application.onBeforeRender -= RefreshDragBeforeRender;
             if(orbitDisc!=null)Destroy(orbitDisc);
             if(geroReliefMaterial!=null)Destroy(geroReliefMaterial);
+            foreach(var texture in geroBakedTextures)if(texture!=null)Destroy(texture);
             
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
