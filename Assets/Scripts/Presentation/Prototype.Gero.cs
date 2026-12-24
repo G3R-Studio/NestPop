@@ -8,6 +8,7 @@ namespace NestPop.Presentation
         private Texture2D[] geroLayers;
         private bool geroLoaded;
         private bool geroRigReady;
+        private Material geroReliefMaterial;
         private enum GeroMood { Neutral, Happy, Sad, Surprise, Celebrate, Sleep }
         private GeroMood geroMood;
         private float geroMoodUntil;
@@ -40,6 +41,8 @@ namespace NestPop.Presentation
             if (!geroLoaded)
             {
                 geroLoaded = true;
+                var reliefShader = Resources.Load<Shader>("GERO/GeroRelief");
+                if (reliefShader != null && reliefShader.isSupported) geroReliefMaterial = new Material(reliefShader);
                 geroLayers = new Texture2D[GeroLayerNames.Length];
                 for (int i = 0; i < geroLayers.Length; i++)
                     geroLayers[i] = Resources.Load<Texture2D>("GERO/" + GeroLayerNames[i]);
@@ -76,6 +79,9 @@ namespace NestPop.Presentation
             var bounds = GeroHomeBounds;
             bounds.y -= bounce * sizeScale;
             bounds.height += breath * sizeScale;
+            // A compact contact shadow anchors GERO to the same visual plane as the logo.
+            float shadowScale = 1f - Mathf.Clamp01(bounce / 14f) * .22f;
+            Fill(new Rect(GeroHomeBounds.x + 23f + (1f-shadowScale)*20f, GeroHomeBounds.y + 67f, 42f*shadowScale, 8f), new Color(.22f,.12f,.09f,.30f*shadowScale), glow);
             bool rigReady = geroRigReady;
             if (rigReady)
             {
@@ -158,13 +164,13 @@ namespace NestPop.Presentation
                     else if (geroMood == GeroMood.Sleep) face = 6;
                 }
                 if (face >= 0 && geroFaces[face] != null) texture = geroFaces[face];
-                Fill(rect, Color.white, texture);
+                Fill(rect, Color.white, texture, material: i < 3 ? geroReliefMaterial : null);
             }
         }
         private void GeroSoftPart(Rect bounds, Texture2D texture, float x, float y,
             float dx, float dy, float length, float angle, float bend, Rect sourceRegion)
         {
-            Fill(bounds, Color.white, texture, true);
+            Fill(bounds, Color.white, texture, true, geroReliefMaterial);
             RawImage image = images[imageCursor - 1];
             var mesh = image.GetComponent<GeroSoftMesh>();
             if (mesh == null) mesh = image.gameObject.AddComponent<GeroSoftMesh>();
