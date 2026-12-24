@@ -88,6 +88,11 @@ namespace NestPop.Presentation
                     float nz=Mathf.Sqrt(Mathf.Max(0,1-nx*nx-ny*ny));
                     float diffuse=Mathf.Clamp01(-.38f*nx+.48f*ny+.79f*nz);
                     float light=.82f+.20f*diffuse;
+                    // A restrained inner bevel on the lower/right edge, never outside the alpha mask.
+                    int step=Mathf.Max(1,Mathf.RoundToInt(Mathf.Min(rx,ry)*.09f));
+                    int sx=Mathf.Min(w-1,x+step), sy=Mathf.Max(0,y-step);
+                    float rim=Mathf.Clamp01((p.a-pixels[sy*w+sx].a)/255f);
+                    light-=.12f*rim;
                     // Preserve hue, facial markings and the exact transparency.
                     p.r=(byte)Mathf.Clamp(Mathf.RoundToInt(p.r*light),0,255);
                     p.g=(byte)Mathf.Clamp(Mathf.RoundToInt(p.g*light),0,255);
