@@ -21,7 +21,7 @@ namespace NestPop.Presentation
             geroMoodUntil = Time.unscaledTime + duration;
             redraw = true;
         }
-        private const float GeroTapMotionDuration = .45f;
+        private const float GeroTapMotionDuration = .68f;
         private const float GeroTapReactionDuration = GeroTapMotionDuration;
         private float geroTapAt = -100f;
         private float GeroTapProgress(float now) => Mathf.Clamp01((now - geroTapAt) / GeroTapMotionDuration);
@@ -122,7 +122,9 @@ namespace NestPop.Presentation
                 TryGeroTap(now);
             if (now >= geroMoodUntil) geroMood = GeroMood.Neutral;
             float tap = GeroTapProgress(now);
-            float bounce = reducedEffects ? 0f : Mathf.Sin(tap * Mathf.PI) * 7f;
+            float age = tap * GeroTapMotionDuration;
+            float flight = Mathf.Clamp01((age - .10f) / .30f);
+            float bounce = reducedEffects ? 0f : 40f * flight * (1f - flight);
             float idleTime = geroIdleAt >= 0f ? now - geroIdleAt : now;
             float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * .75f;
             if (!reducedEffects && geroMood == GeroMood.Celebrate) bounce += Mathf.Abs(Mathf.Sin(now * 10f)) * 8f;
@@ -139,23 +141,25 @@ namespace NestPop.Presentation
                 float motion = reducedEffects ? 0f : 1f;
                 float greetingAge = now - Mathf.Max(pageEntered, geroGreetingAt);
                 float wave = greetingAge >= 0f && greetingAge < 1.2f ? Mathf.Sin(greetingAge * Mathf.PI / 1.2f) * (35f + 22f * Mathf.Sin(greetingAge * 19f)) : 0f;
-                float pulse = Mathf.Sin(tap * Mathf.PI);
+                float pulse = Mathf.Sin(flight * Mathf.PI);
+                float anticipation = age < .10f ? Mathf.Sin(age / .10f * Mathf.PI) : 0f;
+                float landing = age >= .40f && age < .53f ? Mathf.Sin((age-.40f)/.13f*Mathf.PI) : 0f;
                 float joy = geroMood == GeroMood.Celebrate ? Mathf.Sin(now * 10f) : 0f;
                 float sad = geroMood == GeroMood.Sad ? 1f : 0f;
                 float happy = geroMood == GeroMood.Happy ? Mathf.SmoothStep(0f,1f,Mathf.Clamp01((geroMoodUntil-now)/.30f)) : 0f;
                 if (geroMood == GeroMood.Happy && tap < 1f) happy *= Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f));
                 float surprise = geroMood == GeroMood.Surprise ? 1f : 0f;
                 float sleep = geroMood == GeroMood.Sleep ? 1f : 0f;
-                float stretch = motion * (.06f * pulse + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
+                float stretch = motion * (-.10f * anticipation - .12f * landing + .10f * pulse + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
                 float oldBottom = bounds.y + bounds.height * seatAnchor;
                 float oldCenter = bounds.center.x;
                 bounds.height *= 1f + stretch;
-                bounds.width *= 1f - stretch * .65f;
+                bounds.width /= 1f + stretch;
                 bounds.y = oldBottom - bounds.height * seatAnchor;
                 bounds.x = oldCenter - bounds.width * .5f;
                 float sway = Mathf.Sin(now * 1.8f);
                 // Bend each limb along its length, keeping the root inside the body.
-                float leftLift = Mathf.Clamp(4f * sway + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 68f);
+                float leftLift = Mathf.Clamp(1.5f * sway + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 68f);
                 float rightLift = Mathf.Clamp(4f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 75f);
                 float crestBend = motion * (4f * Mathf.Sin(now * 2.4f - .8f)
                     + 12f * Mathf.Sin(tap * Mathf.PI * 2f - .5f) * (1f - tap) * Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f))
@@ -177,7 +181,7 @@ namespace NestPop.Presentation
                 // Feet overlap the lower body and button face in the seated pose.
                 var feetBounds = bounds;
                 feetBounds.y += 2f;
-                GeroSoftPart(feetBounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f) + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
+                GeroSoftPart(feetBounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (2f * Mathf.Sin(idleTime * 2.5f) + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
                 GeroSoftPart(feetBounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f + Mathf.PI) - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
             }
             for (int i = rigReady ? 3 : 0; i < geroLayers.Length; i++)
@@ -255,6 +259,7 @@ namespace NestPop.Presentation
                 geroDebugOpen = !geroDebugOpen;
             if (geroDebugOpen)
             {
+                GUILayout.Label("FPS: " + Mathf.RoundToInt(1f / Mathf.Max(.0001f, Time.unscaledDeltaTime)));
                 GUILayout.Label(LoadGero() ? "Textures: OK" : "Textures: missing");
                 GUILayout.Label(geroRig != null && System.Array.TrueForAll(geroRig, t => t != null) ? "Soft rig: OK" : "Rig: missing");
                 if (GUILayout.Button("Idle / breathing", GUILayout.Height(28))) GeroDebugPlay(0);
