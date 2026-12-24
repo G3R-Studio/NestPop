@@ -87,12 +87,12 @@ namespace NestPop.Presentation
                     float nx=(x-cx)/rx, ny=(y-cy)/ry;
                     float nz=Mathf.Sqrt(Mathf.Max(0,1-nx*nx-ny*ny));
                     float diffuse=Mathf.Clamp01(-.38f*nx+.48f*ny+.79f*nz);
-                    float light=.82f+.20f*diffuse;
+                    float light=.90f+.12f*diffuse;
                     // A restrained inner bevel on the lower/right edge, never outside the alpha mask.
                     int step=Mathf.Max(1,Mathf.RoundToInt(Mathf.Min(rx,ry)*.09f));
                     int sx=Mathf.Min(w-1,x+step), sy=Mathf.Max(0,y-step);
                     float rim=Mathf.Clamp01((p.a-pixels[sy*w+sx].a)/255f);
-                    light-=.12f*rim;
+                    light-=.055f*rim;
                     // Preserve hue, facial markings and the exact transparency.
                     p.r=(byte)Mathf.Clamp(Mathf.RoundToInt(p.r*light),0,255);
                     p.g=(byte)Mathf.Clamp(Mathf.RoundToInt(p.g*light),0,255);
@@ -112,7 +112,7 @@ namespace NestPop.Presentation
         }
 
         // Uses the existing pooled UI renderer and home menu's 30 Hz redraw.
-        private static readonly Rect GeroHomeBounds = new Rect(240, 292, 76, 76);
+        private static readonly Rect GeroHomeBounds = new Rect(240, 289, 76, 76);
 
         private void DrawGero()
         {
@@ -160,7 +160,7 @@ namespace NestPop.Presentation
                 float sway = Mathf.Sin(now * 1.8f);
                 // Bend each limb along its length, keeping the root inside the body.
                 float leftLift = Mathf.Clamp(1.5f * sway + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 68f);
-                float rightLift = Mathf.Clamp(4f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 75f);
+                float rightLift = Mathf.Clamp(1.5f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 75f);
                 float crestBend = motion * (4f * Mathf.Sin(now * 2.4f - .8f)
                     + 12f * Mathf.Sin(tap * Mathf.PI * 2f - .5f) * (1f - tap) * Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f))
                     + 9f * Mathf.Sin(now * 10f - 1f) * (geroMood == GeroMood.Celebrate ? 1f : 0f));
@@ -182,7 +182,7 @@ namespace NestPop.Presentation
                 var feetBounds = bounds;
                 feetBounds.y += 2f;
                 GeroSoftPart(feetBounds, geroRig[3], 130, 210, 0, 1, 25f, motion * (2f * Mathf.Sin(idleTime * 2.5f) + 12f * pulse + 10f * joy), 0f, new Rect(98, 194, 64, 48));
-                GeroSoftPart(feetBounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (8f * Mathf.Sin(idleTime * 2.5f + Mathf.PI) - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
+                GeroSoftPart(feetBounds, geroRig[4], 202, 212, 0, 1, 25f, motion * (2f * Mathf.Sin(idleTime * 2.5f + Mathf.PI) - 12f * pulse - 10f * joy), 0f, new Rect(170, 196, 64, 48));
             }
             for (int i = rigReady ? 3 : 0; i < geroLayers.Length; i++)
             {
@@ -253,25 +253,25 @@ namespace NestPop.Presentation
             if (scale <= 0f) return;
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            float width = 168f;
-            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 548 : 42), GUI.skin.box);
-            if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test", GUILayout.Height(30)))
+            float width = geroDebugOpen ? 150f : 76f;
+            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 460 : 30), GUI.skin.box);
+            if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test", GUILayout.Height(20)))
                 geroDebugOpen = !geroDebugOpen;
             if (geroDebugOpen)
             {
                 GUILayout.Label("FPS: " + Mathf.RoundToInt(1f / Mathf.Max(.0001f, Time.unscaledDeltaTime)));
                 GUILayout.Label(LoadGero() ? "Textures: OK" : "Textures: missing");
                 GUILayout.Label(geroRig != null && System.Array.TrueForAll(geroRig, t => t != null) ? "Soft rig: OK" : "Rig: missing");
-                if (GUILayout.Button("Idle / breathing", GUILayout.Height(28))) GeroDebugPlay(0);
-                if (GUILayout.Button("Blink", GUILayout.Height(28))) GeroDebugPlay(1);
-                if (GUILayout.Button("Greeting / arms", GUILayout.Height(28))) GeroDebugPlay(2);
-                if (GUILayout.Button("Tap / jump + smile", GUILayout.Height(28))) GeroDebugPlay(3);
-                if (GUILayout.Button("Reset preview", GUILayout.Height(28))) GeroDebugPlay(4);
-                if (GUILayout.Button("Happy", GUILayout.Height(26))) SetGeroMood(GeroMood.Happy, 3f);
-                if (GUILayout.Button("Sad", GUILayout.Height(26))) SetGeroMood(GeroMood.Sad, 3f);
-                if (GUILayout.Button("Surprise", GUILayout.Height(26))) SetGeroMood(GeroMood.Surprise, 3f);
-                if (GUILayout.Button("Celebrate", GUILayout.Height(26))) SetGeroMood(GeroMood.Celebrate, 3f);
-                if (GUILayout.Button("Sleep", GUILayout.Height(26))) SetGeroMood(GeroMood.Sleep, 5f);
+                if (GUILayout.Button("Idle / breathing", GUILayout.Height(20))) GeroDebugPlay(0);
+                if (GUILayout.Button("Blink", GUILayout.Height(20))) GeroDebugPlay(1);
+                if (GUILayout.Button("Greeting / arms", GUILayout.Height(20))) GeroDebugPlay(2);
+                if (GUILayout.Button("Tap / jump + smile", GUILayout.Height(20))) GeroDebugPlay(3);
+                if (GUILayout.Button("Reset preview", GUILayout.Height(20))) GeroDebugPlay(4);
+                if (GUILayout.Button("Happy", GUILayout.Height(20))) SetGeroMood(GeroMood.Happy, 3f);
+                if (GUILayout.Button("Sad", GUILayout.Height(20))) SetGeroMood(GeroMood.Sad, 3f);
+                if (GUILayout.Button("Surprise", GUILayout.Height(20))) SetGeroMood(GeroMood.Surprise, 3f);
+                if (GUILayout.Button("Celebrate", GUILayout.Height(20))) SetGeroMood(GeroMood.Celebrate, 3f);
+                if (GUILayout.Button("Sleep", GUILayout.Height(20))) SetGeroMood(GeroMood.Sleep, 5f);
                 bool manual = GUILayout.Toggle(geroDebugManualPose, "Manual soft rig pose");
                 if (manual != geroDebugManualPose) { geroDebugManualPose = manual; redraw = true; }
                 if (geroDebugManualPose)
@@ -301,7 +301,7 @@ namespace NestPop.Presentation
             {
                 case 1: geroBlinkAt = now; break;
                 case 2: geroGreetingAt = now; break;
-                case 3: geroTapAt = now; break;
+                case 3: TryGeroTap(now); break;
             }
             redraw = true;
         }
