@@ -196,7 +196,7 @@ namespace NestPop.Presentation
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
         private AudioSource audioSource;
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
-        private readonly AudioClip[] mergeClips=new AudioClip[6];
+        private AudioClip mergeClip;
         private bool appPaused;
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
@@ -486,7 +486,6 @@ namespace NestPop.Presentation
         }
         // Original procedural audio: no downloaded samples or external dependencies.
         private const int AudioRate=24000;
-        private static readonly int[] NestNotes={60,62,64,67,69,72};
         private static double Hz(int midi)=>440.0*System.Math.Pow(2,(midi-69)/12.0);
         private static void Voice(float[] buffer,int offset,float duration,int midi,float volume)
         {
@@ -526,8 +525,7 @@ namespace NestPop.Presentation
             returnClip=Sequence("Return",.20f,new[]{65,60},.055f,.07f);yield return null;
             buttonClip=Sequence("UI tap",.11f,new[]{79},0,.065f);yield return null;
             clearClip=Sequence("Complete",.72f,new[]{60,64,67,72,76},.085f,.12f);yield return null;
-            for(int i=0;i<mergeClips.Length;i++)
-            {mergeClips[i]=Sequence("Nest "+i,.34f,new[]{NestNotes[i],NestNotes[i]+7},.055f,.12f);yield return null;}
+            mergeClip=Sequence("Nest",.34f,new[]{60,67},.055f,.12f);yield return null;
         }
         private void Play(AudioClip clip)
         {if(sound&&!appPaused&&audioSource!=null&&clip!=null)audioSource.PlayOneShot(clip);}
@@ -1076,7 +1074,7 @@ namespace NestPop.Presentation
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
-                Play(completed!=null?clearClip:before!=null?mergeClips[(int)result.Shape]:placeClip);
+                Play(completed!=null?clearClip:before!=null?mergeClip:placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
@@ -2465,7 +2463,7 @@ namespace NestPop.Presentation
             foreach(var t in sprites)ReleaseGenerated(t);
             if(audioSource!=null)audioSource.Stop();
             foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
-            foreach(var clip in mergeClips)if(clip!=null)Destroy(clip);
+            if(mergeClip!=null)Destroy(mergeClip);
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
