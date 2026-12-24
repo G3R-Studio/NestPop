@@ -296,6 +296,17 @@ namespace NestPop.Presentation
 
 #if UNITY_EDITOR
         private bool geroDebugOpen;
+        private int geroDebugFilter = 2;
+        private float geroDebugMipBias;
+        private void ApplyGeroDebugSampling()
+        {
+            foreach (var texture in geroBakedTextures)
+            {
+                if (texture == null) continue;
+                texture.filterMode = (FilterMode)geroDebugFilter;
+                texture.mipMapBias = geroDebugMipBias;
+            }
+        }
         private bool geroDebugManualPose;
         private float geroDebugArmLift;
         private float geroDebugCrestBend;
@@ -307,8 +318,8 @@ namespace NestPop.Presentation
             if (scale <= 0f) return;
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            float width = geroDebugOpen ? 150f : 76f;
-            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 460 : 30), GUI.skin.box);
+            float width = geroDebugOpen ? 165f : 92f;
+            GUILayout.BeginArea(new Rect(8, 8, width, geroDebugOpen ? 555 : 30), GUI.skin.box);
             if (GUILayout.Button(geroDebugOpen ? "GERO test: close" : "GERO test", GUILayout.Height(20)))
                 geroDebugOpen = !geroDebugOpen;
             if (geroDebugOpen)
@@ -326,6 +337,13 @@ namespace NestPop.Presentation
                 if (GUILayout.Button("Surprise", GUILayout.Height(20))) SetGeroMood(GeroMood.Surprise, 3f);
                 if (GUILayout.Button("Celebrate", GUILayout.Height(20))) SetGeroMood(GeroMood.Celebrate, 3f);
                 if (GUILayout.Button("Sleep", GUILayout.Height(20))) SetGeroMood(GeroMood.Sleep, 5f);
+                GUILayout.Label("Screen: " + Screen.width + " x " + Screen.height);
+                GUILayout.Label("Filter: " + ((FilterMode)geroDebugFilter).ToString());
+                if (GUILayout.Button("Change filter", GUILayout.Height(20)))
+                { geroDebugFilter = (geroDebugFilter + 1) % 3; ApplyGeroDebugSampling(); }
+                GUILayout.Label("Mip bias: " + geroDebugMipBias.ToString("F2"));
+                float bias = GUILayout.HorizontalSlider(geroDebugMipBias, -1.5f, .5f);
+                if (bias != geroDebugMipBias) { geroDebugMipBias = bias; ApplyGeroDebugSampling(); }
                 bool manual = GUILayout.Toggle(geroDebugManualPose, "Manual soft rig pose");
                 if (manual != geroDebugManualPose) { geroDebugManualPose = manual; redraw = true; }
                 if (geroDebugManualPose)
