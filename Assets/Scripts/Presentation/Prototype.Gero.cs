@@ -142,7 +142,8 @@ namespace NestPop.Presentation
                 float pulse = Mathf.Sin(tap * Mathf.PI);
                 float joy = geroMood == GeroMood.Celebrate ? Mathf.Sin(now * 10f) : 0f;
                 float sad = geroMood == GeroMood.Sad ? 1f : 0f;
-                float happy = geroMood == GeroMood.Happy ? 1f : 0f;
+                float happy = geroMood == GeroMood.Happy ? Mathf.SmoothStep(0f,1f,Mathf.Clamp01((geroMoodUntil-now)/.30f)) : 0f;
+                if (geroMood == GeroMood.Happy && tap < 1f) happy *= Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f));
                 float surprise = geroMood == GeroMood.Surprise ? 1f : 0f;
                 float sleep = geroMood == GeroMood.Sleep ? 1f : 0f;
                 float stretch = motion * (.06f * pulse + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
@@ -157,7 +158,7 @@ namespace NestPop.Presentation
                 float leftLift = Mathf.Clamp(4f * sway + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 68f);
                 float rightLift = Mathf.Clamp(4f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 75f);
                 float crestBend = motion * (4f * Mathf.Sin(now * 2.4f - .8f)
-                    + 12f * Mathf.Sin(tap * Mathf.PI * 2f - .5f) * (1f - tap)
+                    + 12f * Mathf.Sin(tap * Mathf.PI * 2f - .5f) * (1f - tap) * Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f))
                     + 9f * Mathf.Sin(now * 10f - 1f) * (geroMood == GeroMood.Celebrate ? 1f : 0f));
 #if UNITY_EDITOR
                 if (geroDebugManualPose)
@@ -190,6 +191,10 @@ namespace NestPop.Presentation
                 {
                     float phase = now - geroBlinkAt < .16f ? now - geroBlinkAt : Mathf.Repeat(now, 4.7f);
                     float blink = phase < .16f ? Mathf.Max(.08f, Mathf.Abs(phase - .08f) / .08f) : 1f;
+                    if (geroMood == GeroMood.Happy && geroMoodUntil-now < .20f)
+                        blink = Mathf.Min(blink, Mathf.Lerp(.08f,1f,Mathf.Clamp01((geroMoodUntil-now)/.20f)));
+                    else if (geroMood == GeroMood.Neutral && now-geroMoodUntil >= 0f && now-geroMoodUntil < .14f && now-geroTapAt < GeroTapReactionDuration+.14f)
+                        blink = Mathf.Min(blink, Mathf.Lerp(.08f,1f,Mathf.Clamp01((now-geroMoodUntil)/.14f)));
                     if (tap < 1f) blink = Mathf.Min(blink, .35f + .65f * Mathf.Abs(2f * tap - 1f));
                     float pivot = rect.y + rect.height * (120f / 256f);
                     rect.height *= blink;
