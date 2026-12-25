@@ -424,13 +424,13 @@ public class CoreTests
         Assert.IsFalse(g.Move(false,root,empty));
         Assert.AreEqual(before,g.Save());
         Assert.IsTrue(g.Move(true,0,empty));
-        Assert.IsFalse(g.CanMoveBoard(empty));
+        Assert.IsFalse(g.CanMove(false,empty,other));
         Assert.IsFalse(g.IsOver);
         Assert.IsFalse(g.Move(false,empty,other));
         Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
         Assert.AreEqual(g.Save(),copy.Save());
         Assert.IsFalse(copy.IsOver);
-        Assert.IsFalse(copy.CanMoveBoard(empty));
+        Assert.IsFalse(copy.CanMove(false,empty,other));
     }
     [Test] public void ClassicAndSprintRejectBoardRelocation()
     {
@@ -438,7 +438,7 @@ public class CoreTests
         {
             var g=new Game(42,risk);
             Assert.IsTrue(g.Move(true,0,0));
-            string before=g.Save();Assert.IsFalse(g.CanMoveBoard(0));
+            string before=g.Save();Assert.IsFalse(g.CanMove(false,0,1));
             Assert.IsFalse(g.Move(false,0,1));Assert.AreEqual(before,g.Save());
         }
     }
@@ -586,7 +586,31 @@ public class CoreTests
             Assert.AreEqual(expected,actual.MaxPlaced,"Sample "+sample);
             Assert.AreEqual(expected==tray.Length,actual.WinningFirstMoves>0,"Sample "+sample);
             CollectionAssert.AreEqual(original,board);
+            if(expected==tray.Length)
+            {
+                Assert.IsNotNull(actual.Solution);
+                var replay=(Piece[])board.Clone();int used=0;
+                foreach(int move in actual.Solution)
+                {
+                    int slot=move/Game.BoardSize,cell=move%Game.BoardSize;
+                    Assert.AreEqual(0,used&(1<<slot));used|=1<<slot;
+                    var joined=replay[cell]==null?tray[slot]:Piece.Join(replay[cell],tray[slot]);
+                    Assert.IsNotNull(joined);replay[cell]=joined.Complete?null:joined;
+                }
+                Assert.AreEqual((1<<tray.Length)-1,used);
+            }
+            else Assert.IsNull(actual.Solution);
         }
+    }
+
+    [Test] public void IdenticalTrayPiecesAreOneLogicalFirstChoice()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,3);
+        board[9]=new Piece(Shape.Triangle,2,2);
+        var tray=new[]{new Piece(Shape.Triangle,3,3),new Piece(Shape.Triangle,3,3),new Piece(Shape.Square,2,2)};
+        int budget=12000;var a=SmartGenerator.AnalyzeTray(board,tray,ref budget);
+        Assert.IsTrue(a.Complete);Assert.AreEqual(1,a.FirstMoves);Assert.AreEqual(1,a.MaxPlaced);Assert.IsNull(a.Solution);
     }
 
     [Test] public void ExhaustedAnalysisIsNotAProof()

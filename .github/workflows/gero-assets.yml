@@ -28,7 +28,7 @@ jobs:
           python - <<'PY'
           from PIL import Image
           from pathlib import Path
-          for name in ('body','feet','arms','eyes','mouth','eyes_happy','eyes_sad','eyes_sleep','mouth_happy','mouth_sad','mouth_surprise','mouth_sleep'):
+          for name in ('body','feet','arms','eyes','mouth','eyes_happy','eyes_sad','eyes_sleep','mouth_happy','mouth_sad','mouth_surprise','mouth_sleep','rig_body','arm_left','arm_right','foot_left','foot_right','crest'):
               p = Path('Assets/Resources/GERO') / (name + '.png')
               with Image.open(p) as im:
                   assert im.size == (512,512) and im.mode == 'RGBA', p

@@ -140,7 +140,7 @@ namespace NestPop.Presentation
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void NestPopMenuReady();
         [System.Runtime.InteropServices.DllImport("__Internal")]
-        private static extern void NestPopFrameQuality(double fps,double p95,int slow);
+        private static extern void NestPopFrameQuality(double fps,double p95,int slow,int target);
         // Only sample frames needed by adaptive resolution, never emit telemetry.
         private readonly float[] frameSamples=new float[4096];
         private int frameCount,slowFrames;
@@ -160,7 +160,7 @@ namespace NestPop.Presentation
             if(elapsed<10)return;
             System.Array.Sort(frameSamples,0,frameCount);
             float p95=frameSamples[Mathf.Clamp(Mathf.CeilToInt(frameCount*.95f)-1,0,frameCount-1)];
-            NestPopFrameQuality(frameCount/elapsed,p95,slowFrames);
+            NestPopFrameQuality(frameCount/elapsed,p95,slowFrames,Mathf.Max(30,Application.targetFrameRate));
             frameCount=slowFrames=0;frameWindow=now;
         }
 #endif
@@ -266,8 +266,11 @@ namespace NestPop.Presentation
                 case Page.Play: if(InLesson)EndTutorial(false);else if(!over)Settings();break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
-                case Page.Modes:case Page.Achievements:case Page.NestXO:case Page.OtherGames:Navigate(Page.Home);break;
+                case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
+#if UNITY_EDITOR
+                case Page.OtherGames:Navigate(Page.Home);break;
                 case Page.OrbitPop:case Page.LayerPop:Navigate(Page.OtherGames);break;
+#endif
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
@@ -318,17 +321,8 @@ namespace NestPop.Presentation
             if (FindAnyObjectByType<Prototype>() == null)
                 new GameObject("Nest Pop Prototype").AddComponent<Prototype>();
         }
-        private static void InitializeSaveStorage()
-        {
-            const string resetKey="nestpop.cleanStorage.1";
-            if(PlayerPrefs.GetInt(resetKey,0)==1)return;
-            PlayerPrefs.DeleteAll();
-            PlayerPrefs.SetInt(resetKey,1);
-            PlayerPrefs.Save();
-        }
         private void Awake()
         {
-            InitializeSaveStorage();
             themeSeed=NewSessionSeed();
 #if !UNITY_WEBGL || UNITY_EDITOR
             Screen.orientation = ScreenOrientation.Portrait;
@@ -465,7 +459,9 @@ namespace NestPop.Presentation
             }
             if(page==Page.Play&&!InLesson&&!over&&!appPaused&&!settingsOpen&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
             if(page==Page.NestXO){TickNestXO();return;}
+#if UNITY_EDITOR
             if(page==Page.OrbitPop){TickOrbit();return;}
+#endif
             if(!settingsOpen)HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && !settingsOpen && stats!=null)
             {
@@ -617,7 +613,7 @@ namespace NestPop.Presentation
             }
             Navigate(Page.Home);
         }
-        private int Clears=>stats.totalClears+(stats.active?stats.current.clears:0);
+        private long Clears=>(long)stats.totalClears+(stats.active?stats.current.clears:0);
         private int DesiredGameplayTheme()
         {
             return page==Page.Play&&!InLesson&&!over&&game!=null
@@ -654,8 +650,11 @@ namespace NestPop.Presentation
         {
             if(backgroundImage==null)return;
             bool menu=page!=Page.Play;
-            Texture texture=page==Page.OrbitPop?Texture2D.whiteTexture:menu?menuGradient:Texture2D.whiteTexture;
-            Color color=page==Page.OrbitPop?OrbitBg:menu?Color.white:themeCurrent.background;
+            Texture texture=menu?menuGradient:Texture2D.whiteTexture;
+            Color color=menu?Color.white:themeCurrent.background;
+#if UNITY_EDITOR
+            if(page==Page.OrbitPop){texture=Texture2D.whiteTexture;color=OrbitBg;}
+#endif
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
         }
@@ -853,7 +852,10 @@ namespace NestPop.Presentation
         {
             if(grainLayer==null)return;
             bool play=page==Page.Play;
-            bool visible=page!=Page.Studio&&page!=Page.Splash&&page!=Page.OrbitPop;
+            bool visible=page!=Page.Studio&&page!=Page.Splash;
+#if UNITY_EDITOR
+            visible=visible&&page!=Page.OrbitPop;
+#endif
             if(!visible){grainLayer.enabled=patternLayer.enabled=lightWarm.enabled=lightCool.enabled=false;return;}
             grainLayer.enabled=true;lightWarm.enabled=lightCool.enabled=true;
             float strength=play ? .65f:1f;
@@ -1582,13 +1584,19 @@ namespace NestPop.Presentation
             font==fallbackFont&&(style.weight==FontWeight.Bold||style.weight==FontWeight.Black)?FontStyle.Bold:FontStyle.Normal;
         private void Navigate(Page next)
         {
+#if UNITY_EDITOR
             if(page!=next)ReleaseOtherGame(page);
+#endif
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
             studioHintTransform=null;
+            geroDrawStart=-1;
             
             redraw=true;
-            ResetOrbitGesture();source=hover=activeFinger=-1;ResetFeel();page=next;nextAtmosphereFrame=0;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
+#if UNITY_EDITOR
+            ResetOrbitGesture();
+#endif
+            source=hover=activeFinger=-1;ResetFeel();page=next;nextAtmosphereFrame=0;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
             if(endInputLocked)foreach(var button in uiButtons)button.interactable=false;
             SnapTheme();
@@ -1651,7 +1659,6 @@ namespace NestPop.Presentation
         private void NewRequest()
         {
             if(page!=Page.NestXO&&(page!=Page.Play||mode==Mode.Classic||InLesson))return;
-            if(!hasSession&&page!=Page.Play&&page!=Page.NestXO){Restart();return;}
             confirmFromSettings=settingsOpen&&!confirmNewOpen;confirmNewOpen=true;settingsOpen=true;
             settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
             foreach(var button in uiButtons)button.interactable=false;
@@ -2074,7 +2081,9 @@ namespace NestPop.Presentation
                 DrawStudioFooter();
                 return;
             }
+#if UNITY_EDITOR
             if(page==Page.OtherGames||page==Page.OrbitPop||page==Page.LayerPop){DrawOtherGames();return;}
+#endif
             if(page==Page.NestXO){DrawNestXO();return;}
             if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);
             else if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);
@@ -2124,9 +2133,9 @@ namespace NestPop.Presentation
             else if(page==Page.Statistics)
             {
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
-                int matches=stats.completed+stats.abandoned;
+                long matches=(long)stats.completed+stats.abandoned;
                 string[] labels={T("Finished / quit","Завершено / выход"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
-                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),(stats.totalClears+(stats.active?stats.current.clears:0)).ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
+                string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),Clears.ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 Card(new Rect(24,151,312,100),Surface);
                 
                 Label(new Rect(24,157,312,23),T("Personal best","Личный рекорд"),smallCaps);
@@ -2351,7 +2360,11 @@ namespace NestPop.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=(page==Page.OrbitPop&&OrbitAnimating())||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
+            bool orbitAnimating=false;
+#if UNITY_EDITOR
+            orbitAnimating=page==Page.OrbitPop&&OrbitAnimating();
+#endif
+            bool animating=orbitAnimating||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||(InLesson&&!reducedEffects)));
             bool geroFrame=page==Page.Home&&!settingsOpen&&!reducedEffects;
             bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
@@ -2361,7 +2374,13 @@ namespace NestPop.Presentation
             bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames||
                 (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements));
             UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
-            if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick&&!geroFrame)return;
+            if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)
+            {
+                if(geroFrame)RefreshGeroOnly();
+                else if(page==Page.Home&&geroMood!=GeroMood.Neutral&&now>=geroMoodUntil)redraw=true;
+                return;
+            }
+            geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
             pageGroup.alpha=1f;
@@ -2466,8 +2485,9 @@ namespace NestPop.Presentation
         {
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             Application.onBeforeRender -= RefreshDragBeforeRender;
+#if UNITY_EDITOR
             if(orbitDisc!=null)Destroy(orbitDisc);
-            if(geroReliefMaterial!=null)Destroy(geroReliefMaterial);
+#endif
             foreach(var texture in geroBakedTextures)if(texture!=null)Destroy(texture);
             
             if(roundedSprite!=null)Destroy(roundedSprite);

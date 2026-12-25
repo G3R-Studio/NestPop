@@ -20,11 +20,12 @@
   window.removeEventListener('resize',resize);
   window.addEventListener('resize',resize);
  };
- window.nestPopFrameQuality=function(fps,p95,slow){
+ window.nestPopFrameQuality=function(fps,p95,slow,requestedTarget){
   if(!canvas||document.hidden)return;
-  const target=60;
-  if(fps<target*.88||p95>29||slow>20){bad++;good=0;}
-  else if(fps>=target*.97&&p95<19&&slow<=2){good++;bad=0;}
+  const target=Math.max(30,Math.min(120,requestedTarget||60));
+  const frameMs=1000/target;
+  if(fps<target*.88||p95>frameMs*1.74||slow>20){bad++;good=0;}
+  else if(fps>=target*.97&&p95<frameMs*1.14&&slow<=2){good++;bad=0;}
   else{bad=0;good=0;}
   let next=density;
   // Allow genuinely constrained GPUs to reach CSS-pixel resolution.

@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 
 namespace NestPop.OtherGames
@@ -182,3 +183,5 @@ namespace NestPop.OtherGames
         }
     }
 }
+
+#endif

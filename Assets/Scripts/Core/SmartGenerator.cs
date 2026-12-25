@@ -183,6 +183,12 @@ namespace NestPop.Core
             for(int i=0;i<tray.Length;i++)
             {
                 if((mask&(1<<i))!=0)continue;
+                // Equal unused pieces are interchangeable. Keep one representative
+                // per depth so difficulty counts logical choices, not tray positions.
+                bool duplicate=false;
+                for(int k=0;k<i;k++)
+                    if((mask&(1<<k))==0&&tray[k].Shape==tray[i].Shape&&tray[k].Outer==tray[i].Outer&&tray[k].Inner==tray[i].Inner){duplicate=true;break;}
+                if(duplicate)continue;
                 int nextMask=mask|(1<<i);
                 // All empty cells are equivalent for these rules. Explore one,
                 // retaining its actual coordinate in the solution witness.

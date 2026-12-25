@@ -46,9 +46,10 @@ namespace NestPop.Core
         private uint rng;
         private Piece[] dailySupply;
         private int dailyCursor;
+        // Legacy v10 snapshot metadata. All placed pieces are immovable;
+        // retain the original mask for byte-compatible saved puzzles.
         private uint fixedRoots;
         public bool IsFixed(int i)=>IsDailyPuzzle&&i>=0&&i<BoardSize&&board[i]!=null;
-        public bool CanMoveBoard(int i)=>false;
         public bool IsDailyPuzzle=>dailySupply!=null;
         public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+CountPieces(tray);
         public int Occupied=>CountPieces(board);

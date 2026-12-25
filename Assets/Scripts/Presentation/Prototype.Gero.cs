@@ -8,7 +8,15 @@ namespace NestPop.Presentation
         private Texture2D[] geroLayers;
         private bool geroLoaded;
         private bool geroRigReady;
-        private Material geroReliefMaterial;
+        private int geroDrawStart=-1,geroDrawOrder;
+        private void RefreshGeroOnly()
+        {
+            if(geroDrawStart<0){redraw=true;return;}
+            int previousCursor=imageCursor,previousOrder=drawOrder;
+            imageCursor=geroDrawStart;drawOrder=geroDrawOrder;
+            DrawGero(true);
+            imageCursor=previousCursor;drawOrder=previousOrder;
+        }
         private readonly System.Collections.Generic.List<Texture2D> geroBakedTextures = new System.Collections.Generic.List<Texture2D>();
         private enum GeroMood { Neutral, Happy, Sad, Surprise, Celebrate, Sleep }
         private GeroMood geroMood;
@@ -44,20 +52,26 @@ namespace NestPop.Presentation
                 geroLoaded = true;
 
                 geroLayers = new Texture2D[GeroLayerNames.Length];
-                for (int i = 0; i < geroLayers.Length; i++)
+                for (int i = 3; i < geroLayers.Length; i++)
                     geroLayers[i] = Resources.Load<Texture2D>("GERO/" + GeroLayerNames[i]);
                 string[] rig = { "rig_body", "arm_left", "arm_right", "foot_left", "foot_right", "crest" };
                 geroRig = new Texture2D[rig.Length];
                 for (int i = 0; i < rig.Length; i++) geroRig[i] = Resources.Load<Texture2D>("GERO/" + rig[i]);
                 geroRigReady = System.Array.TrueForAll(geroRig, texture => texture != null);
-                for (int i = 0; i < 3; i++) geroLayers[i] = BakeGeroVolume(geroLayers[i]);
-                for (int i = 0; i < geroRig.Length; i++) geroRig[i] = BakeGeroVolume(geroRig[i]);
+                if(geroRigReady)
+                {
+                    for (int i = 0; i < geroRig.Length; i++) geroRig[i] = BakeGeroVolume(geroRig[i]);
+                }
+                else
+                {
+                    for (int i = 0; i < 3; i++) geroLayers[i] = BakeGeroVolume(Resources.Load<Texture2D>("GERO/" + GeroLayerNames[i]));
+                }
                 string[] faces = { "eyes_happy", "eyes_sad", "eyes_sleep", "mouth_happy", "mouth_sad", "mouth_surprise", "mouth_sleep" };
                 geroFaces = new Texture2D[faces.Length];
                 for (int i = 0; i < faces.Length; i++) geroFaces[i] = Resources.Load<Texture2D>("GERO/" + faces[i]);
             }
-            foreach (var layer in geroLayers)
-                if (layer == null) return false;
+            for(int i=geroRigReady?3:0;i<geroLayers.Length;i++)
+                if(geroLayers[i]==null)return false;
             return true;
         }
 
@@ -168,12 +182,17 @@ namespace NestPop.Presentation
         // Uses the pooled UI renderer at the active home display cadence.
         private static readonly Rect GeroHomeBounds = new Rect(240, 289, 76, 76);
 
-        private void DrawGero()
+        private void DrawGero(bool animateOnly=false)
         {
             if (!LoadGero()) return;
             float now = Time.unscaledTime;
-            if (!settingsOpen && Action(GeroHomeBounds, "", silent: true, invisible: true))
-                TryGeroTap(now);
+            if(!animateOnly)
+            {
+                // The mascot's hit target stops at the Continue button's top edge.
+                var hit=GeroHomeBounds;hit.height=Mathf.Min(hit.height,350f-hit.y);
+                if(!settingsOpen&&Action(hit,"",silent:true,invisible:true))TryGeroTap(now);
+                geroDrawStart=imageCursor;geroDrawOrder=drawOrder;
+            }
             if (now >= geroMoodUntil) geroMood = GeroMood.Neutral;
             float tap = GeroTapProgress(now);
             float age = tap * GeroTapMotionDuration;
@@ -281,13 +300,13 @@ namespace NestPop.Presentation
                     else if (geroMood == GeroMood.Sleep) face = 6;
                 }
                 if (face >= 0 && geroFaces[face] != null) texture = geroFaces[face];
-                Fill(rect, Color.white, texture, material: i < 3 ? geroReliefMaterial : null);
+                Fill(rect, Color.white, texture);
             }
         }
         private void GeroSoftPart(Rect bounds, Texture2D texture, float x, float y,
             float dx, float dy, float length, float angle, float bend, Rect sourceRegion)
         {
-            Fill(bounds, Color.white, texture, true, geroReliefMaterial);
+            Fill(bounds, Color.white, texture, true);
             RawImage image = images[imageCursor - 1];
             var mesh = image.GetComponent<GeroSoftMesh>();
             if (mesh == null) mesh = image.gameObject.AddComponent<GeroSoftMesh>();
@@ -296,6 +315,9 @@ namespace NestPop.Presentation
 
 #if UNITY_EDITOR
         private bool geroDebugOpen;
+        private static bool geroDebugVisible;
+        [UnityEditor.MenuItem("Nest Pop/Toggle GERO Diagnostics")]
+        private static void ToggleGeroDiagnostics()=>geroDebugVisible=!geroDebugVisible;
         private int geroDebugFilter = 2;
         private float geroDebugMipBias = -.1f;
         private void ApplyGeroDebugSampling()
@@ -312,7 +334,7 @@ namespace NestPop.Presentation
         private float geroDebugCrestBend;
         private void OnGUI()
         {
-            if (page != Page.Home || settingsOpen) return;
+            if (page != Page.Home || settingsOpen || !geroDebugVisible) return;
             // Use the same logical 360-wide coordinate space as the game UI.
             float scale = Mathf.Min(Screen.width / 360f, Screen.height / 660f);
             if (scale <= 0f) return;
