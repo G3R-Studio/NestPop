@@ -66,9 +66,9 @@ namespace NestPop.Core
                 budget-=allowance-remaining;
                 // Reaching a terminal state proves solvability even if the
                 // full classification could not be completed.
-                if(analysis.MaxPlaced==Game.TraySize&&knownPlayable==null)
+                if(analysis.Solution!=null&&knownPlayable==null)
                     knownPlayable=candidate;
-                if(!analysis.Complete||analysis.WinningFirstMoves==0)continue;
+                if(!analysis.Complete||analysis.Solution==null||analysis.WinningFirstMoves==0)continue;
                 var level=Classify(analysis);
                 if((int)level>(int)target)continue;
                 int distance=(int)target-(int)level;
@@ -128,6 +128,9 @@ namespace NestPop.Core
         public struct TrayAnalysis
         {
             public bool Complete;
+            // A concrete witness: each entry is tray slot * BoardSize + cell index.
+            // Set only when all tray slots have been legally consumed.
+            public int[] Solution;
             public int FirstMoves,WinningFirstMoves,WinningStates,DeadStates,DeadAfterTwo,BestFreeCells,MaxPlaced;
         }
         public static TrayDifficulty Classify(TrayAnalysis a)
@@ -144,24 +147,24 @@ namespace NestPop.Core
         // Every edge consumes exactly one tray part; existing roots cannot move.
         public static TrayAnalysis AnalyzeTray(Piece[] board,Piece[] tray,ref int budget)
         {
-            var roots=new List<Piece>(board.Length);
-            foreach(var p in board)if(p!=null)roots.Add(p);
+            // Use physical board cells for simulation; canonical keys only deduplicate
+            // equivalent positions. Never mutate the caller's board.
+            var cells=(Piece[])board.Clone();
             var memo=new Dictionary<(ulong,ulong,ulong),bool>();
             var winning=new HashSet<(ulong,ulong,ulong)>();
             var result=new TrayAnalysis{Complete=true};
-            // DFS consumes one part per level. Sibling calls can safely reuse
-            // the same child set, while ancestors retain their own sets.
             var childSets=new HashSet<(ulong,ulong,ulong)>[tray.Length];
-            Analyze(roots,tray,0,board.Length,memo,winning,childSets,ref result,ref budget,true);
+            var path=new int[tray.Length];
+            Analyze(cells,tray,0,CountOccupied(cells),memo,winning,childSets,path,ref result,ref budget,true);
             result.WinningStates=winning.Count;
             return result;
         }
 
-        private static bool Analyze(List<Piece> roots,Piece[] tray,int mask,int capacity,
+        private static bool Analyze(Piece[] cells,Piece[] tray,int mask,int occupied,
             Dictionary<(ulong,ulong,ulong),bool> memo,HashSet<(ulong,ulong,ulong)> winning,
-            HashSet<(ulong,ulong,ulong)>[] childSets,ref TrayAnalysis result,ref int budget,bool first=false)
+            HashSet<(ulong,ulong,ulong)>[] childSets,int[] path,ref TrayAnalysis result,ref int budget,bool first=false)
         {
-            var key=StateKey(roots,mask);
+            var key=StateKey(cells,mask);
             if(memo.TryGetValue(key,out bool cached))return cached;
             if(budget<=0){result.Complete=false;return false;}
             budget--;
@@ -169,7 +172,8 @@ namespace NestPop.Core
             result.MaxPlaced=Math.Max(result.MaxPlaced,placed);
             if(mask==(1<<tray.Length)-1)
             {
-                winning.Add(key);result.BestFreeCells=Math.Max(result.BestFreeCells,capacity-roots.Count);
+                if(result.Solution==null)result.Solution=(int[])path.Clone();
+                winning.Add(key);result.BestFreeCells=Math.Max(result.BestFreeCells,cells.Length-occupied);
                 memo[key]=true;return true;
             }
             bool any=false,win=false;
@@ -180,28 +184,42 @@ namespace NestPop.Core
             {
                 if((mask&(1<<i))!=0)continue;
                 int nextMask=mask|(1<<i);
-                if(roots.Count<capacity)
+                // All empty cells are equivalent for these rules. Explore one,
+                // retaining its actual coordinate in the solution witness.
+                if(occupied<cells.Length)
                 {
-                    roots.Add(tray[i]);var child=StateKey(roots,nextMask);
-                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,childSets,ref result,ref budget);}
-                    roots.RemoveAt(roots.Count-1);if(!result.Complete)return false;
+                    int j=Array.IndexOf(cells,null);
+                    cells[j]=tray[i];
+                    var child=StateKey(cells,nextMask);
+                    if(children.Add(child))
+                    {
+                        any=true;path[placed]=i*Game.BoardSize+j;
+                        win|=Analyze(cells,tray,nextMask,occupied+1,memo,winning,childSets,path,ref result,ref budget);
+                    }
+                    cells[j]=null;
+                    if(!result.Complete)return false;
                 }
-                for(int j=0;j<roots.Count;j++)
+                for(int j=0;j<cells.Length;j++)
                 {
-                    var previous=roots[j];var merged=Piece.Join(previous,tray[i]);
+                    var previous=cells[j];
+                    if(previous==null)continue;
+                    var merged=Piece.Join(previous,tray[i]);
                     if(merged==null)continue;
-                    roots.RemoveAt(j);if(!merged.Complete)roots.Add(merged);
-                    var child=StateKey(roots,nextMask);
-                    if(children.Add(child)){any=true;win|=Analyze(roots,tray,nextMask,capacity,memo,winning,childSets,ref result,ref budget);}
-                    if(!merged.Complete)roots.RemoveAt(roots.Count-1);roots.Insert(j,previous);
+                    cells[j]=merged.Complete?null:merged;
+                    var child=StateKey(cells,nextMask);
+                    if(children.Add(child))
+                    {
+                        any=true;path[placed]=i*Game.BoardSize+j;
+                        win|=Analyze(cells,tray,nextMask,occupied-(merged.Complete?1:0),memo,winning,childSets,path,ref result,ref budget);
+                    }
+                    cells[j]=previous;
                     if(!result.Complete)return false;
                 }
             }
             if(!any)
             {
                 result.DeadStates++;
-                int used=0;for(int i=0;i<tray.Length;i++)if((mask&(1<<i))!=0)used++;
-                if(used==2)result.DeadAfterTwo++;
+                if(placed==2)result.DeadAfterTwo++;
             }
             memo[key]=win;
             if(first)
@@ -278,12 +296,13 @@ namespace NestPop.Core
         public static int AvailableShapes(long score) => score < 500 ? 3 : score < 1200 ? 4 : score < 2200 ? 5 : 6;
 
         // 60 piece codes, up to 16 slots: packed canonical state, no collisions.
-        private static (ulong,ulong,ulong) StateKey(List<Piece> roots,int mask)
+        private static (ulong,ulong,ulong) StateKey(Piece[] cells,int mask)
         {
             Span<int> codes=stackalloc int[Game.BoardSize];
             int count=0;
-            foreach(var p in roots)
+            foreach(var p in cells)
             {
+                if(p==null)continue;
                 int code=1+(int)p.Shape*10+p.Outer*(p.Outer+1)/2+p.Inner;
                 int j=count++;
                 while(j>0&&codes[j-1]>code){codes[j]=codes[j-1];j--;}
