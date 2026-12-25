@@ -613,6 +613,27 @@ public class CoreTests
         Assert.IsTrue(a.Complete);Assert.AreEqual(1,a.FirstMoves);Assert.AreEqual(1,a.MaxPlaced);Assert.IsNull(a.Solution);
     }
 
+    // Reconstructed packed-board incident: the two blue triangles have
+    // the same sole destination, and the red square cannot join any stack.
+    [Test] public void PackedBoardIncidentRejectsImpossibleTrayAndRefillsLegally()
+    {
+        var board=new[]{
+            new Piece(Shape.Diamond,2,2),new Piece(Shape.Diamond,0,0),new Piece(Shape.Circle,2,2),new Piece(Shape.Square,2,2),
+            new Piece(Shape.Triangle,1,0),new Piece(Shape.Square,3,2),new Piece(Shape.Circle,0,0),new Piece(Shape.Triangle,0,0),
+            new Piece(Shape.Square,2,1),new Piece(Shape.Triangle,2,2),new Piece(Shape.Circle,2,0),new Piece(Shape.Square,3,1),
+            new Piece(Shape.Circle,2,1),new Piece(Shape.Triangle,0,0),new Piece(Shape.Diamond,2,2),new Piece(Shape.Square,2,2)
+        };
+        var invalid=new[]{new Piece(Shape.Triangle,3,3),new Piece(Shape.Triangle,3,3),new Piece(Shape.Square,2,2)};
+        int budget=12000;var analysis=SmartGenerator.AnalyzeTray(board,invalid,ref budget);
+        Assert.IsTrue(analysis.Complete);Assert.AreEqual(1,analysis.MaxPlaced);Assert.IsNull(analysis.Solution);
+        for(uint seed=1;seed<=64;seed++)
+        {
+            uint state=seed;
+            var tray=SmartGenerator.Generate(board,()=>{state^=state<<13;state^=state>>17;state^=state<<5;return state;},1133);
+            Assert.AreEqual(Game.TraySize,ReferenceMaxPlaced((Piece[])board.Clone(),tray,0),"Seed "+seed);
+        }
+    }
+
     [Test] public void ExhaustedAnalysisIsNotAProof()
     {
         int budget=0;
