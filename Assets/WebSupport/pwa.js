@@ -22,7 +22,7 @@
  };
  window.nestPopFrameQuality=function(fps,p95,slow,requestedTarget){
   if(!canvas||document.hidden)return;
-  const target=Math.max(30,Math.min(120,requestedTarget||60));
+  const target=Math.max(30,Math.min(60,requestedTarget||60));
   const frameMs=1000/target;
   if(fps<target*.88||p95>frameMs*1.74||slow>20){bad++;good=0;}
   else if(fps>=target*.97&&p95<frameMs*1.14&&slow<=2){good++;bad=0;}
@@ -40,7 +40,7 @@
   if(started)return;
   started=true;
   if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
-  const register=()=>navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Nest Pop offline cache registration failed:',error));
+  const register=()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(error=>console.warn('Nest Pop offline cache registration failed:',error));
   if('requestIdleCallback' in window)window.requestIdleCallback(register,{timeout:3000});
   else setTimeout(register,1000);
  };

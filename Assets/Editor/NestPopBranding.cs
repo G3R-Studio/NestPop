@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Android;
@@ -9,13 +10,24 @@ namespace NestPop.Editor
     public static class NestPopBranding
     {
         private const string IconPath="Assets/Branding/NestPop-Custom-Icon.png";
+        private static void WriteGeneratedIcon(string path,Texture2D texture)
+        {
+            var bytes=texture.EncodeToPNG();
+            if(!File.Exists(path)||!File.ReadAllBytes(path).SequenceEqual(bytes))
+            {
+                File.WriteAllBytes(path,bytes);
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+            }
+            else if(AssetImporter.GetAtPath(path)==null)
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+        }
         public static void ApplyIcon()
         {
             if(!File.Exists(IconPath))
                 throw new UnityEditor.Build.BuildFailedException("Missing custom Nest Pop icon: "+IconPath);
-            AssetDatabase.ImportAsset(IconPath,ImportAssetOptions.ForceSynchronousImport);
+            if(AssetImporter.GetAtPath(IconPath)==null)AssetDatabase.ImportAsset(IconPath,ImportAssetOptions.ForceSynchronousImport);
             var importer=AssetImporter.GetAtPath(IconPath) as TextureImporter;
-            if(importer!=null)
+            if(importer!=null&&(importer.textureType!=TextureImporterType.Default||importer.mipmapEnabled||!importer.isReadable||importer.maxTextureSize!=1024||importer.textureCompression!=TextureImporterCompression.Uncompressed))
             {
                 importer.textureType=TextureImporterType.Default;
                 importer.mipmapEnabled=false;
@@ -39,10 +51,9 @@ namespace NestPop.Editor
             var pixels=new Color[64];
             for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(184,75,43,255);
             background.SetPixels(pixels);background.Apply();
-            File.WriteAllBytes(backgroundPath,background.EncodeToPNG());Object.DestroyImmediate(background);
-            AssetDatabase.ImportAsset(backgroundPath,ImportAssetOptions.ForceSynchronousImport);
+            try{WriteGeneratedIcon(backgroundPath,background);}finally{Object.DestroyImmediate(background);}
             var bgImporter=AssetImporter.GetAtPath(backgroundPath) as TextureImporter;
-            if(bgImporter!=null)
+            if(bgImporter!=null&&(bgImporter.textureType!=TextureImporterType.Default||bgImporter.mipmapEnabled||bgImporter.textureCompression!=TextureImporterCompression.Uncompressed||bgImporter.GetPlatformTextureSettings("Android").overridden))
             {
                 bgImporter.textureType=TextureImporterType.Default;
                 bgImporter.mipmapEnabled=false;
@@ -78,10 +89,9 @@ namespace NestPop.Editor
                 fgPixels[y*side+x]=sample;
             }
             foreground.SetPixels(fgPixels);foreground.Apply();
-            File.WriteAllBytes(foregroundPath,foreground.EncodeToPNG());Object.DestroyImmediate(foreground);
-            AssetDatabase.ImportAsset(foregroundPath,ImportAssetOptions.ForceSynchronousImport);
+            try{WriteGeneratedIcon(foregroundPath,foreground);}finally{Object.DestroyImmediate(foreground);}
             var fgImporter=AssetImporter.GetAtPath(foregroundPath) as TextureImporter;
-            if(fgImporter!=null)
+            if(fgImporter!=null&&(fgImporter.textureType!=TextureImporterType.Default||fgImporter.mipmapEnabled||!fgImporter.alphaIsTransparency||fgImporter.textureCompression!=TextureImporterCompression.Uncompressed||fgImporter.GetPlatformTextureSettings("Android").overridden))
             {
                 fgImporter.textureType=TextureImporterType.Default;
                 fgImporter.mipmapEnabled=false;

@@ -33,7 +33,6 @@ namespace NestPop.Editor
 #endif
     public static class NestPopAndroidBuild
     {
-        public const string Version = "1.0.0";
         public const string PackageId = "com.g3rstudio.innest";
         public const string Output = "Builds/Android/NestPop.apk";
         public const string BundleOutput = "Builds/Android/NestPop.aab";
@@ -42,9 +41,8 @@ namespace NestPop.Editor
         {
             PlayerSettings.companyName = "G3R-Studio";
             PlayerSettings.productName = "Nest Pop";
-            PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
-            PlayerSettings.Android.bundleVersionCode = 17;
+            // Version and versionCode are managed in Project Settings, not reset during builds.
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
@@ -91,12 +89,17 @@ namespace NestPop.Editor
                 if(File.Exists(sidecar))File.Delete(sidecar);
             if(Path.GetExtension(path)==".apk")
             {
-                // Remove only known Unity-generated APK companions, never keys or AABs.
-                string folder=Path.GetDirectoryName(path);
-                foreach(string file in Directory.GetFiles(folder,"NestPop*.symbols.zip"))File.Delete(file);
-                foreach(string dir in Directory.GetDirectories(folder,"NestPop*_BackUpThisFolder_ButDontShipItWithYourGame"))Directory.Delete(dir,true);
-                foreach(string dir in Directory.GetDirectories(folder,"NestPop*_BurstDebugInformation_DoNotShip"))Directory.Delete(dir,true);
+                CleanApkCompanions(path);
             }
+        }
+
+        private static void CleanApkCompanions(string path)
+        {
+            string folder=Path.GetDirectoryName(path);
+            foreach(string file in Directory.GetFiles(folder,"NestPop*.symbols.zip"))File.Delete(file);
+            foreach(string dir in Directory.GetDirectories(folder,"NestPop*_BackUpThisFolder_ButDontShipItWithYourGame"))Directory.Delete(dir,true);
+            foreach(string dir in Directory.GetDirectories(folder,"NestPop*_BurstDebugInformation_DoNotShip"))Directory.Delete(dir,true);
+            if(File.Exists(path+".idsig"))File.Delete(path+".idsig");
         }
 
         [MenuItem("Nest Pop/Build APK")]
@@ -180,10 +183,7 @@ namespace NestPop.Editor
                 throw new BuildFailedException("Unity reported success but the Android artifact is missing: "+output);
             if(!bundle)
             {
-                foreach(string file in Directory.GetFiles(Path.GetDirectoryName(output),"NestPop*.symbols.zip"))File.Delete(file);
-                foreach(string dir in Directory.GetDirectories(Path.GetDirectoryName(output),"NestPop*_BackUpThisFolder_ButDontShipItWithYourGame"))Directory.Delete(dir,true);
-                foreach(string dir in Directory.GetDirectories(Path.GetDirectoryName(output),"NestPop*_BurstDebugInformation_DoNotShip"))Directory.Delete(dir,true);
-                if(File.Exists(output+".idsig"))File.Delete(output+".idsig");
+                CleanApkCompanions(output);
             }
         }
     }

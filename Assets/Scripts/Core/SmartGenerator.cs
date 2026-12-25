@@ -42,7 +42,7 @@ namespace NestPop.Core
 
             int budget=6000;
             Piece[] best=null,knownPlayable=null;
-            int bestDistance=int.MaxValue;
+            int bestDistance=int.MaxValue, fallbackRank=int.MaxValue;
             var seen=new HashSet<int>();
             for(int attempt=0;attempt<24&&budget>0;attempt++)
             {
@@ -66,10 +66,16 @@ namespace NestPop.Core
                 budget-=allowance-remaining;
                 // Reaching a terminal state proves solvability even if the
                 // full classification could not be completed.
-                if(analysis.Solution!=null&&knownPlayable==null)
-                    knownPlayable=candidate;
-                if(!analysis.Complete||analysis.Solution==null||analysis.WinningFirstMoves==0)continue;
+                if(analysis.Solution==null)continue;
+                if(!analysis.Complete||analysis.WinningFirstMoves==0)
+                {
+                    if(knownPlayable==null)knownPlayable=candidate;
+                    continue;
+                }
                 var level=Classify(analysis);
+                // Prefer a fully classified fallback closest to the requested difficulty.
+                int rank=Math.Abs((int)level-(int)target);
+                if(rank<fallbackRank){knownPlayable=candidate;fallbackRank=rank;}
                 if((int)level>(int)target)continue;
                 int distance=(int)target-(int)level;
                 // Keep the first equally suitable random candidate. Never
