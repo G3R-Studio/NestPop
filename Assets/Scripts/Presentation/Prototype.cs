@@ -971,7 +971,7 @@ namespace NestPop.Presentation
             var g=Pool(sdfTexts,ref sdfCursor);
             if(g.font!=sdfBlack)g.font=sdfBlack;
             g.text=value;g.fontSize=style.size;g.alignment=TextAlignmentOptions.Center;
-            g.enableWordWrapping=false;g.overflowMode=TextOverflowModes.Overflow;
+            g.textWrappingMode=TextWrappingModes.NoWrap;g.overflowMode=TextOverflowModes.Overflow;
             g.richText=false;g.raycastTarget=false;
             var color=style.color;color.a*=alpha;
             if(rainbow)
