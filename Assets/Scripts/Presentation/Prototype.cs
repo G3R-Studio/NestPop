@@ -15,7 +15,7 @@ namespace NestPop.Presentation
         private Texture2D LoadBaked(string name,System.Func<Texture2D> fallback)
         {
             var texture=Resources.Load<Texture2D>(BakedFolder+name);
-            if(texture!=null){borrowedTextures.Add(texture);return texture;}
+            if(texture!=null){if(name.StartsWith("shape_",System.StringComparison.Ordinal)){texture.filterMode=FilterMode.Trilinear;texture.mipMapBias=.35f;}borrowedTextures.Add(texture);return texture;}
             return fallback();
         }
         private void ReleaseGenerated(Texture2D texture)
@@ -964,10 +964,12 @@ namespace NestPop.Presentation
                 (Mathf.Round(origin.y-VisualY(r.y)*pixelScale)-origin.y)/pixelScale);
             if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
             var font=ResolveFont(style,value);if(g.font!=font)g.font=font;if(g.text!=value)g.text=value;
+            if(font!=null&&font.material!=null&&font.material.mainTexture!=null&&font.material.mainTexture.filterMode!=FilterMode.Bilinear)font.material.mainTexture.filterMode=FilterMode.Bilinear;
             // Rasterize glyphs at actual display resolution, not at the 360px design resolution.
             // Supersample small UI glyphs and keep large glyphs within a practical atlas size.
-            float density=Mathf.Max(1,canvasScale)*(logo?2.5f:1.5f);
-            density=Mathf.Min(density,(logo?512f:384f)/Mathf.Max(1,style.size));
+            bool largeGlyph=style.size>=44;
+            float density=Mathf.Max(1,canvasScale)*(logo?3f:largeGlyph?2.5f:1.5f);
+            density=Mathf.Min(density,(logo||largeGlyph?512f:384f)/Mathf.Max(1,style.size));
             int physicalSize=Mathf.CeilToInt(style.size*density);
             var textScale=new Vector3(1/density,1/density,1);
             if(g.rectTransform.localScale!=textScale)g.rectTransform.localScale=textScale;
