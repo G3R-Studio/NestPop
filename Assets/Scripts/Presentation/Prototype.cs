@@ -37,7 +37,6 @@ namespace NestPop.Presentation
                 BakeTexture(folder,"recessed",MakePanel(-1));
                 BakeTexture(folder,"glow",MakeGlow());
                 BakeTexture(folder,"gradient",MakeMenuGradient());
-                BakeTexture(folder,"close",MakeCloseIcon());
                 BakeTexture(folder,"grain",MakeAtmosphereGrain());
                 Texture2D pattern=null;
                 var work=GenerateAtmospherePattern(t=>pattern=t);
@@ -270,10 +269,11 @@ namespace NestPop.Presentation
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
-        private Texture2D panel, glow, gear, menuGradient, closeIcon;
+        private Texture2D panel, glow, menuGradient;
+        private IconRegion gear, closeIcon;
         private Texture2D atmosphereGrain, atmospherePattern;
         private RawImage grainLayer, patternLayer, lightWarm, lightCool;
-        private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon,playIcon,homeIcon,refreshIcon,giftIcon,shareIcon;
+        private IconRegion soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon,playIcon,homeIcon,refreshIcon,giftIcon,shareIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
@@ -327,7 +327,7 @@ namespace NestPop.Presentation
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("nestpop.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=LoadBaked("panel",()=>MakePanel());glow=LoadBaked("glow",MakeGlow);
-            menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
+            menuGradient=LoadBaked("gradient",MakeMenuGradient);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
             BuildCanvas();Navigate(Page.Studio);
@@ -372,7 +372,7 @@ namespace NestPop.Presentation
             float studioStarted=Time.realtimeSinceStartup;
             // Present the studio first, then prepare assets in small frame-sized batches.
             yield return null;
-            gear=LoadIcon("settings");
+            gear=LoadIcon("settings");closeIcon=LoadIcon("close");
             soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
             yield return null;
             vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
@@ -941,9 +941,14 @@ namespace NestPop.Presentation
             var pos=new Vector2(r.x,-VisualY(r.y));var size=new Vector2(r.width,r.height);
             if(t.anchoredPosition!=pos)t.anchoredPosition=pos;if(t.sizeDelta!=size)t.sizeDelta=size;
         }
-        private void Fill(Rect r,Color color,Texture texture,bool softMesh=false)
+        private void Fill(Rect r,Color color,IconRegion icon)
         {
-            var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;if(g.color!=color)g.color=color;
+            if(icon==null)return;
+            Fill(r,color,icon.texture,false,icon.uv);
+        }
+        private void Fill(Rect r,Color color,Texture texture,bool softMesh=false,Rect? atlasUv=null)
+        {
+            var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
         {
@@ -979,7 +984,7 @@ namespace NestPop.Presentation
         }
         private readonly TextGenerator iconLabelMeasure=new TextGenerator();
         // Center the icon and the actual text together, not in separate columns.
-        private void IconLabel(Rect r,string value,TypeStyle style,Texture2D icon,float size,float gap=6,bool flat=false)
+        private void IconLabel(Rect r,string value,TypeStyle style,IconRegion icon,float size,float gap=6,bool flat=false)
         {
             if(icon==null){Label(r,value,style);return;}
             float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,384f/Mathf.Max(1,style.size));
@@ -1237,7 +1242,7 @@ namespace NestPop.Presentation
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
-        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false,bool invisible=false,Texture2D flatIcon=null)
+        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,IconRegion icon=null,bool silent=false,bool invisible=false,IconRegion flatIcon=null)
         {
             Color buttonFace=face??(primary?Accent:ButtonColor);
             // One raised button style across every page, including compact icon buttons.
@@ -1451,7 +1456,6 @@ namespace NestPop.Presentation
             ReleaseGenerated(menuGradient);
             ReleaseGenerated(atmosphereGrain);
             ReleaseGenerated(atmospherePattern);
-            ReleaseGenerated(closeIcon);
             ReleaseGenerated(panel);
             ReleaseGenerated(glow);
             foreach(var t in sprites)ReleaseGenerated(t);

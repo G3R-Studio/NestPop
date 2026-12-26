@@ -8,25 +8,6 @@ namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
-        private static Texture2D MakeCloseIcon()
-        {
-            const int n=96;
-            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
-            var pixels=new Color32[n*n];
-            var a=new Vector2(23,23);var b=new Vector2(73,73);
-            var c=new Vector2(23,73);var d=new Vector2(73,23);
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                var p=new Vector2(x+.5f,y+.5f);
-                var ab=b-a;var cd=d-c;
-                float k=Mathf.Clamp01(Vector2.Dot(p-a,ab)/ab.sqrMagnitude);
-                float l=Mathf.Clamp01(Vector2.Dot(p-c,cd)/cd.sqrMagnitude);
-                float distance=Mathf.Min(Vector2.Distance(p,a+k*ab),Vector2.Distance(p,c+l*cd));
-                pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.Clamp01(8.5f-distance)));
-            }
-            t.SetPixels32(pixels);t.Apply(false,!keepBakePixels);return t;
-        }
         private static Texture2D MakeMenuGradient()
         {
             var t=new Texture2D(8,256,TextureFormat.RGBA32,false);
@@ -147,20 +128,29 @@ namespace NestPop.Presentation
             lightWarm.rectTransform.anchoredPosition=new Vector2(w*(-.27f+.08f*Mathf.Sin(t*.19f)),h*(.31f+.065f*Mathf.Cos(t*.16f)));
             lightCool.rectTransform.anchoredPosition=new Vector2(w*(.32f+.07f*Mathf.Cos(t*.14f)),h*(-.34f+.06f*Mathf.Sin(t*.18f)));
         }
-        private static Texture2D LoadIcon(string name)
+        private sealed class IconRegion
         {
-            var texture=Resources.Load<Texture2D>("UI/Icons/ic_"+name+"_fill");
-            if(texture==null)Debug.LogError("Nest Pop missing UI icon: "+name);
-            return texture;
+            public Texture2D texture;
+            public Rect uv;
         }
-        private void AccentIcon(Rect rect,Texture2D texture,float alpha=1)
+        private Texture2D iconAtlas;
+        private static readonly string[] IconNames={"settings","volume_on","volume_off","notification_on","notifications_off","cup","stopwatch","hint","leaderboards","star","achievements","target","play","home","refresh","gift","share","close"};
+        private IconRegion LoadIcon(string name)
+        {
+            if(iconAtlas==null)iconAtlas=Resources.Load<Texture2D>("UI/IconsAtlas");
+            int i=System.Array.IndexOf(IconNames,name);
+            if(iconAtlas==null||i<0){Debug.LogError("Nest Pop missing UI atlas icon: "+name);return null;}
+            // Half-texel inset prevents sampling a neighbouring cell.
+            return new IconRegion{texture=iconAtlas,uv=new Rect((i%6*128+.5f)/768f,((2-i/6)*128+.5f)/384f,127f/768f,127f/384f)};
+        }
+        private void AccentIcon(Rect rect,IconRegion texture,float alpha=1)
         {
             if(texture==null)return;
             Color color=texture==boltIcon?new Color32(113,235,174,255):
                 texture==puzzleIcon?new Color32(199,164,255,255):new Color32(255,209,75,255);
             color.a=alpha;DrawRaisedIcon(rect,color,texture);
         }
-        private void DrawRaisedIcon(Rect rect,Color color,Texture texture)
+        private void DrawRaisedIcon(Rect rect,Color color,IconRegion texture)
         {
             if(texture==null)return;
             if(!drawingSettings&&texture!=closeIcon&&texture!=soundOnIcon&&texture!=soundOffIcon&&texture!=vibrationOnIcon&&texture!=vibrationOffIcon)
