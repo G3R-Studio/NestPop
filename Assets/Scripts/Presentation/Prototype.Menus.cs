@@ -260,8 +260,8 @@ namespace NestPop.Presentation
                 {
                     var cell=new Rect(40+i%3*29,226+i/3*29,27,27);
                     Rounded(cell,new Color32(52,99,137,255),.85f,Relief.Raised);
-                    char mark=marks[i];if(mark==\' \')continue;
-                    Label(cell,mark.ToString(),TextStyle(23,mark==\'X\'?new Color32(63,206,244,255):new Color32(255,112,161,255),FontWeight.Black));
+                    char mark=marks[i];if(mark==' ')continue;
+                    Label(cell,mark.ToString(),TextStyle(23,mark=='X'?new Color32(63,206,244,255):new Color32(255,112,161,255),FontWeight.Black));
                 }
                 Label(new Rect(138,224,190,42),"Nest XO",TextStyle(28,Color.white,FontWeight.Black));
                 Label(new Rect(138,269,190,22),T("Endless tic-tac-toe","Крестики-нолики"),TextStyle(14,Color.white,true));
