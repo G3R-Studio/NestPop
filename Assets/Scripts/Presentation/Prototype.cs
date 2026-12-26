@@ -1136,7 +1136,7 @@ namespace NestPop.Presentation
                 mesh.rectTransform.anchoredPosition=new Vector2(face.center.x,-VisualY(face.center.y));
                 mesh.rectTransform.localScale=new Vector3(pulse,pulse,1);
                 mesh.Configure(sourceText,digits,tint,themeCurrent.accent,rainbow,now);
-                mesh.Pulse(scoreTime,Time.time-age,strength);
+                mesh.Pulse(scoreTime,Time.timeSinceLevelLoad-age,strength);
             }
             else Label(face,digits,TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
@@ -1600,6 +1600,9 @@ namespace NestPop.Presentation
             lastPulse=eventId;lastStrength=strength;
             pulseMaterial.SetFloat("_ScorePulseStart",start);
             pulseMaterial.SetFloat("_ScorePulseStrength",strength);
+            var rendered=materialForRendering;
+            if(rendered!=pulseMaterial){rendered.SetFloat("_ScorePulseStart",start);rendered.SetFloat("_ScorePulseStrength",strength);}
+            if(Debug.isDebugBuild)Debug.Log("NestPop score pulse: shader="+pulseMaterial.shader.name+", strength="+strength+", start="+start);
         }
         protected override void OnDestroy(){if(pulseMaterial!=null)Destroy(pulseMaterial);base.OnDestroy();}
         public override Texture mainTexture=>source!=null&&source.font!=null?source.font.atlasTexture:Texture2D.whiteTexture;
@@ -1625,8 +1628,8 @@ namespace NestPop.Presentation
                 if(pulseMaterial==null)
                 {
                     var shader=Resources.Load<Shader>("NestPopScorePulse");
-                    if(shader!=null){pulseMaterial=new Material(text.fontSharedMaterial);pulseMaterial.shader=shader;material=pulseMaterial;}
-                    else material=text.fontSharedMaterial;
+                    if(shader!=null&&shader.isSupported){pulseMaterial=new Material(text.fontSharedMaterial);pulseMaterial.shader=shader;material=pulseMaterial;}
+                    else {material=text.fontSharedMaterial;Debug.LogWarning("NestPop score pulse shader unavailable or unsupported");}
                 }
                 if(canvas!=null)canvas.additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1;
                 SetMaterialDirty();
