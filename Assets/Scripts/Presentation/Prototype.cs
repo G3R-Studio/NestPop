@@ -1131,11 +1131,17 @@ namespace NestPop.Presentation
                 var sourceText=lastSdfTransform.GetComponent<TextMeshProUGUI>();
                 sourceText.canvasRenderer.SetAlpha(0);
                 var mesh=Pool(scoreMeshes,ref scoreMeshCursor);
-                Place(mesh.rectTransform,face);
-                mesh.rectTransform.pivot=new Vector2(.5f,.5f);
-                mesh.rectTransform.anchoredPosition=new Vector2(face.center.x,-VisualY(face.center.y));
-                mesh.rectTransform.localScale=new Vector3(pulse,pulse,1);
-                mesh.Configure(sourceText,digits,tint,themeCurrent.accent,rainbow,now);
+                var tr=mesh.rectTransform;
+                var anchor=new Vector2(0,1);
+                var center=new Vector2(.5f,.5f);
+                var pos=new Vector2(face.center.x,-VisualY(face.center.y));
+                if(tr.anchorMin!=anchor)tr.anchorMin=anchor;
+                if(tr.anchorMax!=anchor)tr.anchorMax=anchor;
+                if(tr.pivot!=center)tr.pivot=center;
+                if(tr.sizeDelta!=face.size)tr.sizeDelta=face.size;
+                if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;
+                if(tr.localScale!=Vector3.one)tr.localScale=Vector3.one;
+                mesh.Configure(sourceText,digits,tint,themeCurrent.accent,rainbow,now,pulse);
             }
             else Label(face,digits,TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
@@ -1591,8 +1597,9 @@ namespace NestPop.Presentation
         private Color tint,accent;
         private bool rainbow;
         private float hue;
+        private float scale=1;
         public override Texture mainTexture=>source!=null&&source.font!=null?source.font.atlasTexture:Texture2D.whiteTexture;
-        public void Configure(TextMeshProUGUI text,string value,Color face,Color accentColor,bool gradient,float now)
+        public void Configure(TextMeshProUGUI text,string value,Color face,Color accentColor,bool gradient,float now,float pulse)
         {
             bool changed=source!=text||digits!=value;
             if(changed)
@@ -1616,9 +1623,9 @@ namespace NestPop.Presentation
                 SetMaterialDirty();
             }
             float nextHue=Mathf.Repeat(now*.35f,1);
-            if(changed||tint!=face||accent!=accentColor||rainbow!=gradient||(gradient&&hue!=nextHue))
+            if(changed||scale!=pulse||tint!=face||accent!=accentColor||rainbow!=gradient||(gradient&&hue!=nextHue))
             {
-                tint=face;accent=accentColor;rainbow=gradient;hue=nextHue;SetVerticesDirty();
+                scale=pulse;tint=face;accent=accentColor;rainbow=gradient;hue=nextHue;SetVerticesDirty();
             }
         }
         protected override void OnPopulateMesh(VertexHelper vh)
@@ -1635,7 +1642,7 @@ namespace NestPop.Presentation
                     int start=vh.currentVertCount;
                     for(int k=0;k<4;k++)
                     {
-                        var v=glyphs[j+k];v.position.y-=depth*.65f;
+                        var v=glyphs[j+k];v.position.y-=depth*.65f;v.position*=scale;
                         v.color=k<2?left:right;vh.AddVert(v);
                     }
                     vh.AddTriangle(start,start+1,start+2);vh.AddTriangle(start,start+2,start+3);
