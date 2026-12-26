@@ -252,7 +252,21 @@ namespace NestPop.Presentation
             {
                 DrawWordmark(new Vector2(180,70),.72f,1);
                 Label(new Rect(20,145,320,45),T("Other games","Другие игры"),TextStyle(28,Ink,FontWeight.Black));
-                if(Action(new Rect(42,220,276,64),"Nest XO",true,null,24)){Navigate(Page.NestXO);return;}
+                var card=new Rect(24,210,312,118);
+                Rounded(card,new Color32(65,145,194,255),.85f,Relief.Raised);
+                Rounded(new Rect(36,222,94,94),new Color32(40,76,108,255),.85f,Relief.Recessed);
+                const string marks="XO OX X O";
+                for(int i=0;i<9;i++)
+                {
+                    var cell=new Rect(40+i%3*29,226+i/3*29,27,27);
+                    Rounded(cell,new Color32(52,99,137,255),.85f,Relief.Raised);
+                    char mark=marks[i];if(mark==\' \')continue;
+                    Label(cell,mark.ToString(),TextStyle(23,mark==\'X\'?new Color32(63,206,244,255):new Color32(255,112,161,255),FontWeight.Black));
+                }
+                Label(new Rect(138,224,190,42),"Nest XO",TextStyle(28,Color.white,FontWeight.Black));
+                Label(new Rect(138,269,190,22),T("Endless tic-tac-toe","Крестики-нолики"),TextStyle(14,Color.white,true));
+                Label(new Rect(138,291,190,20),T("Play against the bot","Игра против бота"),TextStyle(12,Color.white));
+                if(Action(card,"",invisible:true)){Navigate(Page.NestXO);return;}
                 if(BackButton())Navigate(Page.Home);
                 return;
             }
