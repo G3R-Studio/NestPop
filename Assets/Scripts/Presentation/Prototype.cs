@@ -1166,7 +1166,15 @@ namespace NestPop.Presentation
                 return;
             }
             if(age>=ClearDuration)return;
-            // Diagnostic clear: omit all burst graphics, including the floating gain.
+            float burst=Mathf.Clamp01(elapsed/.55f);
+            if(elapsed<.18f)
+            {
+                float t=elapsed/.18f;
+                DrawPiece(completed,Around(r.center,BoardCell*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
+            }
+            float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
+            DrawShapeBurst(completed.Shape,r.center,burst,power);
+            if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
         }
         private static readonly Vector2[][] burstDirections=BuildBurstDirections();
         private static readonly Vector2[] fragmentDirections=BuildFragmentDirections();
