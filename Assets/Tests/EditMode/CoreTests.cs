@@ -725,25 +725,8 @@ public class CoreTests
 }
 
 
-public class OtherGamesTests
+public class LayerPopTests
 {
-    [Test] public void OrbitRotationClearsAndRestoresCharge()
-    {
-        var s=NestPop.OtherGames.OrbitState.New(12);
-        s.board[0]=s.board[8]=s.board[23]=2;
-        Assert.IsTrue(s.Rotate(2,1));
-        Assert.AreEqual(100,s.score);
-        Assert.AreEqual(3,s.charges);
-        Assert.AreEqual(-1,s.board[0]);
-    }
-    [Test] public void OrbitRejectsOccupiedCell()
-    {
-        var s=NestPop.OtherGames.OrbitState.New(12);
-        Assert.IsTrue(s.Place(0,0));
-        int token=s.tray[1];
-        Assert.IsFalse(s.Place(1,0));
-        Assert.AreEqual(token,s.tray[1]);
-    }
     [Test] public void LayerClearsTwoTargetsAtomically()
     {
         var s=NestPop.OtherGames.LayerState.New(12);
@@ -763,71 +746,6 @@ public class OtherGamesTests
         Assert.AreEqual(-1,s.board[0]);
         Assert.AreEqual(0,s.score);
     }
-    [Test] public void BothGamesAreDeterministic()
-    {
-        var a=NestPop.OtherGames.OrbitState.New(42);var b=NestPop.OtherGames.OrbitState.New(42);
-        CollectionAssert.AreEqual(a.tray,b.tray);
-        var c=NestPop.OtherGames.LayerState.New(42);var d=NestPop.OtherGames.LayerState.New(42);
-        CollectionAssert.AreEqual(c.targets,d.targets);CollectionAssert.AreEqual(c.trayShapes,d.trayShapes);
-    }
-    [NUnit.Framework.Test]
-    public void OrbitPreviewIsPureAndMatchesPlacement()
-    {
-        var s=NestPop.OtherGames.OrbitState.New(12);
-        s.board[0]=s.board[8]=2;s.tray[0]=2;
-        uint rng=s.rng;
-        NUnit.Framework.Assert.AreEqual(1,s.PreviewPlace(0,16));
-        NUnit.Framework.Assert.AreEqual(-1,s.board[16]);
-        NUnit.Framework.Assert.AreEqual(rng,s.rng);
-        NUnit.Framework.Assert.IsTrue(s.Place(0,16));
-        NUnit.Framework.Assert.AreEqual(100,s.score);
-        NUnit.Framework.Assert.AreEqual(1,s.lastWaves);
-        NUnit.Framework.Assert.AreEqual(1,s.totalCleared);
-    }
-    [NUnit.Framework.Test]
-    public void OrbitRotationPreviewWrapsWithoutSpendingCharge()
-    {
-        var s=NestPop.OtherGames.OrbitState.New(12);
-        s.board[0]=s.board[8]=s.board[23]=1;
-        NUnit.Framework.Assert.AreEqual(1,s.PreviewRotate(2,1));
-        NUnit.Framework.Assert.AreEqual(3,s.charges);
-        NUnit.Framework.Assert.IsTrue(s.Rotate(2,1));
-        NUnit.Framework.Assert.AreEqual(100,s.score);
-        NUnit.Framework.Assert.AreEqual(3,s.charges);
-    }
-}
-
-public class OptionalGameRegressionTests
-{
-    private static int Mask(int[] board)
-    {
-        int mask=0;
-        for(int a=0;a<8;a++)if(board[a]>=0&&board[a]==board[a+8]&&board[a]==board[a+16])mask|=1<<a;
-        return mask;
-    }
-    [Test] public void OrbitPreviewsMatchReferenceAcrossBoards()
-    {
-        var random=new System.Random(42);
-        for(int n=0;n<100;n++)
-        {
-            var s=NestPop.OtherGames.OrbitState.New(42);
-            for(int i=0;i<24;i++)s.board[i]=random.Next(-1,4);
-            var original=(int[])s.board.Clone();
-            for(int slot=0;slot<3;slot++)for(int cell=0;cell<24;cell++)
-            {
-                var copy=(int[])original.Clone();copy[cell]=s.tray[slot];
-                Assert.AreEqual(s.CanPlace(slot,cell)?Mask(copy):0,s.PreviewPlace(slot,cell));
-            }
-            for(int ring=0;ring<3;ring++)foreach(int direction in new[]{-1,1})
-            {
-                var copy=(int[])original.Clone();
-                for(int a=0;a<8;a++)copy[ring*8+(a+direction+8)%8]=original[ring*8+a];
-                Assert.AreEqual(Mask(copy),s.PreviewRotate(ring,direction));
-            }
-            CollectionAssert.AreEqual(original,s.board);
-            Assert.AreEqual(3,s.charges);
-        }
-    }
     [Test] public void LayerShapeCopiesCannotCorruptCache()
     {
         var a=NestPop.OtherGames.LayerState.Shape(2,1);
@@ -836,33 +754,6 @@ public class OptionalGameRegressionTests
         var b=NestPop.OtherGames.LayerState.Shape(2,1);
         Assert.AreEqual(x,b[0].x);Assert.AreEqual(y,b[0].y);
     }
-    [Test] public void OrbitCountersSaturateAndSnapshotRemainsValid()
-    {
-        var s=NestPop.OtherGames.OrbitState.New(12);
-        s.score=s.moves=s.totalCleared=int.MaxValue-1;
-        s.board[0]=s.board[8]=s.board[23]=2;
-        Assert.IsTrue(s.Rotate(2,1));
-        Assert.AreEqual(int.MaxValue,s.score);
-        Assert.AreEqual(int.MaxValue,s.moves);
-        Assert.AreEqual(int.MaxValue,s.totalCleared);
-        Assert.IsTrue(s.Rotate(2,-1));
-        Assert.AreEqual(int.MaxValue,s.moves);
-        var copy=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.OrbitState>(UnityEngine.JsonUtility.ToJson(s));
-        Assert.IsTrue(copy.Valid());
-        Assert.AreEqual(int.MaxValue,copy.score);
-        Assert.AreEqual(int.MaxValue,copy.moves);
-    }
-
-    [TestCase(-1,0,0)]
-    [TestCase(0,-1,0)]
-    [TestCase(0,0,-1)]
-    public void OrbitRejectsNegativeProgress(int moves,int cleared,int chain)
-    {
-        var s=NestPop.OtherGames.OrbitState.New(12);
-        s.moves=moves;s.totalCleared=cleared;s.bestChain=chain;
-        Assert.IsFalse(s.Valid());
-    }
-
     [Test] public void LayerCountersSaturateAndSnapshotRemainsValid()
     {
         var s=NestPop.OtherGames.LayerState.New(12);
@@ -878,15 +769,25 @@ public class OptionalGameRegressionTests
         Assert.AreEqual(int.MaxValue,copy.score);
         Assert.AreEqual(int.MaxValue,copy.sets);
     }
-
-    [Test] public void OptionalGamesRoundTripThroughJson()
+    [Test] public void LayerPreviewIsPureAndMatchesAtomicMove()
     {
-        var a=NestPop.OtherGames.OrbitState.New(42);a.Place(0,0);
-        var b=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.OrbitState>(UnityEngine.JsonUtility.ToJson(a));
-        Assert.IsTrue(b.Valid());CollectionAssert.AreEqual(a.board,b.board);CollectionAssert.AreEqual(a.tray,b.tray);Assert.AreEqual(a.rng,b.rng);
-        var c=NestPop.OtherGames.LayerState.New(42);c.Place(0,0,0,0);
-        var e=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.LayerState>(UnityEngine.JsonUtility.ToJson(c));
-        Assert.IsTrue(e.Valid());CollectionAssert.AreEqual(c.board,e.board);CollectionAssert.AreEqual(c.targets,e.targets);Assert.AreEqual(c.rng,e.rng);
+        var s=NestPop.OtherGames.LayerState.New(12);
+        s.board[0]=1;s.targets[0]=5;s.board[1]=2;s.targets[1]=3;
+        s.trayColors[0]=2;s.trayShapes[0]=1;
+        string before=UnityEngine.JsonUtility.ToJson(s);
+        var p=s.Preview(0,0,0,0);
+        Assert.IsTrue(p.Legal);Assert.AreEqual(1,p.Clears);Assert.AreEqual(2,p.Blocks);Assert.AreEqual(100,p.Points);
+        Assert.AreEqual(before,UnityEngine.JsonUtility.ToJson(s));
+        Assert.IsFalse(s.Preview(0,3,0,0).Legal);
+        Assert.IsTrue(s.Place(0,0,0,0));Assert.AreEqual(0,s.board[0]);Assert.AreEqual(-1,s.board[1]);
+    }
+    [Test] public void LayerGenerationAndSnapshotsAreDeterministic()
+    {
+        var a=NestPop.OtherGames.LayerState.New(42);var b=NestPop.OtherGames.LayerState.New(42);
+        CollectionAssert.AreEqual(a.targets,b.targets);CollectionAssert.AreEqual(a.trayColors,b.trayColors);CollectionAssert.AreEqual(a.trayShapes,b.trayShapes);
+        Assert.IsTrue(a.Place(0,0,0,0));
+        var copy=UnityEngine.JsonUtility.FromJson<NestPop.OtherGames.LayerState>(UnityEngine.JsonUtility.ToJson(a));
+        Assert.IsTrue(copy.Valid());CollectionAssert.AreEqual(a.board,copy.board);CollectionAssert.AreEqual(a.targets,copy.targets);Assert.AreEqual(a.rng,copy.rng);
     }
 }
 

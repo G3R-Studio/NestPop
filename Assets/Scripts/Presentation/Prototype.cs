@@ -203,7 +203,7 @@ namespace NestPop.Presentation
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames, OrbitPop, LayerPop }
+        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames, LayerPop }
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
@@ -269,7 +269,7 @@ namespace NestPop.Presentation
                 case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
 #if UNITY_EDITOR
                 case Page.OtherGames:Navigate(Page.Home);break;
-                case Page.OrbitPop:case Page.LayerPop:Navigate(Page.OtherGames);break;
+                case Page.LayerPop:Navigate(Page.OtherGames);break;
 #endif
             }
         }
@@ -460,7 +460,7 @@ namespace NestPop.Presentation
             if(page==Page.Play&&!InLesson&&!over&&!appPaused&&!settingsOpen&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
             if(page==Page.NestXO){TickNestXO();return;}
 #if UNITY_EDITOR
-            if(page==Page.OrbitPop){TickOrbit();return;}
+            if(page==Page.LayerPop){TickLayer();return;}
 #endif
             if(!settingsOpen)HandleCanvasInput();
             if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && !settingsOpen && stats!=null)
@@ -573,7 +573,7 @@ namespace NestPop.Presentation
             Texture texture=menu?menuGradient:Texture2D.whiteTexture;
             Color color=menu?Color.white:themeCurrent.background;
 #if UNITY_EDITOR
-            if(page==Page.OrbitPop){texture=Texture2D.whiteTexture;color=OrbitBg;}
+            if(page==Page.LayerPop){texture=Texture2D.whiteTexture;color=LayerBackground;}
 #endif
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
@@ -1213,7 +1213,7 @@ namespace NestPop.Presentation
             
             redraw=true;
 #if UNITY_EDITOR
-            ResetOrbitGesture();
+            ResetLayerGesture();
 #endif
             source=hover=activeFinger=-1;ResetFeel();page=next;nextAtmosphereFrame=0;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
             endInputLocked=next==Page.End;
@@ -1313,18 +1313,18 @@ namespace NestPop.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool orbitAnimating=false;
+            bool layerAnimating=false;
 #if UNITY_EDITOR
-            orbitAnimating=page==Page.OrbitPop&&OrbitAnimating();
+            layerAnimating=page==Page.LayerPop&&LayerAnimating();
 #endif
-            bool animating=orbitAnimating||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
+            bool animating=layerAnimating||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||(InLesson&&!reducedEffects)));
             bool geroFrame=page==Page.Home&&!settingsOpen&&!reducedEffects;
             bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
             // Reduced-motion menus are static and can share settled gameplay render pacing.
-            bool idleEligible=page==Page.Play||page==Page.OrbitPop||page==Page.LayerPop||page==Page.OtherGames||
+            bool idleEligible=page==Page.Play||page==Page.LayerPop||page==Page.OtherGames||
                 (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements));
             UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)
@@ -1438,9 +1438,6 @@ namespace NestPop.Presentation
         {
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             Application.onBeforeRender -= RefreshDragBeforeRender;
-#if UNITY_EDITOR
-            if(orbitDisc!=null)Destroy(orbitDisc);
-#endif
             foreach(var texture in geroBakedTextures)if(texture!=null)Destroy(texture);
             
             if(roundedSprite!=null)Destroy(roundedSprite);

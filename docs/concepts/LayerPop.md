@@ -46,3 +46,6 @@ EditMode: таблица смешивания, повтор цвета, гран
 - [ ] P2: Daily, Zen, рейтинги, косметика, монетизация.
 ## 10. Риски и решения
 Цвета неразличимы → символы и контраст; слишком жесткие блокировки → тестировать частоту ошибок, не добавлять спасение до проверки; фигуры трудно размещать на 4×4 → ограничить размеры и оценить 5×5 отдельно; дорогой решатель → бюджет и кэширование канонических состояний. Монетизация после MVP: необязательная rewarded-реклама вне активного хода, без продажи решения в соревновательном режиме. Название и рыночная уникальность не проверены.
+
+## Implementation update
+Classic prototype now includes pure per-cell placement preview, touch/mouse dragging, tap selection, rotation, a mixing legend, and adaptive sampling of 16 tray candidates. Existing Classic rules and snapshots are retained. The next milestones remain a full guided tutorial, constructive Puzzle levels, Daily and Zen. Unity validation is still required.

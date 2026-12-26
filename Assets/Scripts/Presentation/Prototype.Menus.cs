@@ -265,7 +265,7 @@ namespace NestPop.Presentation
                 return;
             }
 #if UNITY_EDITOR
-            if(page==Page.OtherGames||page==Page.OrbitPop||page==Page.LayerPop){DrawOtherGames();return;}
+            if(page==Page.OtherGames||page==Page.LayerPop){DrawOtherGames();return;}
 #endif
             if(page==Page.NestXO){DrawNestXO();return;}
             if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);

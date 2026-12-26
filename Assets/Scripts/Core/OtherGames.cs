@@ -14,106 +14,6 @@ namespace NestPop.OtherGames
     }
 
     [Serializable]
-    public sealed class OrbitState
-    {
-        public int[] board=new int[24],tray=new int[3];
-        public int score,charges=3;
-        public uint rng;
-        public int moves, totalCleared, bestChain;
-        [NonSerialized] public int lastWaves, lastCleared;
-        public static OrbitState New(uint seed)
-        {
-            var s=new OrbitState{rng=seed};for(int i=0;i<24;i++)s.board[i]=-1;s.Refill();s.charges=3;return s;
-        }
-        public bool Valid()
-        {
-            return board!=null&&board.Length==24&&tray!=null&&tray.Length==3&&Array.TrueForAll(board,v=>v>=-1&&v<4)&&Array.TrueForAll(tray,v=>v>=-1&&v<4)&&Array.Exists(tray,v=>v>=0)&&charges>=0&&charges<=5&&score>=0&&moves>=0&&totalCleared>=0&&bestChain>=0&&rng!=0;
-        }
-        public bool Over=>charges==0&&Array.IndexOf(board,-1)<0;
-        private void Refill()
-        {
-            charges=Math.Min(5,charges+1);
-            int occupied=0;foreach(int v in board)if(v>=0)occupied++;
-            int[] candidate=new int[3]; int bestValue=int.MinValue;
-            int candidates=occupied<=8?1:16;
-            for(int k=0;k<candidates;k++)
-            {
-                for(int i=0;i<3;i++)candidate[i]=RandomSource.Next(ref rng,4);
-                int value=0;
-                foreach(int color in candidate)
-                {
-                    int potential=0;
-                    for(int a=0;a<8;a++)
-                    {
-                        int same=0,empty=0;
-                        for(int r=0;r<3;r++){int v=board[r*8+a];if(v==color)same++;else if(v<0)empty++;}
-                        if(same+empty==3&&empty>0)potential=Math.Max(potential,same*same*3);
-                    }
-                    value+=potential;
-                }
-                if(candidate[0]!=candidate[1])value++;
-                if(candidate[2]!=candidate[0]&&candidate[2]!=candidate[1])value++;
-                if(value>bestValue){bestValue=value;Array.Copy(candidate,tray,3);}
-            }
-        }
-        public bool CanPlace(int slot,int cell)=>!Over&&slot>=0&&slot<3&&cell>=0&&cell<24&&tray[slot]>=0&&board[cell]<0;
-        public int PreviewPlace(int slot,int cell)
-        {
-            if(!CanPlace(slot,cell))return 0;
-            int mask=0;
-            for(int a=0;a<8;a++)
-            {
-                int x=cell==a?tray[slot]:board[a],y=cell==8+a?tray[slot]:board[8+a],z=cell==16+a?tray[slot]:board[16+a];
-                if(x>=0&&x==y&&x==z)mask|=1<<a;
-            }
-            return mask;
-        }
-        public int PreviewRotate(int ring,int direction)
-        {
-            if(ring<0||ring>=3||(direction!=1&&direction!=-1)||charges==0)return 0;
-            int mask=0;
-            for(int a=0;a<8;a++)
-            {
-                int from=(a-direction+8)%8;
-                int x=board[ring==0?from:a],y=board[8+(ring==1?from:a)],z=board[16+(ring==2?from:a)];
-                if(x>=0&&x==y&&x==z)mask|=1<<a;
-            }
-            return mask;
-        }
-        public bool Place(int slot,int cell)
-        {
-            if(!CanPlace(slot,cell))return false;
-            moves=Counters.Add(moves,1);
-            board[cell]=tray[slot];tray[slot]=-1;Resolve();
-            if(Array.TrueForAll(tray,v=>v<0))Refill();return true;
-        }
-        private void Shift(int ring,int direction)
-        {
-            int offset=ring*8;
-            if(direction==1){int last=board[offset+7];for(int a=7;a>0;a--)board[offset+a]=board[offset+a-1];board[offset]=last;}
-            else{int first=board[offset];for(int a=0;a<7;a++)board[offset+a]=board[offset+a+1];board[offset+7]=first;}
-        }
-        public bool Rotate(int ring,int direction)
-        {
-            if(ring<0||ring>=3||(direction!=1&&direction!=-1)||charges==0)return false;
-            moves=Counters.Add(moves,1);charges--;Shift(ring,direction);Resolve();return true;
-        }
-        private void Resolve()
-        {
-            int wave=1;lastWaves=lastCleared=0;
-            while(true)
-            {
-                int count=0;
-                for(int a=0;a<8;a++)if(board[a]>=0&&board[a]==board[8+a]&&board[a]==board[16+a])
-                {board[a]=board[8+a]=board[16+a]=-1;count++;}
-                if(count==0)return;
-                lastWaves++;lastCleared+=count;totalCleared=Counters.Add(totalCleared,count);bestChain=Math.Max(bestChain,lastWaves);
-                score=Counters.Add(score,100*count*wave++);charges=Math.Min(5,charges+1);Shift(2,1);Shift(1,-1);
-            }
-        }
-    }
-
-    [Serializable]
     public sealed class LayerState
     {
         public int[] board=new int[16],targets=new int[16],trayColors=new int[3],trayShapes=new int[3];
@@ -148,21 +48,84 @@ namespace NestPop.OtherGames
             return board!=null&&board.Length==16&&targets!=null&&targets.Length==16&&trayColors!=null&&trayColors.Length==3&&trayShapes!=null&&trayShapes.Length==3&&Array.TrueForAll(board,v=>v==-1||v==0||v==1||v==2||v==4)&&Array.TrueForAll(targets,v=>v==3||v==5||v==6)&&Array.TrueForAll(trayColors,v=>v>=-1&&v<3)&&Array.Exists(trayColors,v=>v>=0)&&Array.TrueForAll(trayShapes,v=>v>=0&&v<4)&&score>=0&&sets>=0&&rng!=0;
         }
         public int BlockedCount{get{int count=0;foreach(int v in board)if(v<0)count++;return count;}}
+        // Preview is pure: no RNG consumption, score changes or partial placements.
+        public struct PlacementPreview
+        {
+            public bool Legal;
+            public int Footprint,FirstLayers,Clears,Blocks,Unhelpful;
+            public int Points { get {int n=0;for(int bits=Clears;bits!=0;bits&=bits-1)n++;return 100*n+50*Math.Max(0,n-1);} }
+        }
+        public PlacementPreview Preview(int slot,int x,int y,int rotation)
+        {
+            if(slot<0||slot>=3||trayColors[slot]<0||rotation<0||rotation>3)return default;
+            return Evaluate(board,targets,trayColors[slot],trayShapes[slot],x,y,rotation);
+        }
+        private static PlacementPreview Evaluate(int[] b,int[] goals,int colorIndex,int shape,int x,int y,int rotation)
+        {
+            var result=new PlacementPreview{Legal=true};
+            int color=1<<colorIndex;
+            foreach(var p in CachedShape(shape,rotation))
+            {
+                int xx=x+p.x,yy=y+p.y;
+                if(xx<0||xx>=4||yy<0||yy>=4){result.Legal=false;continue;}
+                int i=yy*4+xx,bit=1<<i,v=b[i];
+                result.Footprint|=bit;
+                if(v<0||(v&color)!=0){result.Legal=false;continue;}
+                if(v==0)
+                {
+                    result.FirstLayers|=bit;
+                    if((goals[i]&color)==0)result.Unhelpful|=bit;
+                }
+                else if((v|color)==goals[i])result.Clears|=bit;
+                else result.Blocks|=bit;
+            }
+            return result;
+        }
+        private static int Bits(int mask){int count=0;while(mask!=0){mask&=mask-1;count++;}return count;}
+        // Prefer useful and safe moves, but do not alter the rules or rescue a
+        // player after an incorrect placement. Sample entire trays on refill.
         private void Refill()
         {
-            for(int i=0;i<3;i++){trayColors[i]=RandomSource.Next(ref rng,3);trayShapes[i]=RandomSource.Next(ref rng,sets<2?2:4);}sets=Counters.Add(sets,1);
-        }
-        public bool CanPlace(int slot,int x,int y,int rotation)
-        {
-            if(slot<0||slot>=3||trayColors[slot]<0||rotation<0||rotation>3)return false;
-            int color=1<<trayColors[slot];
-            foreach(var p in CachedShape(trayShapes[slot],rotation))
+            int shapeCount=sets<2?2:4;
+            int[] colors=new int[3],shapes=new int[3];
+            int best=int.MinValue;
+            for(int attempt=0;attempt<16;attempt++)
             {
-                int xx=x+p.x,yy=y+p.y;if(xx<0||xx>=4||yy<0||yy>=4)return false;
-                int v=board[yy*4+xx];if(v<0||(v&color)!=0)return false;
+                for(int i=0;i<3;i++){colors[i]=RandomSource.Next(ref rng,3);shapes[i]=RandomSource.Next(ref rng,shapeCount);}
+                int rank=0,playable=0;
+                for(int i=0;i<3;i++)
+                {
+                    int quality=BestPlacement(colors[i],shapes[i]);
+                    if(quality>int.MinValue){playable++;rank+=quality;}
+                }
+                rank+=playable*1000;
+                if(rank>best){best=rank;Array.Copy(colors,trayColors,3);Array.Copy(shapes,trayShapes,3);}
             }
-            return true;
+            // If all sampled shapes are impossible, allow a useful singleton
+            // when one actually exists. If none exists, normal game-over applies.
+            bool useful=false;
+            for(int i=0;i<3;i++)if(BestPlacement(trayColors[i],trayShapes[i])>=0)useful=true;
+            if(!useful)
+            {
+                int bestColor=-1,value=-1;
+                for(int c=0;c<3;c++){int q=BestPlacement(c,0);if(q>value){value=q;bestColor=c;}}
+                if(bestColor>=0){int slot=RandomSource.Next(ref rng,3);trayColors[slot]=bestColor;trayShapes[slot]=0;}
+            }
+            sets=Counters.Add(sets,1);
         }
+        private int BestPlacement(int color,int shape)
+        {
+            int best=int.MinValue,rotations=shape==0?1:shape==2?4:2;
+            for(int r=0;r<rotations;r++)for(int y=0;y<4;y++)for(int x=0;x<4;x++)
+            {
+                var preview=Evaluate(board,targets,color,shape,x,y,r);
+                if(!preview.Legal)continue;
+                int value=Bits(preview.Clears)*12+Bits(preview.FirstLayers)*3-Bits(preview.Blocks)*30-Bits(preview.Unhelpful)*12;
+                best=Math.Max(best,value);
+            }
+            return best;
+        }
+        public bool CanPlace(int slot,int x,int y,int rotation)=>Preview(slot,x,y,rotation).Legal;
         public bool Place(int slot,int x,int y,int rotation)
         {
             if(!CanPlace(slot,x,y,rotation))return false;
