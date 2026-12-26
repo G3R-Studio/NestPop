@@ -723,20 +723,20 @@ namespace NestPop.Presentation
                 gain=game.Score-old;
                 clearCombo=game.Combo;
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
-                if(completed!=null)comboCelebrateAt=-10;
+                if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
                 Play(completed!=null?clearClip:before!=null?(result.Outer-result.Inner>=2?mergeThirdClip:mergeClip):placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
-                    flash=-1;flashTime=-10;
+                    flash=i;flashTime=moveTime;
                     #if UNITY_ANDROID || UNITY_IOS
                     if(vibration)StartCoroutine(DeferredClearHaptic());
                     #endif
                 }
                 if(!InLesson)
                 {
-                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=-10;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
+                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
                     else if(mode==Mode.Daily)
                     {
                         if(game.DailySolved&&dailyWins==puzzleLevel-1&&dailyWins<int.MaxValue-1)dailyWins++;
@@ -1179,6 +1179,7 @@ namespace NestPop.Presentation
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
             if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
+            Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
         private static readonly Vector2[][] burstDirections=BuildBurstDirections();
         private static readonly Vector2[] fragmentDirections=BuildFragmentDirections();
