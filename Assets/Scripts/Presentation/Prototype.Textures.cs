@@ -8,6 +8,25 @@ namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
+        private static Texture2D MakeCloseIcon()
+        {
+            const int n=96;
+            var t=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Bilinear;
+            var pixels=new Color32[n*n];
+            var a=new Vector2(23,23);var b=new Vector2(73,73);
+            var c=new Vector2(23,73);var d=new Vector2(73,23);
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                var p=new Vector2(x+.5f,y+.5f);
+                var ab=b-a;var cd=d-c;
+                float k=Mathf.Clamp01(Vector2.Dot(p-a,ab)/ab.sqrMagnitude);
+                float l=Mathf.Clamp01(Vector2.Dot(p-c,cd)/cd.sqrMagnitude);
+                float distance=Mathf.Min(Vector2.Distance(p,a+k*ab),Vector2.Distance(p,c+l*cd));
+                pixels[y*n+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.Clamp01(8.5f-distance)));
+            }
+            t.SetPixels32(pixels);t.Apply(false,!keepBakePixels);return t;
+        }
         private static Texture2D MakeMenuGradient()
         {
             var t=new Texture2D(8,256,TextureFormat.RGBA32,false);

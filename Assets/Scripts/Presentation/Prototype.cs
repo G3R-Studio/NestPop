@@ -37,6 +37,7 @@ namespace NestPop.Presentation
                 BakeTexture(folder,"recessed",MakePanel(-1));
                 BakeTexture(folder,"glow",MakeGlow());
                 BakeTexture(folder,"gradient",MakeMenuGradient());
+                BakeTexture(folder,"close",MakeCloseIcon());
                 BakeTexture(folder,"grain",MakeAtmosphereGrain());
                 Texture2D pattern=null;
                 var work=GenerateAtmospherePattern(t=>pattern=t);
@@ -326,7 +327,7 @@ namespace NestPop.Presentation
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("nestpop.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
             panel=LoadBaked("panel",()=>MakePanel());glow=LoadBaked("glow",MakeGlow);
-            menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadIcon("close");
+            menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
             BuildCanvas();Navigate(Page.Studio);
@@ -1450,6 +1451,7 @@ namespace NestPop.Presentation
             ReleaseGenerated(menuGradient);
             ReleaseGenerated(atmosphereGrain);
             ReleaseGenerated(atmospherePattern);
+            ReleaseGenerated(closeIcon);
             ReleaseGenerated(panel);
             ReleaseGenerated(glow);
             foreach(var t in sprites)ReleaseGenerated(t);
