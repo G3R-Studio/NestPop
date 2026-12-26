@@ -406,6 +406,7 @@ namespace NestPop.Presentation
         private System.Collections.IEnumerator InitializeGame()
         {
             const float minimumStageSeconds=1f;
+            const float minimumStudioSeconds=2.5f; // Full GERO greeting plus a short resting pose.
             float studioStarted=Time.realtimeSinceStartup;
             // Present the studio first, then prepare assets in small frame-sized batches.
             yield return null;
@@ -443,7 +444,7 @@ namespace NestPop.Presentation
             if(sound)yield return StartCoroutine(PrepareAudio());
 #endif
             if(Application.isEditor||Debug.isDebugBuild)Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
-            while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
+            while(Time.unscaledTime-pageEntered<minimumStudioSeconds||appPaused)yield return null;
             Navigate(Page.Splash);
             float splashStarted=Time.realtimeSinceStartup;
             yield return null;
