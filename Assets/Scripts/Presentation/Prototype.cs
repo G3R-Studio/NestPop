@@ -366,7 +366,7 @@ namespace NestPop.Presentation
             // Keep simulation/input at display rate; only skip redundant GPU frames.
             if(busy)lastRenderActivity=now;
             int interval=1;
-            if(bootReady&&!busy&&now-lastRenderActivity>=IdleRenderDelay)
+            if(bootReady&&page!=Page.Play&&!busy&&now-lastRenderActivity>=IdleRenderDelay)
                 interval=Mathf.Max(1,Mathf.RoundToInt(Application.targetFrameRate/30f));
             if(UnityEngine.Rendering.OnDemandRendering.renderFrameInterval!=interval)
                 UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=interval;
@@ -469,7 +469,7 @@ namespace NestPop.Presentation
             UpdateWebResolution();
             if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
             #endif
-            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
+            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0&&Time.unscaledTime-moveTime>=1.2f)FlushSave();
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
@@ -723,20 +723,20 @@ namespace NestPop.Presentation
                 gain=game.Score-old;
                 clearCombo=game.Combo;
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
-                if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
+                if(completed!=null)comboCelebrateAt=-10;
                 if(refill)trayTime=Time.unscaledTime;
                 Play(completed!=null?clearClip:before!=null?(result.Outer-result.Inner>=2?mergeThirdClip:mergeClip):placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
-                    flash=i;flashTime=moveTime;
+                    flash=-1;flashTime=-10;
                     #if UNITY_ANDROID || UNITY_IOS
                     if(vibration)StartCoroutine(DeferredClearHaptic());
                     #endif
                 }
                 if(!InLesson)
                 {
-                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
+                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=-10;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
                     else if(mode==Mode.Daily)
                     {
                         if(game.DailySolved&&dailyWins==puzzleLevel-1&&dailyWins<int.MaxValue-1)dailyWins++;
@@ -750,7 +750,7 @@ namespace NestPop.Presentation
                     }
                     if(mode!=Mode.Classic){challengeSummary.moves++;challengeSummary.score=game.Score;challengeSummary.combo=Mathf.Max(challengeSummary.combo,game.Combo);if(completed!=null)challengeSummary.clears++;}
                     using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Achievements").Auto())CheckAchievements();
-                    using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Persist").Auto())Persist(over);
+                    using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Persist").Auto())Persist(false);
                 }
             }
         }
@@ -1116,25 +1116,15 @@ namespace NestPop.Presentation
             float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
             bool rainbow=!reducedEffects&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&game.Score>0;
             Color tint=rainbow?Color.white:Color.Lerp(Ink,themeCurrent.accent,.65f*Mathf.Sin(Mathf.PI*t));
-            if(!reducedEffects&&age<.65f&&scoreAward>0)
+            if(!scoreClear&&!reducedEffects&&age<.65f&&scoreAward>0)
             {
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            // Match the wordmark extrusion while keeping the score aligned and readable.
-            string digits=Number(DisplayedScore());
-            int size=Mathf.RoundToInt(52*pulse);
-            var face=new Rect(14,77,332,73);
-            for(int step=8;step>=1;step--)
-            {
-                float depth=step*.5f;
-                var side=face;side.y+=depth*.65f;
-                float light=1f-depth*.095f;
-                Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
-                if(SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52,visualScale:pulse)==false)Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
-            }
-            if(SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52,visualScale:pulse)==false)Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
-            if(age>=0&&age<1.05f&&scoreAward>0)
+            // Diagnostic gameplay score: one stable legacy label, no animated glyph rebuilds.
+            string digits=Number(game.Score);
+            Label(new Rect(14,77,332,73),digits,TextStyle(52,Ink,FontWeight.Black));
+            if(!scoreClear&&age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
                 float opacity=1-Ease(Mathf.Clamp01((p-.45f)/.55f));
@@ -1176,20 +1166,7 @@ namespace NestPop.Presentation
                 return;
             }
             if(age>=ClearDuration)return;
-            float burst=Mathf.Clamp01(elapsed/.55f);
-            if(elapsed<.18f)
-            {
-                float t=elapsed/.18f;
-                DrawPiece(completed,Around(r.center,BoardCell*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
-            }
-            float p=Ease(burst);
-            float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
-            Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
-            if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
-            DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
-            DrawShapeBurst(completed.Shape,r.center,burst,power);
-            if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
-            Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
+            // Diagnostic clear: omit all burst graphics, including the floating gain.
         }
         private static readonly Vector2[][] burstDirections=BuildBurstDirections();
         private static readonly Vector2[] fragmentDirections=BuildFragmentDirections();
