@@ -1116,7 +1116,7 @@ namespace NestPop.Presentation
             float age=now-scoreTime;
             float t=Mathf.Clamp01(age/.65f);
             float strength=reducedEffects?0:scoreClear?.22f:.10f;
-            float pulse=1;
+            float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
             bool rainbow=false;
             Color tint=rainbow?Color.white:Ink;
             if(!reducedEffects&&age<.65f&&scoreAward>0)
