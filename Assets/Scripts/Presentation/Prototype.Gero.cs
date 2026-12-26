@@ -190,11 +190,15 @@ namespace NestPop.Presentation
             }
             float alpha=Ease(Mathf.Clamp01(time/.24f));
             float breath=reducedEffects?0:Mathf.Sin(time*4f)*1.5f;
-            var bounds=new Rect(135,207+7*(1-alpha)-breath,90,90+breath);
-            for(int i=0;i<studioGeroLayers.Length;i++)
+            const float seatAnchor=212f/256f;
+            var bounds=new Rect(135,213+7*(1-alpha)-breath*seatAnchor,90,90+breath);
+            // Draw feet in front of the body, matching the home seated pose.
+            for(int layer=0;layer<studioGeroLayers.Length;layer++)
             {
+                int i=layer==0?1:layer==1?2:layer==2?0:layer;
                 var tex=studioGeroLayers[i];if(tex==null)continue;
                 var rect=bounds;
+                if(i==0)rect.y+=2f;
                 if(i==3&&!reducedEffects)
                 {
                     float blink=1-.9f*Mathf.Clamp01(1-Mathf.Abs(time-.55f)/.08f);

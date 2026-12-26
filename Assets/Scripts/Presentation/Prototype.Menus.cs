@@ -213,8 +213,8 @@ namespace NestPop.Presentation
             if(page==Page.Studio)
             {
                 float t=Time.unscaledTime-pageEntered;
-                DrawStudioGero(t);
                 DrawStudioWordmark(t);
+                DrawStudioGero(t);
                 return;
             }
             if(page==Page.Splash)
@@ -253,13 +253,13 @@ namespace NestPop.Presentation
                 DrawWordmark(new Vector2(180,70),.72f,1);
                 Label(new Rect(20,145,320,45),T("Other games","Другие игры"),TextStyle(28,Ink,FontWeight.Black));
                 var card=new Rect(24,210,312,118);
-                Rounded(card,new Color32(65,145,194,255),.85f,Relief.Raised);
-                Rounded(new Rect(36,222,94,94),new Color32(40,76,108,255),.85f,Relief.Recessed);
+                Rounded(card,ButtonColor,.85f,Relief.Raised);
+                Rounded(new Rect(36,222,94,94),Surface,.85f,Relief.Recessed);
                 const string marks="XO OX X O";
                 for(int i=0;i<9;i++)
                 {
                     var cell=new Rect(40+i%3*29,226+i/3*29,27,27);
-                    Rounded(cell,new Color32(52,99,137,255),.85f,Relief.Raised);
+                    Rounded(cell,ButtonColor,.85f,Relief.Raised);
                     char mark=marks[i];if(mark==' ')continue;
                     Label(cell,mark.ToString(),TextStyle(23,mark=='X'?new Color32(63,206,244,255):new Color32(255,112,161,255),FontWeight.Black));
                 }
