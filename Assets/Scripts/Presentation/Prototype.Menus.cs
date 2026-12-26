@@ -333,9 +333,9 @@ namespace NestPop.Presentation
                     float ratio=achieved?1f:Mathf.Clamp01((float)progress[i]/targets[i]);
                     if(ratio>0)Rounded(new Rect(82,y+59,236*ratio,6),Accent,2f);
                 }
-                if(achievementPage>0&&Action(new Rect(24,527,72,42),"<")){achievementPage--;redraw=true;}
+                if(achievementPage>0&&Action(new Rect(24,527,72,42),"",icon:BackArrowIcon())){achievementPage--;redraw=true;}
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
-                if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),">")){achievementPage++;redraw=true;}
+                if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),"",icon:AchievementNextArrowIcon())){achievementPage++;redraw=true;}
                 if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Statistics)
@@ -374,6 +374,14 @@ namespace NestPop.Presentation
             texture.wrapMode=TextureWrapMode.Clamp;
             achievementCheckIcon=new IconRegion{texture=texture,uv=new Rect(0,0,1,1)};
             return achievementCheckIcon;
+        }
+        private IconRegion achievementNextArrowIcon;
+        private IconRegion AchievementNextArrowIcon()
+        {
+            if(achievementNextArrowIcon!=null)return achievementNextArrowIcon;
+            var back=BackArrowIcon();
+            achievementNextArrowIcon=new IconRegion{texture=back.texture,uv=new Rect(back.uv.x+back.uv.width,back.uv.y,-back.uv.width,back.uv.height)};
+            return achievementNextArrowIcon;
         }
     }
 }
