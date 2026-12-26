@@ -25,6 +25,96 @@ namespace NestPop.Presentation
                 tr.localRotation=Quaternion.Euler(0,0,rotation);
             }
         }
+        // Use the existing baked art, icon atlas and pooled UI primitives.
+        // Decorative elements never receive input and reduced effects are static.
+        private void DrawMenuSparkle(Vector2 center,float size,Color tint,float phase)
+        {
+            if(sparkleIcon==null)return;
+            float wave=reducedEffects?0:Mathf.Sin(Time.unscaledTime*1.65f+phase);
+            tint.a*=.83f+.17f*wave;
+            Fill(Around(center+new Vector2(0,2.4f*wave),size),tint,sparkleIcon);
+        }
+
+        private void DrawMoreGamesTeaser()
+        {
+            Color lavender=new Color32(210,179,255,255);
+            Color mint=StudioAccent;
+            float time=reducedEffects?0:Time.unscaledTime;
+            if(glow!=null)
+            {
+                Fill(new Rect(65,332,230,174),new Color(.72f,.42f,1f,.26f),glow);
+                Fill(new Rect(110,351,140,130),new Color(1f,.76f,.40f,.12f),glow);
+            }
+            float bob=reducedEffects?0:3*Mathf.Sin(time*1.45f);
+            var center=new Vector2(180,410+bob);
+            float tilt=-11+(reducedEffects?0:3*Mathf.Sin(time*.95f));
+            DrawNestedMark(center,88,tilt,2);
+            DrawMenuSparkle(new Vector2(114,377),15,new Color(1f,.82f,.42f,.85f),.2f);
+            DrawMenuSparkle(new Vector2(242,397),19,new Color(.83f,.69f,1f,.88f),1.7f);
+            DrawMenuSparkle(new Vector2(128,447),10,new Color(.65f,1f,.81f,.70f),3.1f);
+            DrawMenuSparkle(new Vector2(230,444),11,new Color(1f,.82f,.42f,.65f),4.3f);
+            Label(new Rect(20,461,320,36),T("The best is yet to come","Дальше — интереснее"),
+                TextStyle(24,lavender,FontWeight.Black));
+            Label(new Rect(25,500,310,25),T("New worlds, new ideas, new games.","Новые миры, новые идеи, новые игры."),
+                TextStyle(13,Muted,FontWeight.Medium));
+            Label(new Rect(25,524,310,22),T("This is only the beginning.","Это только начало."),
+                TextStyle(13,Muted));
+            Label(new Rect(20,554,320,21),"G3R STUDIO",TextStyle(11,mint,FontWeight.Black));
+        }
+
+        private void DrawModeCard(Rect card,bool sprint)
+        {
+            Color accent=sprint?new Color32(255,195,126,255):new Color32(183,218,255,255);
+            Color face=sprint?new Color32(105,65,58,255):new Color32(65,79,105,255);
+            Color well=sprint?new Color32(77,44,43,255):new Color32(44,55,80,255);
+            float y=card.y;
+            Card(card,face);
+            // Compact illustrated side panel, in the same raised/recessed language as the game.
+            Rounded(new Rect(36,y+12,104,120),well,.85f,Relief.Recessed);
+            if(glow!=null)
+                Fill(new Rect(38,y+15,100,114),new Color(accent.r,accent.g,accent.b,.18f),glow);
+            float time=reducedEffects?0:Time.unscaledTime;
+            if(sprint)
+            {
+                float drift=reducedEffects?0:3*Mathf.Sin(time*3.1f);
+                for(int n=0;n<3;n++)
+                {
+                    float shift=reducedEffects?0:Mathf.Repeat(time*18+n*9,18)-9;
+                    Rounded(new Rect(46+shift,y+30+n*15,23+n*3,2),
+                        new Color(accent.r,accent.g,accent.b,.18f+n*.08f),2);
+                }
+                Fill(new Rect(59,y+28+drift,58,58),accent,boltIcon);
+                Fill(Around(new Vector2(63,y+105-drift*.6f),31),Color.white,sprites[(int)Shape.Triangle,2]);
+                Fill(Around(new Vector2(113,y+100+drift*.5f),28),Color.white,sprites[(int)Shape.Square,1]);
+            }
+            else
+            {
+                // Three-by-three miniature board; no gameplay state is modified.
+                for(int n=0;n<9;n++)
+                {
+                    var cell=new Rect(43+n%3*30,y+27+n/3*30,27,27);
+                    Rounded(cell,face,.85f,Relief.Raised);
+                    if(n==2||n==6)continue;
+                    var shape=n%3==0?Shape.Square:n%3==1?Shape.Triangle:Shape.Diamond;
+                    int outer=n%3+1;
+                    float bob=reducedEffects?0:1.2f*Mathf.Sin(time*1.8f+n*.7f);
+                    var piece=new Rect(cell.x+1,cell.y+1+bob,25,25);
+                    for(int layer=outer;layer>=0;layer--)
+                        if(layer==outer||n%2==0)Fill(piece,Color.white,sprites[(int)shape,layer]);
+                }
+            }
+            Label(new Rect(145,y+10,180,31),sprint?T("Sprint","Спринт")+" "+sprintLevel:T("Puzzles","Головоломки"),
+                TextStyle(sprint?25:22,Ink,FontWeight.Black));
+            Label(new Rect(145,y+43,180,21),sprint?T("Speed and focus","Скорость и азарт"):T("Logic and strategy","Логика и стратегия"),
+                TextStyle(13,accent,FontWeight.Bold));
+            Label(new Rect(145,y+66,180,20),sprint?Number(SprintGoal)+T(" pts"," очков"):T("Completed: ","Пройдено: ")+Number(dailyWins),
+                TextStyle(13,Ink,FontWeight.Medium));
+            Label(new Rect(145,y+88,180,19),sprint?SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"):T("Clear the board","Очисти поле"),caption);
+            if(!sprint)Label(new Rect(145,y+107,180,19),T("Fixed pieces","Фиксированные фигуры"),TextStyle(12,Muted));
+            // The whole card remains the existing invisible button; arrow is only a visual cue.
+            Fill(new Rect(310,y+112,15,15),accent,AchievementNextArrowIcon());
+        }
+
         private static readonly Color32 StudioAccent=new Color32(117,228,173,255);
         private void DrawStudioFooter()
         {
@@ -269,6 +359,7 @@ namespace NestPop.Presentation
                 Label(new Rect(138,269,190,22),T("Endless tic-tac-toe","Крестики-нолики"),TextStyle(14,Color.white,true));
                 Label(new Rect(138,291,190,20),T("Play against the bot","Игра против бота"),TextStyle(12,Color.white));
                 if(Action(card,"",invisible:true)){Navigate(Page.NestXO);return;}
+                DrawMoreGamesTeaser();
                 if(BackButton())Navigate(Page.Home);
                 return;
             }
@@ -278,37 +369,15 @@ namespace NestPop.Presentation
             if(page==Page.Modes)
             {
                 Label(new Rect(0,153,360,44),T("Game modes","Режимы игры"),menuTitle);
-                var puzzleCard=new Rect(24,204,312,118);
-                Card(puzzleCard,Surface);
-                // Miniature board uses the same baked shape art as gameplay.
-                Rounded(new Rect(36,216,94,94),ButtonColor,.85f,Relief.Recessed);
-                for(int i=0;i<9;i++)
-                {
-                    var cell=new Rect(40+i%3*29,220+i/3*29,27,27);
-                    Rounded(cell,Surface,.85f,Relief.Raised);
-                    if(i==2||i==6)continue;
-                    var shape=i%3==0?Shape.Square:i%3==1?Shape.Triangle:Shape.Diamond;
-                    int outer=i%3+1;
-                    var piece=new Rect(cell.x+1,cell.y+1,25,25);
-                    for(int layer=outer;layer>=0;layer--)
-                        if(layer==outer||i%2==0)Fill(piece,Color.white,sprites[(int)shape,layer]);
-                }
-                Label(new Rect(136,216,188,32),T("Puzzles","Головоломки"),TextStyle(23,Ink,FontWeight.Black));
-                Label(new Rect(136,250,188,22),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
-                Label(new Rect(136,273,188,18),T("Clear the board","Очисти поле"),caption);
-                Label(new Rect(136,291,188,18),T("Fixed pieces","Фиксированные фигуры"),caption);
+                Label(new Rect(24,193,312,22),T("Choose your challenge","Выбери своё испытание"),caption);
+                var puzzleCard=new Rect(24,228,312,144);
+                DrawModeCard(puzzleCard,false);
                 if(Action(puzzleCard,"",invisible:true)){StartChallenge(Mode.Daily);return;}
-                var sprintCard=new Rect(24,340,312,106);
-                Card(sprintCard,Surface);
-                // Sprint artwork combines the existing timer icon and game pieces.
-                Rounded(new Rect(36,352,94,77),ButtonColor,.85f,Relief.Recessed);
-                Fill(new Rect(40,392,33,33),Color.white,sprites[(int)Shape.Triangle,2]);
-                Fill(new Rect(94,387,32,32),Color.white,sprites[(int)Shape.Square,1]);
-                Fill(new Rect(59,357,48,48),new Color32(113,235,174,255),boltIcon);
-                Label(new Rect(136,350,188,32),T("Sprint","Спринт")+" "+sprintLevel,TextStyle(25,Ink,FontWeight.Black));
-                Label(new Rect(136,385,188,22),Number(SprintGoal)+T(" pts"," очков"),smallCaps);
-                Label(new Rect(136,407,188,22),SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
+                var sprintCard=new Rect(24,391,312,144);
+                DrawModeCard(sprintCard,true);
                 if(Action(sprintCard,"",invisible:true)){StartChallenge(Mode.Sprint);return;}
+                Label(new Rect(24,549,312,28),T("Two modes. Two styles.","Два режима. Два характера."),
+                    TextStyle(16,Muted,FontWeight.Medium));
                 if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Achievements)

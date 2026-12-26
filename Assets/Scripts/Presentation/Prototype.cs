@@ -1571,12 +1571,12 @@ namespace NestPop.Presentation
             bool geroFrame=page==Page.Home&&!settingsOpen&&!reducedEffects;
             animating |= geroTapActive;
             bool scoreRainbowActive=page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects&&game.Score>0;
-            bool menuTick=(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements))&&now>=nextMenuFrame;
+            bool menuTick=(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements||page==Page.OtherGames))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
             // Reduced-motion menus are static and can share settled gameplay render pacing.
             bool idleEligible=page==Page.Play||
-                (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements));
+                (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements||page==Page.OtherGames));
             UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||scoreRainbowActive||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
             if(scoreRainbowActive)RefreshSdfRainbowColors();
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)
