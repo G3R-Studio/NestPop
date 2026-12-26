@@ -43,7 +43,7 @@ namespace NestPop.Core
             int budget=6000;
             Piece[] best=null,knownPlayable=null;
             int bestDistance=int.MaxValue, fallbackRank=int.MaxValue;
-            var seen=new HashSet<int>();
+            var seen=new HashSet<int>(24);
             for(int attempt=0;attempt<24&&budget>0;attempt++)
             {
                 // Raw candidates first. Under pressure, mix in a single
@@ -93,7 +93,7 @@ namespace NestPop.Core
 
         private static Piece[] TryTripleClear(Piece[] board,Func<uint> next,int shapes)
         {
-            var options=new List<Piece>();
+            var options=new List<Piece>(board.Length);
             foreach(var root in board)
             {
                 if(root==null||(int)root.Shape>=shapes)continue;

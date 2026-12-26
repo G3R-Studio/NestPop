@@ -10,6 +10,8 @@ namespace NestPop.Presentation
         private Vector2 origin, axis;
         private Rect region;
         private float length, angle, bend;
+        private Vector2 normal;
+        private float curvature;
 
         public void Configure(Vector2 root, Vector2 direction, float span, float degrees, float displacement, Rect sourceRegion)
         {
@@ -21,6 +23,7 @@ namespace NestPop.Presentation
                 return;
             origin = root; axis = nextAxis; length = nextLength;
             angle = nextAngle; bend = displacement; region = sourceRegion;
+            normal = new Vector2(-axis.y, axis.x);curvature = angle / length;
             enabled = true;
             graphic.SetVerticesDirty();
         }
@@ -37,11 +40,10 @@ namespace NestPop.Presentation
             Vector2 q = p;
             if (Mathf.Abs(angle) > .0001f)
             {
-                Vector2 normal = new Vector2(-axis.y, axis.x);
                 float lateral = Vector2.Dot(d, normal);
                 float a = angle * t;
                 float sn = Mathf.Sin(a), c = Mathf.Cos(a);
-                float k = angle / length;
+                float k = curvature;
                 Vector2 tangent = axis * c + normal * sn;
                 Vector2 bentNormal = normal * c - axis * sn;
                 q = origin + axis * (sn / k) + normal * ((1f - c) / k)

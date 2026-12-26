@@ -112,21 +112,23 @@ namespace NestPop.Presentation
             var patternUV=new Rect(.08f,.12f,w/tile,h/tile);
             if(grainLayer.uvRect!=grainUV)grainLayer.uvRect=grainUV;
             if(patternLayer.uvRect!=patternUV)patternLayer.uvRect=patternUV;
-            grainLayer.color=new Color(1,1,1,.028f*strength);
+            var grainColor=new Color(1,1,1,.028f*strength);if(grainLayer.color!=grainColor)grainLayer.color=grainColor;
             // Keep the playfield free of decorative shapes; retain grain and ambient lighting.
             patternLayer.enabled=visible&&!play;
-            patternLayer.color=new Color(1,1,1,.045f*strength);
+            var patternColor=new Color(1,1,1,.045f*strength);if(patternLayer.color!=patternColor)patternLayer.color=patternColor;
             float t=reducedEffects?0f:now;
             Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(1f,.77f,.52f);
             Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.83f,.47f,.48f);
             warm.a=.115f*strength;cool.a=.09f*strength;
-            lightWarm.color=warm;lightCool.color=cool;
+            if(lightWarm.color!=warm)lightWarm.color=warm;if(lightCool.color!=cool)lightCool.color=cool;
             float diameter=Mathf.Max(w,h)*1.12f;
             var lightSize=new Vector2(diameter,diameter);
             if(lightWarm.rectTransform.sizeDelta!=lightSize)lightWarm.rectTransform.sizeDelta=lightSize;
             if(lightCool.rectTransform.sizeDelta!=lightSize)lightCool.rectTransform.sizeDelta=lightSize;
-            lightWarm.rectTransform.anchoredPosition=new Vector2(w*(-.27f+.08f*Mathf.Sin(t*.19f)),h*(.31f+.065f*Mathf.Cos(t*.16f)));
-            lightCool.rectTransform.anchoredPosition=new Vector2(w*(.32f+.07f*Mathf.Cos(t*.14f)),h*(-.34f+.06f*Mathf.Sin(t*.18f)));
+            var warmPosition=new Vector2(w*(-.27f+.08f*Mathf.Sin(t*.19f)),h*(.31f+.065f*Mathf.Cos(t*.16f)));
+            if(lightWarm.rectTransform.anchoredPosition!=warmPosition)lightWarm.rectTransform.anchoredPosition=warmPosition;
+            var coolPosition=new Vector2(w*(.32f+.07f*Mathf.Cos(t*.14f)),h*(-.34f+.06f*Mathf.Sin(t*.18f)));
+            if(lightCool.rectTransform.anchoredPosition!=coolPosition)lightCool.rectTransform.anchoredPosition=coolPosition;
         }
         private sealed class IconRegion
         {
