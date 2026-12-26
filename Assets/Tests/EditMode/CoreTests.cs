@@ -729,6 +729,121 @@ public class CoreTests
 }
 
 
+public class StrategicGeneratorTests
+{
+    private static System.Func<uint> Rng(uint seed)
+    {
+        return ()=>{seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
+    }
+
+    [TestCase(0,45,25,5,5,15,5,0)]
+    [TestCase(5,25,20,15,15,15,10,0)]
+    [TestCase(9,15,15,20,20,10,15,5)]
+    [TestCase(13,5,10,20,25,5,20,15)]
+    public void IntentWeights(int occupied,int random,int constructor,int combo,int tactical,int prep,int challenge,int rescue)
+    {
+        var actual=new int[7];
+        for(uint i=0;i<100;i++)actual[(int)SmartGenerator.ChooseMode(occupied,i)]++;
+        CollectionAssert.AreEqual(new[]{random,constructor,combo,tactical,prep,challenge,rescue},actual);
+    }
+
+    [Test] public void ComboIsAvailableOnSpaciousBoardAndCanContinueStreak()
+    {
+        var board=new Piece[Game.BoardSize];
+        board[0]=new Piece(Shape.Circle,2,0);
+        board[1]=new Piece(Shape.Square,3,1);
+        board[2]=new Piece(Shape.Triangle,2,0);
+        var original=(Piece[])board.Clone();
+        var tray=SmartGenerator.GenerateForMode(board,Rng(123),3,SmartGenerator.TrayMode.Combo,
+            SmartGenerator.TrayDifficulty.Free,2,null,out var report);
+        int budget=12000;
+        var p=SmartGenerator.AnalyzePotential(board,tray,2,ref budget);
+        Assert.IsTrue(p.Complete);Assert.AreEqual(3,p.MaxClears);Assert.AreEqual(3,p.MaxChain);
+        Assert.AreEqual(5,p.MaxCombo);Assert.AreEqual(12000L,p.ScorePotential);
+        Assert.AreEqual(3,p.UsefulPieces);Assert.AreEqual(0,p.ForcedPlacements);
+        Assert.LessOrEqual(report.Nodes,SmartGenerator.StrategicBudget+240);
+        CollectionAssert.AreEqual(original,board);
+    }
+
+    [Test] public void PreparationBuildsNearReadyStackAndCountsUsefulPlacement()
+    {
+        var board=new Piece[Game.BoardSize];
+        var tray=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
+        int budget=12000;
+        var p=SmartGenerator.AnalyzePotential(board,tray,0,ref budget);
+        Assert.IsTrue(p.Complete);Assert.AreEqual(1,p.PreparedStacks);
+        Assert.AreEqual(3,p.UsefulPieces);Assert.AreEqual(2,p.MaxJoins);
+        Assert.AreEqual(0,p.MaxClears);Assert.AreEqual(0,p.MinUsefulPieces);
+    }
+
+    [Test] public void RecentExactTrayIsNotRepeatedWhenAnotherRandomDrawWorks()
+    {
+        var board=new Piece[Game.BoardSize];
+        var prior=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Circle,1,1),new Piece(Shape.Circle,2,2)};
+        int signature=SmartGenerator.TraySignature(prior);
+        uint[] draws={0,1,2,4,5,6,0,0};
+        int index=0;
+        var tray=SmartGenerator.GenerateForMode(board,()=>draws[(index++)%draws.Length],3,
+            SmartGenerator.TrayMode.Random,SmartGenerator.TrayDifficulty.Free,0,new[]{signature},out var report);
+        Assert.AreNotEqual(signature,SmartGenerator.TraySignature(tray));
+        Assert.IsTrue(report.Potential.Playable);
+    }
+
+    [Test] public void PreparationDoesNotCountAStackThatMustBeClearedBeforeTheTrayEnds()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,3,3);
+        board[0]=new Piece(Shape.Circle,1,0);
+        var tray=new[]{new Piece(Shape.Circle,2,2),new Piece(Shape.Circle,3,3),new Piece(Shape.Triangle,0,0)};
+        int budget=12000;
+        var p=SmartGenerator.AnalyzePotential(board,tray,0,ref budget);
+        Assert.IsTrue(p.Complete);Assert.IsTrue(p.Playable);
+        Assert.AreEqual(0,p.PreparedStacks);Assert.AreEqual(1,p.MaxClears);
+    }
+
+    [Test] public void AllIntentsRemainPlayableWithinSearchBudget()
+    {
+        foreach(SmartGenerator.TrayMode mode in System.Enum.GetValues(typeof(SmartGenerator.TrayMode)))
+        for(int occupied=0;occupied<=16;occupied+=4)
+        for(uint seed=1;seed<=8;seed++)
+        {
+            var random=new System.Random((int)seed);
+            var board=new Piece[Game.BoardSize];
+            for(int j=0;j<occupied;j++)
+            {
+                int outer=random.Next(4),inner=random.Next(outer+1);
+                if(outer==3&&inner==0)inner=1;
+                board[j]=new Piece((Shape)random.Next(6),outer,inner);
+            }
+            var original=(Piece[])board.Clone();
+            var tray=SmartGenerator.GenerateForMode(board,Rng(seed),6,mode,SmartGenerator.TrayDifficulty.Hard,
+                0,null,out var report);
+            int budget=12000;
+            Assert.IsNotNull(SmartGenerator.AnalyzeTray(board,tray,ref budget).Solution,mode+" "+occupied+" "+seed);
+            Assert.LessOrEqual(report.Nodes,SmartGenerator.StrategicBudget+240);
+            CollectionAssert.AreEqual(original,board);
+        }
+    }
+
+    [Test] public void HistoryIsOrderIndependentAndSurvivesLegacySaveUpgrade()
+    {
+        var a=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Square,1,1),new Piece(Shape.Circle,2,2)};
+        var b=new[]{a[2],a[0],a[1]};
+        Assert.AreEqual(SmartGenerator.TraySignature(a),SmartGenerator.TraySignature(b));
+        const string legacy="10;42;0;0;-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;1;0;-;0";
+        Assert.IsTrue(Game.TryLoad(legacy,out var g));Assert.AreEqual(legacy,g.Save());
+        for(int i=0;i<3;i++)Assert.IsTrue(g.Move(true,i,i));
+        StringAssert.Contains(";h:",g.Save());
+        Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
+        Assert.AreEqual(g.Save(),copy.Save());
+        for(int i=0;i<3;i++){Assert.IsTrue(g.Move(true,i,3+i));Assert.IsTrue(copy.Move(true,i,3+i));}
+        Assert.AreEqual(g.Save(),copy.Save());
+        Assert.IsFalse(Game.TryLoad(g.Save().Substring(0,g.Save().IndexOf(";h:"))+";h:99999",out _));
+        StringAssert.DoesNotContain(";h:",new Game(42,false).Save());
+        StringAssert.DoesNotContain(";h:",Game.CreateDaily(42).Save());
+    }
+}
+
 public class ClassicScoreBalanceTests
 {
     [Test] public void ClassicRewardsPlacementAndMerges()

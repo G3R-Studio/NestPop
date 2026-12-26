@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace NestPop.Core
 {
-    // Bounded lookahead with a fixed, transparent progression based on current score.
+    // Classic uses bounded, intent-driven lookahead. Sprint retains the legacy draw.
     public static class SmartGenerator
     {
         public enum TrayDifficulty { Free, Normal, Hard, Critical }
@@ -19,10 +19,8 @@ namespace NestPop.Core
 
         public static Piece[] Generate(Piece[] board, Func<uint> next, long score=0, bool adaptive=true)
         {
-            int occupied=0;foreach(var p in board)if(p!=null)occupied++;
-            int shapes=AvailableShapes(score);
-            var target=adaptive?ChooseDifficulty(occupied,next()):TrayDifficulty.Normal;
-            return GenerateForDifficulty(board,next,shapes,target);
+            if(adaptive)return GenerateStrategic(board,next,score,0,0,null,out _);
+            return GenerateForDifficulty(board,next,AvailableShapes(score),TrayDifficulty.Normal);
         }
 
         public static Piece[] GenerateForDifficulty(Piece[] board,Func<uint> next,int shapes,TrayDifficulty target)
@@ -89,6 +87,429 @@ namespace NestPop.Core
             // empty cells and non-clearing joins instead of automatic clears.
             return BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6)
                 ??throw new InvalidOperationException("Invalid board: no recovery sequence");
+        }
+
+
+        // Intent is independent of solvability: even a combo tray may contain
+        // traps, and a challenge is not allowed to start with an impossible draw.
+        public enum TrayMode { Random, Constructor, Combo, Tactical, Preparation, Challenge, Rescue }
+        private static readonly int[,] ModeWeights={
+            {45,25,5,5,15,5,0},
+            {25,20,15,15,15,10,0},
+            {15,15,20,20,10,15,5},
+            {5,10,20,25,5,20,15}
+        };
+        public const int HistorySize=6;
+        public const int StrategicBudget=1600;
+        private const int CandidateBudget=240, CandidateCount=14;
+
+        public static TrayMode ChooseMode(int occupied,uint roll)
+        {
+            int row=occupied<=4?0:occupied<=8?1:occupied<=12?2:3;
+            int value=(int)(roll%100u);
+            for(int i=0;i<7;i++)
+            {
+                value-=ModeWeights[row,i];
+                if(value<0)return (TrayMode)i;
+            }
+            return TrayMode.Random;
+        }
+
+        public struct TrayPotential
+        {
+            public bool Complete;
+            public int Nodes,FirstMoves,WinningFirstMoves,WinningPaths,DeadPaths;
+            public int MaxClears,MinClears,MaxCombo,MaxChain,MaxJoins,UsefulPieces,MinUsefulPieces;
+            public int PreparedStacks,ComboPaths,ContinuationPaths,BestFreeCells;
+            public long ScorePotential;
+            public int ForcedPlacements=>Game.TraySize-MaxJoins;
+            public bool Playable=>WinningPaths>0;
+            public TrayDifficulty Difficulty=>DeadPaths==0?TrayDifficulty.Free:
+                WinningFirstMoves==1&&FirstMoves>1?TrayDifficulty.Critical:
+                WinningFirstMoves*2<=FirstMoves?TrayDifficulty.Hard:TrayDifficulty.Normal;
+        }
+
+        public struct GenerationReport
+        {
+            public TrayMode Mode;
+            public TrayDifficulty Target;
+            public TrayPotential Potential;
+            public int Occupied,Attempts,Nodes;
+            public bool Fallback;
+            public override string ToString()
+            {
+                var p=Potential;
+                return $"mode={Mode} target={Target} actual={(p.Complete&&p.Playable?p.Difficulty.ToString():"unknown")} occupied={Occupied} clears={p.MaxClears} combo={p.MaxCombo} joins={p.MaxJoins} useful={p.UsefulPieces} prepared={p.PreparedStacks} comboPaths={p.ComboPaths} continuationPaths={p.ContinuationPaths} forcedPlacements={p.ForcedPlacements} scorePotential={p.ScorePotential} winningFirst={p.WinningFirstMoves}/{p.FirstMoves} attempts={Attempts} nodes={Nodes} complete={p.Complete} fallback={Fallback}";
+            }
+        }
+
+        // Sorted single-layer codes: invariant to the displayed tray order.
+        public static int TraySignature(Piece[] tray)
+        {
+            int a=(int)tray[0].Shape*4+tray[0].Inner;
+            int b=(int)tray[1].Shape*4+tray[1].Inner;
+            int c=(int)tray[2].Shape*4+tray[2].Inner;
+            if(a>b){int t=a;a=b;b=t;}
+            if(b>c){int t=b;b=c;c=t;}
+            if(a>b){int t=a;a=b;b=t;}
+            return a*576+b*24+c;
+        }
+
+        public static Piece[] GenerateStrategic(Piece[] board,Func<uint> next,long score,int combo,
+            int refillCount,int[] history,out GenerationReport report)
+        {
+            int occupied=CountOccupied(board),shapes=AvailableShapes(score);
+            var mode=ChooseMode(occupied,next());
+            var target=ChooseDifficulty(occupied,next());
+            int ready=CountReady(board,shapes);
+            // Gentle eight-tray waves, not a rigid cycle. Never change the
+            // random stream with wall-clock time or global session state.
+            int phase=Math.Max(0,refillCount)%8;
+            uint wave=next()%100u;
+            if(occupied>=5&&occupied<=12)
+            {
+                if(phase<=1&&wave<35&&mode==TrayMode.Random)mode=TrayMode.Preparation;
+                if((phase==5||phase==6)&&wave<35&&mode==TrayMode.Random)mode=TrayMode.Challenge;
+                if(phase==7&&wave<45&&ready>=2&&mode!=TrayMode.Challenge)mode=TrayMode.Combo;
+            }
+            // Respect a combo the player has already earned, but don't
+            // guarantee that every streak can be extended.
+            if(combo>0&&ready>0&&wave<30&&mode!=TrayMode.Challenge)mode=TrayMode.Combo;
+            if(occupied<=4&&mode==TrayMode.Rescue)mode=TrayMode.Constructor;
+            // Keep the existing rare packed-board reward, even with repeated
+            // missing layers, provided each layer belongs to a distinct root.
+            if(occupied==board.Length&&ready>=3)
+            {
+                var triple=TryTripleClear(board,next,shapes);
+                if(triple!=null)
+                {
+                    int remaining=CandidateBudget;
+                    var p=AnalyzePotential(board,triple,combo,ref remaining);
+                    report=new GenerationReport{Mode=TrayMode.Combo,Target=target,Potential=p,
+                        Occupied=occupied,Attempts=1,Nodes=CandidateBudget-remaining};
+                    return triple;
+                }
+            }
+            return GenerateForMode(board,next,shapes,mode,target,combo,history,out report);
+        }
+
+        public static Piece[] GenerateForMode(Piece[] board,Func<uint> next,int shapes,TrayMode mode,
+            TrayDifficulty target,int combo,int[] history,out GenerationReport report)
+        {
+            shapes=Math.Max(1,Math.Min(6,shapes));
+            int occupied=CountOccupied(board),free=board.Length-occupied;
+            var work=new Piece[board.Length];
+            // Reuse scratch arrays throughout the refill. No per-search-node
+            // dictionaries, lists, delegates or board allocations.
+            var parts=new Piece[board.Length*2+shapes*4];
+            var destinations=new int[parts.Length];
+            var weights=new int[parts.Length];
+            var shapeCounts=new int[6];
+            var candidate=new Piece[Game.TraySize];
+            var best=new Piece[Game.TraySize];
+            var seen=new int[CandidateCount];
+            int seenCount=0,budget=StrategicBudget,bestRank=int.MinValue;
+            bool found=false;
+            TrayPotential bestPotential=default;
+            report=new GenerationReport{Mode=mode,Target=target,Occupied=occupied};
+            // No search is needed to prove an arbitrary tray on an empty board;
+            // still evaluate intentional construction and report potential.
+            for(int attempt=0;attempt<CandidateCount&&budget>0;attempt++)
+            {
+                report.Attempts++;
+                bool raw=mode==TrayMode.Random||(mode==TrayMode.Challenge&&attempt%3!=2)
+                    ||(mode==TrayMode.Tactical&&attempt%4==3);
+                if(raw)
+                {
+                    for(int i=0;i<candidate.Length;i++)
+                    {
+                        int n=(int)(next()%(uint)(shapes*4));
+                        candidate[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
+                    }
+                    if(free<3&&attempt%3==1)AddCompatibleLayer(board,candidate,next,shapes);
+                }
+                else if(!BuildIntent(board,work,candidate,next,shapes,mode,attempt,parts,destinations,weights,shapeCounts))
+                    continue;
+
+                int signature=TraySignature(candidate);
+                bool duplicate=false;
+                for(int i=0;i<seenCount;i++)if(seen[i]==signature){duplicate=true;break;}
+                if(duplicate)continue;
+                seen[seenCount++]=signature;
+                int allowance=Math.Min(CandidateBudget,budget),remaining=allowance;
+                Array.Copy(board,work,board.Length);
+                var p=EvaluatePotential(work,candidate,combo,ref remaining);
+                budget-=allowance-remaining;
+                if(!p.Playable)continue;
+                int penalty=HistoryPenalty(signature,history);
+                int rank=Rank(mode,target,p,free,combo)-penalty;
+                if(!found||rank>bestRank)
+                {
+                    found=true;bestRank=rank;bestPotential=p;
+                    Array.Copy(candidate,best,candidate.Length);
+                }
+                // A genuinely random, playable, non-repeated draw is a feature,
+                // not a failure to optimize. Other modes compare alternatives.
+                if(mode==TrayMode.Random&&penalty<20&&(free>=3||p.Complete&&(int)p.Difficulty<=(int)target))break;
+                if(mode==TrayMode.Combo&&p.Complete&&p.MaxChain==3&&penalty<20)break;
+                if(p.Complete&&penalty<20&&free>=3&&p.UsefulPieces==3&&
+                    (mode==TrayMode.Constructor&&p.PreparedStacks>0||mode==TrayMode.Preparation&&
+                    (p.PreparedStacks>=2||occupied==0&&p.PreparedStacks==1)))break;
+            }
+            if(!found)
+            {
+                var fallback=BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6)
+                    ??throw new InvalidOperationException("Invalid board: no recovery sequence");
+                Array.Copy(fallback,best,best.Length);
+                // The recovery sequence itself is a witness; this extra capped
+                // evaluation is diagnostics, not a condition for returning it.
+                int remaining=CandidateBudget;
+                bestPotential=AnalyzePotential(board,best,combo,ref remaining);
+                report.Nodes=StrategicBudget-budget+CandidateBudget-remaining;
+                report.Fallback=true;
+            }
+            else report.Nodes=StrategicBudget-budget;
+            report.Potential=bestPotential;
+            report.Fallback|=!MeetsIntent(mode,bestPotential,free,combo);
+            // Randomize the display order independently of the construction.
+            for(int i=best.Length-1;i>0;i--)
+            {
+                int j=(int)(next()%(uint)(i+1));var t=best[i];best[i]=best[j];best[j]=t;
+            }
+            return best;
+        }
+
+        private static int CountReady(Piece[] board,int shapes)
+        {
+            int n=0;
+            foreach(var p in board)if(p!=null&&(int)p.Shape<shapes&&p.Outer-p.Inner==2)n++;
+            return n;
+        }
+
+        private static bool MeetsIntent(TrayMode mode,TrayPotential p,int free,int combo)
+        {
+            switch(mode)
+            {
+                case TrayMode.Constructor:return p.UsefulPieces>=2;
+                case TrayMode.Combo:return p.MaxChain>=2||combo>0&&p.ContinuationPaths>0;
+                case TrayMode.Tactical:return p.UsefulPieces>=2&&(p.MinUsefulPieces<p.UsefulPieces||p.DeadPaths>0||p.MinClears<p.MaxClears);
+                case TrayMode.Preparation:return p.PreparedStacks>0;
+                case TrayMode.Challenge:return p.DeadPaths>0||p.MinUsefulPieces<p.UsefulPieces||p.MinClears<p.MaxClears;
+                case TrayMode.Rescue:return p.BestFreeCells>free;
+                default:return p.Playable;
+            }
+        }
+
+        private static int Rank(TrayMode mode,TrayDifficulty target,TrayPotential p,int free,int combo)
+        {
+            int difficulty=p.Complete?(int)p.Difficulty:0;
+            int distance=Math.Abs(difficulty-(int)target);
+            int rank=(p.Complete?30:0)-distance*(free<3?22:5);
+            // Difficulty and payoff are separate. A route can be legal yet
+            // strategically weak; useful slots and alternate outcomes matter.
+            int spread=(p.UsefulPieces-p.MinUsefulPieces)*12+(p.MaxClears-p.MinClears)*18;
+            switch(mode)
+            {
+                case TrayMode.Random:return rank;
+                case TrayMode.Constructor:return rank+p.UsefulPieces*48+p.MaxJoins*12+p.PreparedStacks*14-p.MaxClears*5;
+                case TrayMode.Combo:return rank+p.MaxChain*110+p.MaxClears*42+
+                    (combo>0&&p.ContinuationPaths>0?65:0)+Math.Min(8,p.ComboPaths)*3+p.UsefulPieces*8+
+                    (int)Math.Min(30L,p.ScorePotential/250L);
+                case TrayMode.Tactical:return rank+p.UsefulPieces*23+spread+p.PreparedStacks*10+p.MaxClears*12+
+                    (p.DeadPaths>0?16:0)+(int)Math.Min(20L,p.ScorePotential/250L);
+                case TrayMode.Preparation:return rank+p.PreparedStacks*100+p.UsefulPieces*23+p.MaxJoins*9-p.MaxClears*12;
+                case TrayMode.Challenge:return rank+difficulty*25+spread*2+p.UsefulPieces*13+
+                    (p.DeadPaths>0?35:0)-p.MaxChain*15;
+                case TrayMode.Rescue:return rank+(p.BestFreeCells-free)*65+p.MaxClears*40+p.UsefulPieces*12;
+                default:return rank;
+            }
+        }
+
+        private static int HistoryPenalty(int signature,int[] history)
+        {
+            if(history==null)return 0;
+            int penalty=0;
+            int a=signature/576/4,b=signature/24%24/4,c=signature%24/4;
+            int count=Math.Min(history.Length,HistorySize);
+            for(int i=0;i<count;i++)
+            {
+                int old=history[i];
+                if(old<0)continue;
+                if(old==signature)penalty+=i<2?95:45;
+                else if(old/576/4==a&&old/24%24/4==b&&old%24/4==c)penalty+=i<2?12:4;
+            }
+            return penalty;
+        }
+
+        private static bool BuildIntent(Piece[] board,Piece[] work,Piece[] tray,Func<uint> next,
+            int shapes,TrayMode mode,int attempt,Piece[] parts,int[] destinations,int[] weights,int[] shapeCounts)
+        {
+            Array.Copy(board,work,board.Length);
+            for(int slot=0;slot<tray.Length;slot++)
+            {
+                Array.Clear(shapeCounts,0,shapeCounts.Length);
+                int empty=-1;
+                for(int j=0;j<work.Length;j++)
+                {
+                    if(work[j]==null){if(empty<0)empty=j;}
+                    else shapeCounts[(int)work[j].Shape]++;
+                }
+                int count=0,total=0;
+                ulong seenInner=0,seenOuter=0;
+                bool preferClear=false;
+                if(mode==TrayMode.Combo||mode==TrayMode.Rescue)
+                    preferClear=attempt%3!=2&&CountReady(work,shapes)>0;
+                // Empty placements are weighted by shape availability but have
+                // a nonzero chance for every unlocked shape and every layer.
+                if(empty>=0&&!preferClear)
+                {
+                    for(int s=0;s<shapes;s++)
+                    for(int layer=0;layer<4;layer++)
+                    {
+                        int w=mode==TrayMode.Challenge?8:mode==TrayMode.Tactical?5:3;
+                        w+=Math.Min(3,shapeCounts[s]);
+                        parts[count]=Piece.Cached((Shape)s,layer,layer);destinations[count]=empty;
+                        weights[count++]=w;total+=w;
+                    }
+                }
+                for(int j=0;j<work.Length;j++)
+                {
+                    var root=work[j];
+                    if(root==null||(int)root.Shape>=shapes)continue;
+                    for(int side=0;side<2;side++)
+                    {
+                        int layer=side==0?root.Inner-1:root.Outer+1;
+                        if(layer<0||layer>3)continue;
+                        var part=Piece.Cached(root.Shape,layer,layer);
+                        var joined=Piece.Join(root,part);
+                        bool clear=joined.Complete,prepare=joined.Outer-joined.Inner==2;
+                        if(preferClear&&!clear)continue;
+                        int w;
+                        switch(mode)
+                        {
+                            case TrayMode.Constructor:w=clear?14:38;break;
+                            case TrayMode.Combo:w=clear?80:prepare?44:12;break;
+                            case TrayMode.Tactical:w=clear?24:prepare?30:18;break;
+                            case TrayMode.Preparation:w=clear?3:prepare?85:35;break;
+                            case TrayMode.Challenge:w=clear?5:15;break;
+                            case TrayMode.Rescue:w=clear?90:prepare?35:15;break;
+                            default:w=10;break;
+                        }
+                        // Avoid giving identical crowded roots extra lottery
+                        // tickets; their physical cells are interchangeable.
+                        int code=(int)root.Shape*10+root.Outer*(root.Outer+1)/2+root.Inner;
+                        ulong flag=1UL<<code;
+                        if(side==0){if((seenInner&flag)!=0)continue;seenInner|=flag;}
+                        else{if((seenOuter&flag)!=0)continue;seenOuter|=flag;}
+                        parts[count]=part;destinations[count]=j;weights[count++]=w;total+=w;
+                    }
+                }
+                if(count==0)return false;
+                int roll=(int)(next()%(uint)total),pick=0;
+                while(roll>=weights[pick])roll-=weights[pick++];
+                int cell=destinations[pick];
+                var selected=parts[pick];
+                tray[slot]=selected;
+                var result=work[cell]==null?selected:Piece.Join(work[cell],selected);
+                work[cell]=result.Complete?null:result;
+            }
+            return true;
+        }
+
+        public static TrayPotential AnalyzePotential(Piece[] board,Piece[] tray,int combo,ref int budget)
+        {
+            return EvaluatePotential((Piece[])board.Clone(),tray,combo,ref budget);
+        }
+
+        private static TrayPotential EvaluatePotential(Piece[] work,Piece[] tray,int combo,ref int budget)
+        {
+            var p=new TrayPotential{Complete=true,MinClears=Game.TraySize+1,MinUsefulPieces=Game.TraySize+1};
+            int before=budget;
+            ExplorePotential(work,tray,0,0,CountOccupied(work),Math.Max(0,combo),0,0,0,0,0,0,0u,0u,false,0L,ref p,ref budget);
+            p.Nodes=before-budget;
+            if(!p.Playable){p.MinClears=0;p.MinUsefulPieces=0;}
+            return p;
+        }
+
+        // Unlike a board-only memo, this path-aware DFS does not conflate
+        // sequences with different clear streaks or preparations. Equivalent
+        // physical cells and equal unused pieces are skipped at each depth.
+        private static bool ExplorePotential(Piece[] work,Piece[] tray,int mask,int depth,int occupied,
+            int combo,int chain,int bestCombo,int bestChain,int clears,int joins,int useful,uint preparedRoots,
+            uint freshRoots,bool extendsCombo,long score,ref TrayPotential p,ref int budget)
+        {
+            if(budget<=0){p.Complete=false;return false;}
+            budget--;
+            if(depth==tray.Length)
+            {
+                p.WinningPaths++;
+                p.MaxClears=Math.Max(p.MaxClears,clears);p.MinClears=Math.Min(p.MinClears,clears);
+                p.MaxCombo=Math.Max(p.MaxCombo,bestCombo);p.MaxChain=Math.Max(p.MaxChain,bestChain);
+                p.MaxJoins=Math.Max(p.MaxJoins,joins);
+                p.UsefulPieces=Math.Max(p.UsefulPieces,useful);p.MinUsefulPieces=Math.Min(p.MinUsefulPieces,useful);
+                int prepared=0;
+                for(uint bits=preparedRoots;bits!=0;bits&=bits-1u)prepared++;
+                p.PreparedStacks=Math.Max(p.PreparedStacks,prepared);
+                p.BestFreeCells=Math.Max(p.BestFreeCells,work.Length-occupied);
+                p.ScorePotential=Math.Max(p.ScorePotential,score);
+                if(extendsCombo)p.ContinuationPaths++;
+                if(bestChain>=2||extendsCombo)p.ComboPaths++;
+                return true;
+            }
+            bool any=false,win=false;
+            for(int i=0;i<tray.Length;i++)
+            {
+                if((mask&(1<<i))!=0)continue;
+                bool duplicate=false;
+                for(int k=0;k<i;k++)if((mask&(1<<k))==0&&tray[k].Shape==tray[i].Shape&&
+                    tray[k].Inner==tray[i].Inner&&tray[k].Outer==tray[i].Outer){duplicate=true;break;}
+                if(duplicate)continue;
+                int nextMask=mask|(1<<i);
+                bool emptySeen=false;
+                // Identical roots with different tray-origin flags are not
+                // equivalent for the useful-piece metric.
+                ulong seenOld=0,seenFresh=0,seenPrepared=0;
+                for(int j=0;j<work.Length;j++)
+                {
+                    var old=work[j];
+                    uint bit=1u<<j;
+                    bool fresh=(freshRoots&bit)!=0;
+                    Piece joined;
+                    if(old==null)
+                    {
+                        if(emptySeen)continue;emptySeen=true;joined=tray[i];
+                    }
+                    else
+                    {
+                        joined=Piece.Join(old,tray[i]);
+                        if(joined==null)continue;
+                        int code=(int)old.Shape*10+old.Outer*(old.Outer+1)/2+old.Inner;
+                        ulong flag=1UL<<code;
+                        if(fresh){if((seenFresh&flag)!=0)continue;seenFresh|=flag;}
+                        else if((preparedRoots&bit)!=0){if((seenPrepared&flag)!=0)continue;seenPrepared|=flag;}
+                        else{if((seenOld&flag)!=0)continue;seenOld|=flag;}
+                    }
+                    any=true;
+                    bool clear=joined.Complete,joining=old!=null;
+                    int nextCombo=clear?(combo==int.MaxValue?combo:combo+1):0;
+                    int nextChain=clear?chain+1:0;
+                    long gain=clear?1000L*nextCombo:joining?(joined.Outer-joined.Inner==2?250L:150L):25L;
+                    work[j]=clear?null:joined;
+                    if(depth==0)p.FirstMoves++;
+                    bool child=ExplorePotential(work,tray,nextMask,depth+1,occupied+(old==null?1:clear?-1:0),
+                        nextCombo,nextChain,Math.Max(bestCombo,nextCombo),Math.Max(bestChain,nextChain),
+                        clears+(clear?1:0),joins+(joining?1:0),useful+(joining?(fresh?2:1):0),
+                        clear?preparedRoots&~bit:joining&&joined.Outer-joined.Inner==2?preparedRoots|bit:preparedRoots,
+                        old==null?freshRoots|bit:freshRoots&~bit,extendsCombo||depth==0&&clear&&combo>0,
+                        score+gain,ref p,ref budget);
+                    work[j]=old;
+                    if(depth==0&&child)p.WinningFirstMoves++;
+                    win|=child;
+                    if(!p.Complete)return win;
+                }
+            }
+            if(!any)p.DeadPaths++;
+            return win;
         }
 
         private static Piece[] TryTripleClear(Piece[] board,Func<uint> next,int shapes)

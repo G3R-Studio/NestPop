@@ -11,6 +11,9 @@ namespace NestPop.Presentation
     public sealed partial class Prototype : MonoBehaviour
     {
         private Game game;
+#if UNITY_EDITOR
+        [SerializeField] private bool logGeneratorTrays;
+#endif
         private const string BakedFolder="NestPopGenerated/";
         private readonly HashSet<Texture2D> borrowedTextures=new HashSet<Texture2D>();
         private Texture2D LoadBaked(string name,System.Func<Texture2D> fallback)
@@ -532,6 +535,9 @@ namespace NestPop.Presentation
             if(stats.active && game!=null)stats.Finish(game.Score,true);
             stats.Start();checkpoint=0;LoadThemeProgress(true);
             game = new Game(NewSessionSeed());
+#if UNITY_EDITOR
+            if(logGeneratorTrays)Debug.Log("[NestPop Generator] "+game.LastGeneration);
+#endif
             source = hover = flash = moveTarget = -1; over = game.IsOver;
             moveTime=-10;trayTime=Time.unscaledTime;moving=completed=destinationBefore=null;recordCelebrated=false;
             hasSession=true; Persist(); Navigate(Page.Play);
@@ -746,6 +752,10 @@ namespace NestPop.Presentation
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
                 if(refill)trayTime=Time.unscaledTime;
+#if UNITY_EDITOR
+                if(refill&&logGeneratorTrays&&!InLesson&&mode==Mode.Classic)
+                    Debug.Log("[NestPop Generator] "+game.LastGeneration);
+#endif
                 Play(completed!=null?clearClip:before!=null?(result.Outer-result.Inner>=2?mergeThirdClip:mergeClip):placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)

@@ -61,6 +61,8 @@ namespace NestPop.Core
         }
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount;
+        private int[] trayHistory;
+        public SmartGenerator.GenerationReport LastGeneration { get; private set; }
         public int RefillCount=>refillCount;
         // Initial deal is not a completed set; daily supply has its own persisted cursor.
         public int CompletedTraySets=>IsDailyPuzzle?System.Math.Max(0,(dailyCursor-1)/TraySize):System.Math.Max(0,refillCount-1);
@@ -114,7 +116,10 @@ namespace NestPop.Core
             string snapshot=string.Join(";", new[]{"10",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),AdaptiveDifficulty?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
-            return IsDailyPuzzle?snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture):snapshot;
+            if(IsDailyPuzzle)return snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture);
+            // Optional v10 extension. Old snapshots without history still load.
+            if(trayHistory!=null)snapshot+=";h:"+string.Join(",",trayHistory.Select(n=>n.ToString(CultureInfo.InvariantCulture)));
+            return snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
         private static Piece Decode(string s)
@@ -161,7 +166,23 @@ namespace NestPop.Core
                     if(restored.dailySupply.Length>BoardSize*3||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
                     if(restored.tray.All(p=>p==null)&&restored.dailyCursor!=restored.dailySupply.Length)return false;
                 }
-                else if(f.Length!=10||f[9]!="0"||restored.tray.All(p=>p==null))return false;
+                else
+                {
+                    if(f[9]!="0"||restored.tray.All(p=>p==null))return false;
+                    if(f.Length==11)
+                    {
+                        if(!restored.AdaptiveDifficulty||!f[10].StartsWith("h:",StringComparison.Ordinal))return false;
+                        var h=f[10].Substring(2).Split(',');
+                        if(h.Length!=SmartGenerator.HistorySize)return false;
+                        restored.trayHistory=new int[h.Length];
+                        for(int i=0;i<h.Length;i++)
+                        {
+                            int n=int.Parse(h[i],CultureInfo.InvariantCulture);
+                            if(n< -1||n>=24*24*24)return false;
+                            restored.trayHistory[i]=n;
+                        }
+                    }
+                }
                 game=restored;return true;
             }
             catch(FormatException){return false;}
@@ -180,8 +201,20 @@ namespace NestPop.Core
                 for(int i=0;i<TraySize;i++)tray[i]=dailyCursor<dailySupply.Length?dailySupply[dailyCursor++]:null;
                 return;
             }
-            // Roll independently at every refill, never at session creation.
-            var next = SmartGenerator.Generate(board,Next,AdaptiveDifficulty?Score/10:Score,AdaptiveDifficulty);
+            Piece[] next;
+            if(AdaptiveDifficulty)
+            {
+                next=SmartGenerator.GenerateStrategic(board,Next,Score/10,Combo,refillCount,trayHistory,out var report);
+                LastGeneration=report;
+                if(trayHistory==null)
+                {
+                    trayHistory=new int[SmartGenerator.HistorySize];
+                    for(int i=0;i<trayHistory.Length;i++)trayHistory[i]=-1;
+                }
+                for(int i=trayHistory.Length-1;i>0;i--)trayHistory[i]=trayHistory[i-1];
+                trayHistory[0]=SmartGenerator.TraySignature(next);
+            }
+            else next=SmartGenerator.Generate(board,Next,Score,false);
             if(refillCount<int.MaxValue)refillCount++;
             Array.Copy(next, tray, TraySize);
         }
