@@ -1136,6 +1136,7 @@ namespace NestPop.Presentation
                 mesh.rectTransform.anchoredPosition=new Vector2(face.center.x,-VisualY(face.center.y));
                 mesh.rectTransform.localScale=new Vector3(pulse,pulse,1);
                 mesh.Configure(sourceText,digits,tint,themeCurrent.accent,rainbow,now);
+                mesh.Pulse(scoreTime,Time.time-age,strength);
             }
             else Label(face,digits,TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
@@ -1591,6 +1592,16 @@ namespace NestPop.Presentation
         private Color tint,accent;
         private bool rainbow;
         private float hue;
+        private Material pulseMaterial;
+        private float lastPulse=-100, lastStrength=-1;
+        public void Pulse(float eventId,float start,float strength)
+        {
+            if(pulseMaterial==null||(lastPulse==eventId&&lastStrength==strength))return;
+            lastPulse=eventId;lastStrength=strength;
+            pulseMaterial.SetFloat("_ScorePulseStart",start);
+            pulseMaterial.SetFloat("_ScorePulseStrength",strength);
+        }
+        protected override void OnDestroy(){if(pulseMaterial!=null)Destroy(pulseMaterial);base.OnDestroy();}
         public override Texture mainTexture=>source!=null&&source.font!=null?source.font.atlasTexture:Texture2D.whiteTexture;
         public void Configure(TextMeshProUGUI text,string value,Color face,Color accentColor,bool gradient,float now)
         {
@@ -1611,7 +1622,12 @@ namespace NestPop.Presentation
                     if(i<uv1.Length)v.uv1=uv1[i];
                     glyphs.Add(v);
                 }
-                material=text.fontSharedMaterial;
+                if(pulseMaterial==null)
+                {
+                    var shader=Resources.Load<Shader>("NestPopScorePulse");
+                    if(shader!=null){pulseMaterial=new Material(text.fontSharedMaterial);pulseMaterial.shader=shader;material=pulseMaterial;}
+                    else material=text.fontSharedMaterial;
+                }
                 if(canvas!=null)canvas.additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1;
                 SetMaterialDirty();
             }
