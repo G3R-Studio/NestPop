@@ -1098,10 +1098,10 @@ namespace NestPop.Presentation
             {
                 var label=entry.Key;var state=entry.Value;
                 if(!state.enabled||label==null||!label.isActiveAndEnabled)continue;
-                var info=label.textInfo;
-                if(info==null||info.characterCount==0)continue;
-                PaintSdfRainbow(info,state);
-                label.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
+                // Schedule the TMP graphic in the Canvas pre-render pass.
+                // OnPreRenderText applies the current hue to the final mesh.
+                // Only rainbow labels are rebuilt, never the board or legacy fonts.
+                label.SetVerticesDirty();
             }
         }
         private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
