@@ -719,7 +719,9 @@ namespace NestPop.Presentation
             var result=before==null?held:Piece.Join(held,before);
             bool refill=true;
             for(int j=0;j<Game.TraySize;j++)if(j!=source&&game.Tray(j)!=null)refill=false;
-            if(game.Move(true,source,i))
+            bool moved;
+            using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Move").Auto())moved=game.Move(true,source,i);
+            if(moved)
             {
                 over=game.IsOver;if(!InLesson)hasSession=!over;
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
@@ -735,7 +737,7 @@ namespace NestPop.Presentation
                 {
                     flash=i;flashTime=moveTime;
                     #if UNITY_ANDROID || UNITY_IOS
-                    if(vibration)ShortHaptic(true);
+                    if(vibration)using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Haptic").Auto())ShortHaptic(true);
                     #endif
                 }
                 if(!InLesson)
@@ -753,8 +755,8 @@ namespace NestPop.Presentation
                         if(sprintWon&&sprintWins<int.MaxValue)sprintWins++;
                     }
                     if(mode!=Mode.Classic){challengeSummary.moves++;challengeSummary.score=game.Score;challengeSummary.combo=Mathf.Max(challengeSummary.combo,game.Combo);if(completed!=null)challengeSummary.clears++;}
-                    CheckAchievements();
-                    Persist(over);
+                    using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Achievements").Auto())CheckAchievements();
+                    using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Persist").Auto())Persist(over);
                 }
             }
         }
@@ -1270,9 +1272,14 @@ namespace NestPop.Presentation
                 Rounded(Around(pos,3),color);
             }
         }
+        private readonly List<NestPopFragmentGraphic> fragmentBatches=new List<NestPopFragmentGraphic>();
+        private int fragmentCursor;
         private void DrawFxFragments(Vector2 center,Color color,float t,int count,float reach,float size,bool rainbow)
         {
             if(reducedEffects||t>=1f)return;
+            var batch=Pool(fragmentBatches,ref fragmentCursor);
+            Place(batch.rectTransform,new Rect(0,0,360,660));
+            batch.Begin();
             float p=Ease(t),fade=(1-t)*(1-t)*.95f;
             float fragmentSize=Mathf.Max(1,size*(1-.65f*t));
             for(int j=0;j<count;j++)
@@ -1282,11 +1289,9 @@ namespace NestPop.Presentation
                 Vector2 dir=j<fragmentDirections.Length?fragmentDirections[j]:new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
                 Vector2 pos=center+new Vector2(dir.x*dist,dir.y*dist+12*t*t);
                 Color tint=rainbow?Colors[j%4]:color;tint.a=fade;
-                Fill(Around(pos,fragmentSize),tint,Texture2D.whiteTexture);
-                var tr=images[imageCursor-1].rectTransform;
-                tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
-                tr.localRotation=Quaternion.Euler(0,0,j*37+t*150);
+                batch.Add(new Vector2(pos.x,-pos.y),fragmentSize,j*37+t*150,tint);
             }
+            batch.Commit();
         }
         private void DrawDragTrail(float now)
         {
@@ -1449,7 +1454,7 @@ namespace NestPop.Presentation
             }
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
-            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
+            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=fragmentCursor=drawOrder=0;
             if(pageGroup.alpha!=1f)pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
@@ -1543,6 +1548,7 @@ namespace NestPop.Presentation
         private int previousPanels,previousSdfTexts,previousTexts,previousButtons;
         private void FinishFrame()
         {
+            for(int i=fragmentCursor;i<fragmentBatches.Count;i++)if(fragmentBatches[i].gameObject.activeSelf)fragmentBatches[i].gameObject.SetActive(false);
             // Only retire objects that were used by the preceding full draw.
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<previousPanels;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
@@ -1577,5 +1583,31 @@ namespace NestPop.Presentation
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
         private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(!paused){ConfigureFramePacing();nextAtmosphereFrame=0;}if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
+    }
+    // A single UI mesh replaces the individual rotated white fragment quads.
+    public sealed class NestPopFragmentGraphic : MaskableGraphic
+    {
+        private struct Fragment { public Vector2 center; public float size,angle; public Color32 tint; }
+        private readonly System.Collections.Generic.List<Fragment> fragments=new System.Collections.Generic.List<Fragment>(32);
+        public void Begin(){fragments.Clear();}
+        public void Add(Vector2 center,float size,float angle,Color tint)
+        {fragments.Add(new Fragment{center=center,size=size,angle=angle,tint=tint});}
+        public void Commit(){SetVerticesDirty();}
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            foreach(var f in fragments)
+            {
+                float a=f.angle*Mathf.Deg2Rad,h=f.size*.5f;
+                var x=new Vector2(Mathf.Cos(a),Mathf.Sin(a))*h;
+                var y=new Vector2(-x.y,x.x);
+                int i=vh.currentVertCount;
+                vh.AddVert(f.center-x-y,f.tint,Vector2.zero);
+                vh.AddVert(f.center-x+y,f.tint,Vector2.up);
+                vh.AddVert(f.center+x+y,f.tint,Vector2.one);
+                vh.AddVert(f.center+x-y,f.tint,Vector2.right);
+                vh.AddTriangle(i,i+1,i+2);vh.AddTriangle(i,i+2,i+3);
+            }
+        }
     }
 }
