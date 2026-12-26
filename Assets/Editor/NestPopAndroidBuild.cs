@@ -68,6 +68,35 @@ namespace NestPop.Editor
             AssetDatabase.SaveAssets();
         }
 
+        private static void PrepareSdfAssets()
+        {
+            var shader=Shader.Find("TextMeshPro/Distance Field");
+            if(shader==null)throw new BuildFailedException("Nest Pop: TMP Distance Field shader missing. Import TMP Essential Resources.");
+            const string folder="Assets/Resources/NestPopSdf";
+            if(!AssetDatabase.IsValidFolder(folder))AssetDatabase.CreateFolder("Assets/Resources","NestPopSdf");
+            const string required="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя,+.×!:-/·";
+            foreach(string weight in new[]{"Regular","Medium","Bold","Black"})
+            {
+                string path=folder+"/"+weight+".asset";
+                var existing=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(path);
+                if(existing!=null&&existing.material!=null&&existing.material.shader==shader&&existing.HasCharacters(required))continue;
+                var font=Resources.Load<Font>("Fonts/Rubik-"+weight);
+                if(font==null)throw new BuildFailedException("Nest Pop: missing Rubik "+weight);
+                var asset=TMPro.TMP_FontAsset.CreateFontAsset(font,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,2048,2048);
+                if(asset==null||!asset.TryAddCharacters(required))throw new BuildFailedException("Nest Pop: required SDF glyphs missing in "+weight);
+                asset.TryAddCharacters("%?!…—–’‘“”()[]#&★✓←→↑↓∞№=<>_@;|−");
+                asset.atlasPopulationMode=TMPro.AtlasPopulationMode.Static;
+                asset.material.shader=shader;
+                asset.atlasTexture.filterMode=FilterMode.Bilinear;
+                if(AssetDatabase.LoadMainAssetAtPath(path)!=null)AssetDatabase.DeleteAsset(path);
+                AssetDatabase.CreateAsset(asset,path);
+                foreach(var atlas in asset.atlasTextures)if(atlas!=null)AssetDatabase.AddObjectToAsset(atlas,asset);
+                AssetDatabase.AddObjectToAsset(asset.material,asset);
+                EditorUtility.SetDirty(asset);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         private static void ValidateReleaseSigning()
         {
             if (!PlayerSettings.Android.useCustomKeystore ||
@@ -155,6 +184,7 @@ namespace NestPop.Editor
         {
             ValidateReleaseSigning();
             Configure();
+            PrepareSdfAssets();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
             string output=Path.GetFullPath(profiler?ProfilerOutput:bundle?BundleOutput:Output);
