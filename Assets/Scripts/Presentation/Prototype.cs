@@ -1124,7 +1124,7 @@ namespace NestPop.Presentation
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            string digits=Number(DisplayedScore());
+            string digits=Number(game.Score);
             var face=new Rect(14,77,332,73);
             if(SdfLabel(face,digits,TextStyle(52,Color.white,FontWeight.Black)))
             {
