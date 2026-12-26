@@ -181,22 +181,6 @@ namespace NestPop.Presentation
 
         // Uses the pooled UI renderer at the active home display cadence.
         private Texture2D[] studioGeroLayers;
-        private Texture2D homePlayIcon;
-        private Texture2D HomePlayIcon()
-        {
-            if(homePlayIcon!=null)return homePlayIcon;
-            const int size=48;
-            homePlayIcon=new Texture2D(size,size,TextureFormat.RGBA32,false);
-            homePlayIcon.name="Flat play icon";homePlayIcon.hideFlags=HideFlags.HideAndDontSave;
-            homePlayIcon.filterMode=FilterMode.Bilinear;homePlayIcon.wrapMode=TextureWrapMode.Clamp;
-            var pixels=new Color32[size*size];
-            for(int y=0;y<size;y++)for(int x=0;x<size;x++)
-            {
-                float d=Mathf.Min(x-10,Mathf.Min(36-x,(20-Mathf.Abs(y-23.5f))-x*.55f+5.5f));
-                pixels[y*size+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.Clamp01(d+.5f)));
-            }
-            homePlayIcon.SetPixels32(pixels);homePlayIcon.Apply(false,true);return homePlayIcon;
-        }
         private void DrawStudioGero(float time)
         {
             if(studioGeroLayers==null)
