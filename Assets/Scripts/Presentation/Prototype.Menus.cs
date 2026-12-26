@@ -248,13 +248,13 @@ namespace NestPop.Presentation
                 
                 IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
-                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25,flatIcon:HomePlayIcon()))
+                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25,flatIcon:puzzleIcon))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 DrawGero();
-                if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21,flatIcon:medalIcon)){Navigate(Page.Modes);return;}
+                if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21,flatIcon:boltIcon)){Navigate(Page.Modes);return;}
                 const float secondaryMenuY=491;
                 if(Action(new Rect(42,secondaryMenuY,134,42),T("Statistics","Статистика"),false,ButtonColor,15,flatIcon:statisticsIcon)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
-                if(Action(new Rect(184,secondaryMenuY,134,42),T("Achievements","Достижения"),false,ButtonColor,14,flatIcon:sparkleIcon)){achievementPage=0;Navigate(Page.Achievements);return;}
+                if(Action(new Rect(184,secondaryMenuY,134,42),T("Achievements","Достижения"),false,ButtonColor,14,flatIcon:medalIcon)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
                 return;
             }
