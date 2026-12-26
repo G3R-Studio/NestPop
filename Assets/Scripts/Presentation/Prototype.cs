@@ -971,7 +971,7 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
-        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
+        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0,float visualScale=1)
         {
             if(!sdfAttempted)
             {
@@ -1014,7 +1014,7 @@ namespace NestPop.Presentation
             else{if(g.enableVertexGradient)g.enableVertexGradient=false;if(g.color!=color)g.color=color;}
             var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
             if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=pivot)tr.pivot=pivot;
-            if(tr.localScale!=Vector3.one)tr.localScale=Vector3.one;
+            var desiredScale=new Vector3(visualScale,visualScale,1);if(tr.localScale!=desiredScale)tr.localScale=desiredScale;
             var size=new Vector2(r.width,r.height);if(tr.sizeDelta!=size)tr.sizeDelta=size;
             var position=new Vector2(r.center.x,-VisualY(r.center.y));if(tr.anchoredPosition!=position)tr.anchoredPosition=position;
             var rotation=Quaternion.Euler(0,0,tilt);if(tr.localRotation!=rotation)tr.localRotation=rotation;lastSdfTransform=tr;
@@ -1149,9 +1149,9 @@ namespace NestPop.Presentation
                 var side=face;side.y+=depth*.65f;
                 float light=1f-depth*.095f;
                 Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
-                if(!SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52*pulse))Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
+                if(SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52,visualScale:pulse)==false)Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
             }
-            if(!SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52*pulse))Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
+            if(SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52,visualScale:pulse)==false)Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
