@@ -12,7 +12,7 @@ namespace NestPop.Presentation
         private Vector2 layerStart,layerPointer;
         private float layerFxAt=-10;
         private int layerFxClear,layerFxBlock,layerFxPoints;
-        private const string LayerKey="nestpop.layer.v1";
+        private const string LayerKey="nestpop.layer.v2";
         private static readonly Color LayerBackground=new Color32(239,234,248,255);
         private static readonly Color LayerInk=new Color32(55,46,76,255);
         private static readonly Color LayerMuted=new Color32(109,99,134,255);
@@ -27,7 +27,7 @@ namespace NestPop.Presentation
             if(layer==null)try{layer=JsonUtility.FromJson<OtherGames.LayerState>(PlayerPrefs.GetString(LayerKey,""));}catch(ArgumentException){}
             if(layer==null||!layer.Valid())layer=OtherGames.LayerState.New(NewSessionSeed());
             layerPick=-1;layerRotation=0;layerFxAt=-10;layerRestartConfirm=false;
-            layerHelp=PlayerPrefs.GetInt("nestpop.layer.help.2",0)==0;
+            layerHelp=PlayerPrefs.GetInt("nestpop.layer.help.3",0)==0;
             Navigate(Page.LayerPop);SaveLayer();
         }
         private void SaveLayer()
@@ -174,14 +174,22 @@ namespace NestPop.Presentation
             for(int i=0;i<16;i++)
             {
                 var r=LayerCell(i);int mask=layer.board[i],goal=layer.targets[i],bit=1<<i;
-                Rounded(r,MixColor(goal),.8f);
-                Rounded(new Rect(r.x+3,r.y+3,69,69),mask<0?new Color32(115,106,135,255):LayerPanel,.8f);
-                if(mask<0)Label(new Rect(r.x,r.y+5,r.width,42),"×",TextStyle(30,Color.white,true));
-                else if(mask!=0)LayerToken(new Rect(r.x+13,r.y+8,49,43),mask==1?0:mask==2?1:2);
-                else Rounded(new Rect(r.x+13,r.y+8,49,43),new Color32(237,232,245,255),.8f);
-                // Target always stays visible as two colored, distinct symbols.
-                int targetSlot=0;for(int c=0;c<3;c++)if((goal&(1<<c))!=0)
-                    LayerToken(new Rect(r.x+20+targetSlot++*18,r.y+53,16,16),c);
+                Rounded(r,LayerPanel,.8f);
+                if(mask==0)
+                {
+                    int n=0;
+                    for(int k=0;k<3;k++)if((goal&(1<<k))!=0)
+                        LayerToken(new Rect(r.x+8+n++*31,r.y+23,28,28),k,.55f);
+                }
+                else
+                {
+                    int current=mask==1?0:mask==2?1:2;
+                    int missing=goal&~mask;
+                    int next=missing==1?0:missing==2?1:2;
+                    LayerToken(new Rect(r.x+8,r.y+16,35,43),current);
+                    LayerToken(new Rect(r.x+39,r.y+27,28,28),next,.45f);
+                    Label(new Rect(r.x+38,r.y+7,30,19),"+",TextStyle(15,LayerMuted,true));
+                }
                 if((preview.Footprint&bit)!=0&&layerPick>=0)
                 {
                     Color tint=!preview.Legal?new Color32(136,127,151,115):(preview.Clears&bit)!=0?new Color32(60,186,127,125):((preview.Blocks|preview.Unhelpful)&bit)!=0?new Color32(232,87,107,110):new Color32(118,164,241,100);
@@ -206,8 +214,8 @@ namespace NestPop.Presentation
             }
             if(layerDrag>=0&&layerMoved&&layer.trayColors[layerDrag]>=0&&layerHover<0)
                 DrawLayerPiece(new Rect(layerPointer.x-36,layerPointer.y-36,72,72),layerDrag,layerRotation,23,.85f);
-            string hint=over?T("No moves left","Ходы закончились"):layerPick<0?T("Choose or drag a layer","Выбери или перетащи слой"):preview.Legal&&preview.Blocks!=0?T("Warning: wrong mix blocks cells","Внимание: неверная смесь блокирует клетки"):preview.Legal&&preview.Unhelpful!=0?T("Wrong first color for target","Цвет не подходит цели"):preview.Legal&&preview.Points>0?"+"+preview.Points:T("Place matching colors together","Совмести цвета нужной пары");
-            Label(new Rect(10,497,340,17),T("Blocked: ","Блокировки: ")+layer.BlockedCount,TextStyle(11,LayerMuted,true));
+            string hint=over?T("No moves left","Ходы закончились"):layerPick<0?T("Choose a color","Выбери цвет внизу"):preview.Legal&&preview.Points>0?("+"+preview.Points):T("Match a pale color in a cell","Добавь бледный цвет в клетку");
+            Label(new Rect(10,497,340,17),T("Pale color = missing layer","Бледный цвет — недостающий слой"),TextStyle(12,LayerMuted,true));
             if(over)
             {
                 if(LayerButton(new Rect(24,599,312,36),T("Play again","Играть снова"),new Color32(181,224,201,255))){RestartLayer();return;}
@@ -253,9 +261,9 @@ namespace NestPop.Presentation
             Label(new Rect(35,270,290,38),T("1. Match the two symbols in a cell","1. Собери пару символов клетки"),TextStyle(13,LayerInk,true));
             Label(new Rect(35,315,290,38),T("2. Drag a layer or tap to place","2. Перетащи слой или выбери клетку"),TextStyle(13,LayerInk,true));
             Label(new Rect(35,360,290,38),T("3. Rotate pieces to clear several cells","3. Поворачивай фигуры для комбинаций"),TextStyle(13,LayerInk,true));
-            Label(new Rect(35,404,290,38),T("Wrong mixes permanently block cells","Неверная смесь блокирует клетку"),TextStyle(13,LayerBad,true));
+            Label(new Rect(35,404,290,38),T("Wrong colors cannot be placed","Неподходящий цвет нельзя поставить"),TextStyle(13,LayerBad,true));
             if(LayerButton(new Rect(43,467,274,42),T("Let's play","Играть"),new Color32(181,224,201,255),17))
-            {layerHelp=false;PlayerPrefs.SetInt("nestpop.layer.help.2",1);PlayerPrefs.Save();redraw=true;}
+            {layerHelp=false;PlayerPrefs.SetInt("nestpop.layer.help.3",1);PlayerPrefs.Save();redraw=true;}
         }
     }
 }
