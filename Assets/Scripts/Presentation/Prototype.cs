@@ -1092,6 +1092,18 @@ namespace NestPop.Presentation
                 }
             }
         }
+        private void RefreshSdfRainbowColors()
+        {
+            foreach(var entry in sdfRainbow)
+            {
+                var label=entry.Key;var state=entry.Value;
+                if(!state.enabled||label==null||!label.isActiveAndEnabled)continue;
+                var info=label.textInfo;
+                if(info==null||info.characterCount==0)continue;
+                PaintSdfRainbow(info,state);
+                label.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
+            }
+        }
         private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
             PrepareGameplayFonts();
@@ -1119,8 +1131,9 @@ namespace NestPop.Presentation
                 g.OnPreRenderText+=info=>{if(state.enabled)PaintSdfRainbow(info,state);};
             }
             if(state.enabled!=rainbow){state.enabled=rainbow;g.SetVerticesDirty();}
-            state.brightness=brightness;state.alpha=color.a;
-            if(rainbow)g.SetVerticesDirty();
+            if(state.brightness!=brightness||state.alpha!=color.a)
+            {state.brightness=brightness;state.alpha=color.a;if(rainbow)g.SetVerticesDirty();}
+            // Geometry changes already trigger OnPreRenderText; idle animation updates colors only.
             var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
             if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=pivot)tr.pivot=pivot;
             var glyphTransformScale=new Vector3(glyphScale,glyphScale,1);
@@ -1518,13 +1531,15 @@ namespace NestPop.Presentation
             bool geroTapActive=page==Page.Home&&!settingsOpen&&GeroTapProgress(now)<1f;
             bool geroFrame=page==Page.Home&&!settingsOpen&&!reducedEffects;
             animating |= geroTapActive;
-            bool menuTick=(page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects||(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements)))&&now>=nextMenuFrame;
+            bool scoreRainbowActive=page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects&&game.Score>0;
+            bool menuTick=(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements))&&now>=nextMenuFrame;
             if(menuTick)nextMenuFrame=now+1f/30f;
             bool clicked=clickedButton>=0;
             // Reduced-motion menus are static and can share settled gameplay render pacing.
             bool idleEligible=page==Page.Play||
                 (reducedEffects&&(page==Page.Home||page==Page.Modes||page==Page.End||page==Page.Statistics||page==Page.Achievements));
-            UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
+            UpdateRenderPacing(now,!idleEligible||redraw||layoutChanged||clicked||animating||wasAnimating||menuTick||scoreRainbowActive||settingsOpen||Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKeyDown);
+            if(scoreRainbowActive)RefreshSdfRainbowColors();
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)
             {
                 if(geroFrame)RefreshGeroOnly();
