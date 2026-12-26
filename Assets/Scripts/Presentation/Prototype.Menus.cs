@@ -67,6 +67,7 @@ namespace NestPop.Presentation
         private static readonly float[] LogoLift={3,-3,-3,3,3,-3,2};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
         {
+            if(SdfLabel(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black),tilt:tilt))return;
             Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black),1,true);
             var tr=texts[textCursor-1].rectTransform;
             tr.pivot=new Vector2(.5f,.5f);

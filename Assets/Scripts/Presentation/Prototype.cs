@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using UnityEngine.EventSystems;
 using System.Collections.Generic;
 using NestPop.Core;
@@ -232,6 +233,11 @@ namespace NestPop.Presentation
         private readonly List<RawImage> images=new List<RawImage>();
         private readonly List<Image> panels=new List<Image>();
         private readonly List<Text> texts=new List<Text>();
+        private readonly List<TextMeshProUGUI> sdfTexts=new List<TextMeshProUGUI>();
+        private int sdfCursor;
+        private TMP_FontAsset sdfBlack;
+        private bool sdfAttempted;
+        private RectTransform lastSdfTransform;
         private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
         private readonly List<Button> uiButtons=new List<Button>();
         private int clickedButton=-1;
@@ -950,6 +956,39 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
+        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1)
+        {
+            if(!sdfAttempted)
+            {
+                sdfAttempted=true;
+                if(blackFont!=null&&Shader.Find("TextMeshPro/Distance Field")!=null)
+                {
+                    sdfBlack=TMP_FontAsset.CreateFontAsset(blackFont,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,1024,1024);
+                    if(sdfBlack!=null)sdfBlack.TryAddCharacters("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ,.");
+                }
+            }
+            if(sdfBlack==null)return false;
+            var g=Pool(sdfTexts,ref sdfCursor);
+            if(g.font!=sdfBlack)g.font=sdfBlack;
+            g.text=value;g.fontSize=style.size;g.alignment=TextAlignmentOptions.Center;
+            g.enableWordWrapping=false;g.overflowMode=TextOverflowModes.Overflow;
+            g.richText=false;g.raycastTarget=false;
+            var color=style.color;color.a*=alpha;
+            if(rainbow)
+            {
+                float h=Mathf.Repeat(Time.unscaledTime*.35f,1);
+                var a=Color.HSVToRGB(h,.65f,brightness);
+                var b=Color.HSVToRGB(Mathf.Repeat(h+.22f,1),.65f,brightness);
+                g.color=Color.white;g.enableVertexGradient=true;
+                g.colorGradient=new VertexGradient(a,b,a,b);
+            }
+            else{g.enableVertexGradient=false;g.color=color;}
+            var tr=g.rectTransform;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(.5f,.5f);
+            tr.localScale=Vector3.one;tr.sizeDelta=new Vector2(r.width,r.height);
+            tr.anchoredPosition=new Vector2(r.center.x,-VisualY(r.center.y));
+            tr.localRotation=Quaternion.Euler(0,0,tilt);lastSdfTransform=tr;
+            return true;
+        }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
         {
             var g=Pool(texts,ref textCursor);
@@ -1078,9 +1117,9 @@ namespace NestPop.Presentation
                 var side=face;side.y+=depth*.65f;
                 float light=1f-depth*.095f;
                 Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
-                Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
+                if(!SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light))Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
             }
-            Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
+            if(!SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow))Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
@@ -1345,7 +1384,7 @@ namespace NestPop.Presentation
             }
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
-            imageCursor=panelCursor=textCursor=buttonCursor=drawOrder=0;
+            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
             pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
@@ -1440,6 +1479,7 @@ namespace NestPop.Presentation
         {
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<panels.Count;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
+            for(int i=sdfCursor;i<sdfTexts.Count;i++)if(sdfTexts[i].gameObject.activeSelf)sdfTexts[i].gameObject.SetActive(false);
             for(int i=textCursor;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
             for(int i=buttonCursor;i<uiButtons.Count;i++)if(uiButtons[i].gameObject.activeSelf)uiButtons[i].gameObject.SetActive(false);
             clickedButton=-1;
