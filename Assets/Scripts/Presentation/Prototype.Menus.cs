@@ -25,28 +25,17 @@ namespace NestPop.Presentation
                 tr.localRotation=Quaternion.Euler(0,0,rotation);
             }
         }
-        private void UpdateStudioHintMotion()
-        {
-            float offset=reducedEffects?0f:2f*Mathf.Sin(Time.unscaledTime*2.4f);
-            var position=new Vector2(174,-VisualY(667+offset));
-            if(studioHintTransform.anchoredPosition!=position)studioHintTransform.anchoredPosition=position;
-        }
+        private static readonly Color32 StudioAccent=new Color32(117,228,173,255);
         private void DrawStudioFooter()
         {
             Color white=new Color32(244,247,252,255);
-            Color gold=new Color32(255,209,75,255);
+            Color gold=StudioAccent;
             string[] name=StudioLogoGlyphs;
             for(int i=0;i<name.Length;i++)
                 Label(new Rect(148+i*21,609,22,25),name[i],TextStyle(23,i==1?gold:white,FontWeight.Black));
             const string subtitle="Studio";
             for(int i=0;i<subtitle.Length;i++)
                 Label(new Rect(148+i*10.5f,635,10.5f,13),subtitle[i].ToString(),TextStyle(9,white,FontWeight.Medium));
-            var hintColor=Color.white;
-            Label(new Rect(174,667,85,18),T("*click*","*клик*"),TextStyle(8,hintColor,true));
-            studioHintTransform=texts[textCursor-1].rectTransform;
-            studioHintTransform.localRotation=Quaternion.Euler(0,0,38);
-            UpdateStudioHintMotion();
-            if(Action(new Rect(135,601,157,58),"",invisible:true))Navigate(Page.NestXO);
         }
 
         private void DrawStudioWordmark(float time)
@@ -55,7 +44,7 @@ namespace NestPop.Presentation
             float alpha=Ease(Mathf.Clamp01(time/.24f));
             float rise=7*(1-alpha);
             Color white=new Color32(244,247,252,255);
-            Color gold=new Color32(255,209,75,255);
+            Color gold=StudioAccent;
             string[] name=StudioLogoGlyphs;
             float[] centers={111,180,249};
             for(int i=0;i<name.Length;i++)
@@ -252,10 +241,19 @@ namespace NestPop.Presentation
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 DrawGero();
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21,flatIcon:boltIcon)){Navigate(Page.Modes);return;}
-                const float secondaryMenuY=491;
+                if(Action(new Rect(42,491,276,44),T("Other games","Другие игры"),false,ButtonColor,18,flatIcon:puzzleIcon)){Navigate(Page.OtherGames);return;}
+                const float secondaryMenuY=548;
                 if(Action(new Rect(42,secondaryMenuY,134,42),T("Statistics","Статистика"),false,ButtonColor,15,flatIcon:statisticsIcon)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
                 if(Action(new Rect(184,secondaryMenuY,134,42),T("Achievements","Достижения"),false,ButtonColor,14,flatIcon:medalIcon)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
+                return;
+            }
+            if(page==Page.OtherGames)
+            {
+                DrawWordmark(new Vector2(180,70),.72f,1);
+                Label(new Rect(20,145,320,45),T("Other games","Другие игры"),TextStyle(28,Ink,FontWeight.Black));
+                if(Action(new Rect(42,220,276,64),"Nest XO",true,null,24)){Navigate(Page.NestXO);return;}
+                if(BackButton())Navigate(Page.Home);
                 return;
             }
             if(page==Page.NestXO){DrawNestXO();return;}

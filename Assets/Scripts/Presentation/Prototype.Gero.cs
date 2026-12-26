@@ -190,7 +190,7 @@ namespace NestPop.Presentation
             }
             float alpha=Ease(Mathf.Clamp01(time/.24f));
             float breath=reducedEffects?0:Mathf.Sin(time*4f)*1.5f;
-            var bounds=new Rect(120,146+7*(1-alpha)-breath,120,120+breath);
+            var bounds=new Rect(135,194+7*(1-alpha)-breath,90,90+breath);
             for(int i=0;i<studioGeroLayers.Length;i++)
             {
                 var tex=studioGeroLayers[i];if(tex==null)continue;

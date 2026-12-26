@@ -203,7 +203,7 @@ namespace NestPop.Presentation
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
         private bool sound = true, vibration = true;
-        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO }
+        private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames }
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
@@ -223,7 +223,6 @@ namespace NestPop.Presentation
         private readonly RawImage[] dragImages=new RawImage[8];
         private Piece dragVisual;
         private float canvasScale=1;
-        private RectTransform studioHintTransform;
         private RectTransform root;
         private CanvasGroup pageGroup;
         private Font uiFont, mediumFont, boldFont, blackFont, fallbackFont;
@@ -266,7 +265,8 @@ namespace NestPop.Presentation
                 case Page.Play: if(InLesson)EndTutorial(false);else if(!over)Settings();break;
                 case Page.Statistics:Navigate(statsReturn);break;
                 case Page.End:if(!endInputLocked)ExitToHome();break;
-                case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
+                case Page.NestXO:Navigate(Page.OtherGames);break;
+                case Page.Modes:case Page.Achievements:case Page.OtherGames:Navigate(Page.Home);break;
             }
         }
         private readonly Texture2D[,] sprites = new Texture2D[6,4];
@@ -367,9 +367,6 @@ namespace NestPop.Presentation
             if(appPaused)return;
             float now=Time.unscaledTime;
             if(now>=nextAtmosphereFrame){nextAtmosphereFrame=now+1f/30f;UpdateAtmosphere(now);}
-            // Animate the hint independently of the throttled menu redraw and pixel snapping.
-            if(page==Page.Home&&studioHintTransform!=null&&studioHintTransform.gameObject.activeInHierarchy)
-                UpdateStudioHintMotion();
             // Only update the independent drag transform, not the board or the game state.
             if(root!=null&&dragRoot!=null&&page==Page.Play&&source>=0&&dragVisual!=null)
                 UpdateDragOverlay();
@@ -1197,7 +1194,6 @@ namespace NestPop.Presentation
         {
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
-            studioHintTransform=null;
             geroDrawStart=-1;
             
             redraw=true;
