@@ -234,6 +234,8 @@ namespace NestPop.Presentation
         private TMP_FontAsset sdfBlack;
         private bool sdfAttempted;
         private RectTransform lastSdfTransform;
+        private readonly List<NestPopScoreGraphic> scoreMeshes=new List<NestPopScoreGraphic>();
+        private int scoreMeshCursor;
         private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
         private readonly List<Button> uiButtons=new List<Button>();
         private int clickedButton=-1;
@@ -976,6 +978,7 @@ namespace NestPop.Presentation
             }
             if(sdfBlack==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
+            if(g.canvasRenderer.GetAlpha()!=1)g.canvasRenderer.SetAlpha(1);
             if(g.font!=sdfBlack)g.font=sdfBlack;
             if(g.text!=value)g.text=value;
             float fontSize=preciseSize>0?preciseSize:style.size;
@@ -1121,19 +1124,20 @@ namespace NestPop.Presentation
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            // Match the wordmark extrusion while keeping the score aligned and readable.
             string digits=Number(DisplayedScore());
-            int size=Mathf.RoundToInt(52*pulse);
             var face=new Rect(14,77,332,73);
-            for(int step=8;step>=1;step--)
+            if(SdfLabel(face,digits,TextStyle(52,Color.white,FontWeight.Black)))
             {
-                float depth=step*.5f;
-                var side=face;side.y+=depth*.65f;
-                float light=1f-depth*.095f;
-                Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
-                if(SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52,visualScale:pulse)==false)Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
+                var sourceText=lastSdfTransform.GetComponent<TextMeshProUGUI>();
+                sourceText.canvasRenderer.SetAlpha(0);
+                var mesh=Pool(scoreMeshes,ref scoreMeshCursor);
+                Place(mesh.rectTransform,face);
+                mesh.rectTransform.pivot=new Vector2(.5f,.5f);
+                mesh.rectTransform.anchoredPosition=new Vector2(face.center.x,-VisualY(face.center.y));
+                mesh.rectTransform.localScale=new Vector3(pulse,pulse,1);
+                mesh.Configure(sourceText,digits,tint,themeCurrent.accent,rainbow,now);
             }
-            if(SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52,visualScale:pulse)==false)Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
+            else Label(face,digits,TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
@@ -1423,7 +1427,7 @@ namespace NestPop.Presentation
             }
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
-            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=fragmentCursor=drawOrder=0;
+            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=fragmentCursor=scoreMeshCursor=drawOrder=0;
             if(pageGroup.alpha!=1f)pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
@@ -1516,6 +1520,7 @@ namespace NestPop.Presentation
         private int previousPanels,previousSdfTexts,previousTexts,previousButtons;
         private void FinishFrame()
         {
+            for(int i=scoreMeshCursor;i<scoreMeshes.Count;i++)if(scoreMeshes[i].gameObject.activeSelf)scoreMeshes[i].gameObject.SetActive(false);
             for(int i=fragmentCursor;i<fragmentBatches.Count;i++)if(fragmentBatches[i].gameObject.activeSelf)fragmentBatches[i].gameObject.SetActive(false);
             // Only retire objects that were used by the preceding full draw.
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
@@ -1575,6 +1580,66 @@ namespace NestPop.Presentation
                 vh.AddVert(f.center+x+y,f.tint,Vector2.one);
                 vh.AddVert(f.center+x-y,f.tint,Vector2.right);
                 vh.AddTriangle(i,i+1,i+2);vh.AddTriangle(i,i+2,i+3);
+            }
+        }
+    }
+    public sealed class NestPopScoreGraphic : MaskableGraphic
+    {
+        private readonly List<UIVertex> glyphs=new List<UIVertex>(64);
+        private TextMeshProUGUI source;
+        private string digits;
+        private Color tint,accent;
+        private bool rainbow;
+        private float hue;
+        public override Texture mainTexture=>source!=null&&source.font!=null?source.font.atlasTexture:Texture2D.whiteTexture;
+        public void Configure(TextMeshProUGUI text,string value,Color face,Color accentColor,bool gradient,float now)
+        {
+            bool changed=source!=text||digits!=value;
+            if(changed)
+            {
+                source=text;digits=value;
+                text.ForceMeshUpdate();
+                glyphs.Clear();
+                var info=text.textInfo.meshInfo[0];
+                var uv0=info.mesh.uv;
+                var uv1=info.mesh.uv2;
+                for(int i=0;i<info.vertexCount;i++)
+                {
+                    var v=UIVertex.simpleVert;
+                    v.position=info.vertices[i];
+                    if(i<uv0.Length)v.uv0=uv0[i];
+                    if(i<uv1.Length)v.uv1=uv1[i];
+                    glyphs.Add(v);
+                }
+                material=text.fontSharedMaterial;
+                if(canvas!=null)canvas.additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1;
+                SetMaterialDirty();
+            }
+            float nextHue=Mathf.Repeat(now*.35f,1);
+            if(changed||tint!=face||accent!=accentColor||rainbow!=gradient||(gradient&&hue!=nextHue))
+            {
+                tint=face;accent=accentColor;rainbow=gradient;hue=nextHue;SetVerticesDirty();
+            }
+        }
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            for(int step=8;step>=0;step--)
+            {
+                float depth=step*.5f,light=1-depth*.095f;
+                Color shade=step==0?tint:Color.Lerp(tint,accent,depth*.055f)*light;shade.a=1;
+                Color left=rainbow?Color.HSVToRGB(hue,.65f,light):shade;
+                Color right=rainbow?Color.HSVToRGB(Mathf.Repeat(hue+.22f,1),.65f,light):shade;
+                for(int j=0;j+3<glyphs.Count;j+=4)
+                {
+                    int start=vh.currentVertCount;
+                    for(int k=0;k<4;k++)
+                    {
+                        var v=glyphs[j+k];v.position.y-=depth*.65f;
+                        v.color=k<2?left:right;vh.AddVert(v);
+                    }
+                    vh.AddTriangle(start,start+1,start+2);vh.AddTriangle(start,start+2,start+3);
+                }
             }
         }
     }
