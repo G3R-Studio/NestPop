@@ -1459,7 +1459,7 @@ namespace NestPop.Presentation
             side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
             Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Flat);
-            if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
+            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
             else if(flatIcon!=null)IconLabel(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true),flatIcon,fontSize*.92f,6,true);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
@@ -1572,7 +1572,7 @@ namespace NestPop.Presentation
             {
                 DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
             }
-            if(!InLesson)DrawRaisedIcon(Around(new Vector2(319,31),26),new Color32(222,222,222,255),gear);
+            if(!InLesson)Fill(Around(new Vector2(319,31),26),new Color32(222,222,222,255),gear);
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,ButtonColor,17,null,invisible:!InLesson)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
             if(!InLesson&&mode==Mode.Classic)
                 IconLabel(new Rect(14,9,116,20),T("Best","Рекорд"),smallCaps,trophyIcon,18,4);
