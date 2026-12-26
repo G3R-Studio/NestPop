@@ -334,6 +334,7 @@ namespace NestPop.Presentation
             medalIcon=LoadIcon("target");statisticsIcon=LoadIcon("leaderboards");
             menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
+            reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
             BuildCanvas();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
@@ -959,7 +960,7 @@ namespace NestPop.Presentation
         }
         private readonly TextGenerator iconLabelMeasure=new TextGenerator();
         // Center the icon and the actual text together, not in separate columns.
-        private void IconLabel(Rect r,string value,TypeStyle style,Texture2D icon,float size,float gap=6)
+        private void IconLabel(Rect r,string value,TypeStyle style,Texture2D icon,float size,float gap=6,bool flat=false)
         {
             if(icon==null){Label(r,value,style);return;}
             float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,384f/Mathf.Max(1,style.size));
@@ -976,7 +977,8 @@ namespace NestPop.Presentation
             };
             float width=Mathf.Clamp(Mathf.Ceil(iconLabelMeasure.GetPreferredWidth(value,settings)/density)+4,1,Mathf.Max(1,r.width-size-gap));
             float x=r.center.x-(size+gap+width)*.5f;
-            AccentIcon(new Rect(x,r.center.y-size*.5f,size,size),icon);
+            var iconRect=new Rect(x,r.center.y-size*.5f,size,size);
+            if(flat)Fill(iconRect,style.color,icon);else AccentIcon(iconRect,icon);
             Label(new Rect(x+size+gap,r.y,width,r.height),value,style);
         }
         private void DrawPiece(Piece p,Rect r,float alpha=1)
@@ -1217,7 +1219,7 @@ namespace NestPop.Presentation
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
-        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false,bool invisible=false)
+        private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,Texture icon=null,bool silent=false,bool invisible=false,Texture2D flatIcon=null)
         {
             Color buttonFace=face??(primary?Accent:ButtonColor);
             // One raised button style across every page, including compact icon buttons.
@@ -1231,6 +1233,7 @@ namespace NestPop.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
             Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Flat);
             if(icon!=null)DrawRaisedIcon(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
+            else if(flatIcon!=null)IconLabel(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true),flatIcon,fontSize*.92f,6,true);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
             int id=buttonCursor++;

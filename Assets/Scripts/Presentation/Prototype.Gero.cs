@@ -180,6 +180,46 @@ namespace NestPop.Presentation
         }
 
         // Uses the pooled UI renderer at the active home display cadence.
+        private Texture2D[] studioGeroLayers;
+        private Texture2D homePlayIcon;
+        private Texture2D HomePlayIcon()
+        {
+            if(homePlayIcon!=null)return homePlayIcon;
+            const int size=48;
+            homePlayIcon=new Texture2D(size,size,TextureFormat.RGBA32,false);
+            homePlayIcon.name="Flat play icon";homePlayIcon.hideFlags=HideFlags.HideAndDontSave;
+            homePlayIcon.filterMode=FilterMode.Bilinear;homePlayIcon.wrapMode=TextureWrapMode.Clamp;
+            var pixels=new Color32[size*size];
+            for(int y=0;y<size;y++)for(int x=0;x<size;x++)
+            {
+                float d=Mathf.Min(x-10,Mathf.Min(36-x,(20-Mathf.Abs(y-23.5f))-x*.55f+5.5f));
+                pixels[y*size+x]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.Clamp01(d+.5f)));
+            }
+            homePlayIcon.SetPixels32(pixels);homePlayIcon.Apply(false,true);return homePlayIcon;
+        }
+        private void DrawStudioGero(float time)
+        {
+            if(studioGeroLayers==null)
+            {
+                studioGeroLayers=new Texture2D[GeroLayerNames.Length];
+                for(int i=0;i<studioGeroLayers.Length;i++)studioGeroLayers[i]=Resources.Load<Texture2D>("GERO/"+GeroLayerNames[i]);
+            }
+            float alpha=Ease(Mathf.Clamp01(time/.24f));
+            float breath=reducedEffects?0:Mathf.Sin(time*4f)*1.5f;
+            var bounds=new Rect(120,146+7*(1-alpha)-breath,120,120+breath);
+            for(int i=0;i<studioGeroLayers.Length;i++)
+            {
+                var tex=studioGeroLayers[i];if(tex==null)continue;
+                var rect=bounds;
+                if(i==3&&!reducedEffects)
+                {
+                    float blink=1-.9f*Mathf.Clamp01(1-Mathf.Abs(time-.55f)/.08f);
+                    float pivot=rect.y+rect.height*120f/256f;
+                    rect.height*=blink;rect.y=pivot-rect.height*120f/256f;
+                }
+                Fill(rect,new Color(1,1,1,alpha),tex);
+            }
+        }
         private static readonly Rect GeroHomeBounds = new Rect(240, 289, 76, 76);
 
         private void DrawGero(bool animateOnly=false)
