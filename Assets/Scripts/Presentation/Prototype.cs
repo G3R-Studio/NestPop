@@ -269,7 +269,7 @@ namespace NestPop.Presentation
                 case Page.Modes:case Page.Achievements:case Page.NestXO:Navigate(Page.Home);break;
 #if UNITY_EDITOR
                 case Page.OtherGames:Navigate(Page.Home);break;
-                case Page.LayerPop:Navigate(Page.OtherGames);break;
+                case Page.LayerPop:if(!CloseLayerDialog())Navigate(Page.OtherGames);break;
 #endif
             }
         }

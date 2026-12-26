@@ -42,7 +42,7 @@ namespace NestPop.Presentation
             if(leaving==Page.LayerPop){SaveLayer();layer=null;layerPick=-1;layerRotation=0;ResetLayerGesture();}
         }
         private void ResetLayerGesture(){layerDrag=layerHover=-1;layerMoved=false;activeFinger=-1;}
-        private bool LayerAnimating()=>layerDrag>=0||(!reducedEffects&&Time.unscaledTime-layerFxAt<.25f);
+        private bool LayerAnimating()=>layerDrag>=0||(!reducedEffects&&Time.unscaledTime-layerFxAt<.55f);
         private static Rect LayerCell(int i)=>new Rect(24+i%4*79,178+i/4*79,75,75);
         private static Rect LayerTray(int i)=>new Rect(24+i*106,514,100,78);
         private Vector2 LayerLogical(Vector2 screen)=>Logical(screen)-new Vector2(0,extraHeight*.30f);
@@ -148,13 +148,22 @@ namespace NestPop.Presentation
             var origin=rect.center-new Vector2(w*step,h*step)*.5f;
             foreach(var c in cells)LayerToken(new Rect(origin.x+c.x*step,origin.y+c.y*step,step-2,step-2),layer.trayColors[slot],alpha);
         }
+        private bool LayerButton(Rect rect,string label,Color face,int size=16)
+        {
+            Rounded(new Rect(rect.x,rect.y+3,rect.width,rect.height),new Color32(202,192,218,255),.8f);
+            Rounded(rect,face,.8f);
+            Label(rect,label,TextStyle(size,LayerInk,true));
+            return Action(rect,"",silent:false,invisible:true);
+        }
         private void DrawLayer()
         {
             if(layer==null)return;
+            if(layerHelp){DrawLayerHelp();return;}
+            if(layerRestartConfirm){DrawLayerRestart();return;}
             bool over=layer.Over;
-            if(Action(new Rect(15,15,44,36),"‹",false,LayerPanel,23)){Navigate(Page.OtherGames);return;}
+            if(LayerButton(new Rect(15,15,44,36),"‹",LayerPanel,23)){Navigate(Page.OtherGames);return;}
             Label(new Rect(66,10,228,42),"LayerPop",TextStyle(31,LayerInk,FontWeight.Black));
-            if(Action(new Rect(301,15,44,36),"?",false,LayerPanel,20)){layerHelp=true;ResetLayerGesture();redraw=true;return;}
+            if(LayerButton(new Rect(301,15,44,36),"?",LayerPanel,20)){layerHelp=true;ResetLayerGesture();redraw=true;return;}
             Label(new Rect(24,58,150,20),T("SCORE","СЧЁТ"),TextStyle(12,LayerMuted,true));
             Label(new Rect(186,58,150,20),T("BEST","РЕКОРД"),TextStyle(12,LayerMuted,true));
             Label(new Rect(24,78,150,43),Number(layer.score),TextStyle(31,LayerInk,FontWeight.Black));
@@ -197,25 +206,32 @@ namespace NestPop.Presentation
             }
             if(layerDrag>=0&&layerMoved&&layer.trayColors[layerDrag]>=0&&layerHover<0)
                 DrawLayerPiece(new Rect(layerPointer.x-36,layerPointer.y-36,72,72),layerDrag,layerRotation,23,.85f);
-            if(layerHelp)
-            {
-                DrawLayerHelp();return;
-            }
             string hint=over?T("No moves left","Ходы закончились"):layerPick<0?T("Choose or drag a layer","Выбери или перетащи слой"):preview.Legal&&preview.Blocks!=0?T("Warning: wrong mix blocks cells","Внимание: неверная смесь блокирует клетки"):preview.Legal&&preview.Unhelpful!=0?T("Wrong first color for target","Цвет не подходит цели"):preview.Legal&&preview.Points>0?"+"+preview.Points:T("Place matching colors together","Совмести цвета нужной пары");
             Label(new Rect(10,497,340,17),T("Blocked: ","Блокировки: ")+layer.BlockedCount,TextStyle(11,LayerMuted,true));
             if(over)
             {
-                if(Action(new Rect(24,599,312,36),T("Play again","Играть снова"),false,new Color32(181,224,201,255),16)){RestartLayer();return;}
+                if(LayerButton(new Rect(24,599,312,36),T("Play again","Играть снова"),new Color32(181,224,201,255))){RestartLayer();return;}
             }
             else
             {
-                if(Action(new Rect(24,599,210,36),T("Rotate 90°","Повернуть на 90°"),false,LayerPanel,15))RotateLayer();
-                if(Action(new Rect(242,599,94,36),T("Restart","Заново"),false,LayerPanel,14)){layerRestartConfirm=true;ResetLayerGesture();redraw=true;}
+                if(LayerButton(new Rect(24,599,210,36),T("Rotate 90°","Повернуть на 90°"),LayerPanel,15))RotateLayer();
+                if(LayerButton(new Rect(242,599,94,36),T("Restart","Заново"),LayerPanel,14)){layerRestartConfirm=true;ResetLayerGesture();redraw=true;}
+            }
+            if(!reducedEffects&&layerFxPoints>0&&Time.unscaledTime-layerFxAt<.55f)
+            {
+                float t=Mathf.Clamp01((Time.unscaledTime-layerFxAt)/.55f);
+                Label(new Rect(24,106-8*t,150,22),"+"+layerFxPoints,TextStyle(16,LayerGood,true),1-t);
             }
             Label(new Rect(12,639,336,19),hint,TextStyle(11,preview.Blocks!=0||preview.Unhelpful!=0?LayerBad:LayerInk,true));
-            if(layerRestartConfirm)DrawLayerRestart();
+
         }
         private bool layerRestartConfirm;
+        private bool CloseLayerDialog()
+        {
+            if(layerRestartConfirm){layerRestartConfirm=false;redraw=true;return true;}
+            if(layerHelp){layerHelp=false;redraw=true;return true;}
+            return false;
+        }
         private void RestartLayer()
         {
             layer=OtherGames.LayerState.New(NewSessionSeed());layerPick=-1;layerRotation=0;layerFxAt=-10;layerRestartConfirm=false;ResetLayerGesture();SaveLayer();
@@ -225,8 +241,8 @@ namespace NestPop.Presentation
             Fill(new Rect(0,-extraHeight*.5f,360,660+extraHeight),new Color(.16f,.12f,.23f,.8f),Texture2D.whiteTexture);
             Rounded(new Rect(22,245,316,160),LayerPanel,.9f);
             Label(new Rect(30,258,300,42),T("Start a new game?","Начать новую игру?"),TextStyle(20,LayerInk,true));
-            if(Action(new Rect(42,310,276,36),T("Restart","Заново"),false,new Color32(181,224,201,255))){RestartLayer();return;}
-            if(Action(new Rect(42,353,276,36),T("Cancel","Отмена"),false,LayerPanel)){layerRestartConfirm=false;redraw=true;}
+            if(LayerButton(new Rect(42,310,276,36),T("Restart","Заново"),new Color32(181,224,201,255))){RestartLayer();return;}
+            if(LayerButton(new Rect(42,353,276,36),T("Cancel","Отмена"),LayerPanel)){layerRestartConfirm=false;redraw=true;}
         }
         private void DrawLayerHelp()
         {
@@ -238,7 +254,7 @@ namespace NestPop.Presentation
             Label(new Rect(35,315,290,38),T("2. Drag a layer or tap to place","2. Перетащи слой или выбери клетку"),TextStyle(13,LayerInk,true));
             Label(new Rect(35,360,290,38),T("3. Rotate pieces to clear several cells","3. Поворачивай фигуры для комбинаций"),TextStyle(13,LayerInk,true));
             Label(new Rect(35,404,290,38),T("Wrong mixes permanently block cells","Неверная смесь блокирует клетку"),TextStyle(13,LayerBad,true));
-            if(Action(new Rect(43,467,274,42),T("Let's play","Играть"),false,new Color32(181,224,201,255),17))
+            if(LayerButton(new Rect(43,467,274,42),T("Let's play","Играть"),new Color32(181,224,201,255),17))
             {layerHelp=false;PlayerPrefs.SetInt("nestpop.layer.help.2",1);PlayerPrefs.Save();redraw=true;}
         }
     }
