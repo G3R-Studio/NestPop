@@ -657,7 +657,6 @@ public class CoreTests
         Assert.IsFalse(g.Move(false,0,0));
     }
 
-    [TestCase(true)]
     [TestCase(false)]
     public void FullBoardTripleClearBonusUsesThreeDistinctStacks(bool adaptive)
     {
@@ -736,15 +735,56 @@ public class StrategicGeneratorTests
         return ()=>{seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
     }
 
-    [TestCase(0,45,25,5,5,15,5,0)]
-    [TestCase(5,25,20,15,15,15,10,0)]
-    [TestCase(9,15,15,20,20,10,15,5)]
-    [TestCase(13,5,10,20,25,5,20,15)]
+    [TestCase(0,60,15,5,5,5,10,0)]
+    [TestCase(5,45,10,10,10,5,20,0)]
+    [TestCase(9,30,10,10,15,5,30,0)]
+    [TestCase(13,20,5,10,20,5,35,5)]
     public void IntentWeights(int occupied,int random,int constructor,int combo,int tactical,int prep,int challenge,int rescue)
     {
         var actual=new int[7];
         for(uint i=0;i<100;i++)actual[(int)SmartGenerator.ChooseMode(occupied,i)]++;
         CollectionAssert.AreEqual(new[]{random,constructor,combo,tactical,prep,challenge,rescue},actual);
+    }
+
+    [TestCase(0,0)]
+    [TestCase(11,0)]
+    [TestCase(12,1)]
+    [TestCase(28,2)]
+    [TestCase(50,3)]
+    [TestCase(int.MaxValue,3)]
+    public void SessionPressureGrowsWithCompletedTrays(int count,int expected)
+    {
+        Assert.AreEqual(expected,SmartGenerator.SessionPressure(count));
+    }
+
+    [Test] public void PackedClassicDoesNotAutomaticallyAwardTripleClear()
+    {
+        var board=new Piece[Game.BoardSize];
+        for(int i=0;i<board.Length;i++)board[i]=new Piece(Shape.Cross,1,1);
+        board[0]=new Piece(Shape.Circle,3,1);
+        board[1]=new Piece(Shape.Square,2,0);
+        board[2]=new Piece(Shape.Triangle,3,1);
+        int triples=0;
+        for(uint seed=1;seed<=64;seed++)
+        {
+            var tray=SmartGenerator.GenerateStrategic(board,Rng(seed),3500,0,20,null,out var report);
+            int budget=12000;
+            var p=SmartGenerator.AnalyzePotential(board,tray,0,ref budget);
+            Assert.IsTrue(p.Playable,"Seed "+seed);
+            if(p.MaxClears==3)triples++;
+        }
+        Assert.Less(triples,24,"Triple clears should be occasional, not automatic");
+    }
+
+    [Test] public void ComboIntentWithoutPreparedRootsFallsBackToRandom()
+    {
+        var board=new Piece[Game.BoardSize];
+        uint[] draws={75,0,99,0,1,2,0,0};
+        int index=0;
+        var tray=SmartGenerator.GenerateStrategic(board,()=>draws[(index++)%draws.Length],
+            0,0,0,null,out var report);
+        Assert.AreEqual(SmartGenerator.TrayMode.Random,report.Mode);
+        Assert.IsTrue(report.Potential.Playable);
     }
 
     [Test] public void ComboIsAvailableOnSpaciousBoardAndCanContinueStreak()

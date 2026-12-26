@@ -94,14 +94,15 @@ namespace NestPop.Core
         // traps, and a challenge is not allowed to start with an impossible draw.
         public enum TrayMode { Random, Constructor, Combo, Tactical, Preparation, Challenge, Rescue }
         private static readonly int[,] ModeWeights={
-            {45,25,5,5,15,5,0},
-            {25,20,15,15,15,10,0},
-            {15,15,20,20,10,15,5},
-            {5,10,20,25,5,20,15}
+            {60,15,5,5,5,10,0},
+            {45,10,10,10,5,20,0},
+            {30,10,10,15,5,30,0},
+            {20,5,10,20,5,35,5}
         };
         public const int HistorySize=6;
         public const int StrategicBudget=1600;
         private const int CandidateBudget=240, CandidateCount=14;
+        private const int OrdinaryCandidates=5, PressureCandidates=9;
 
         public static TrayMode ChooseMode(int occupied,uint roll)
         {
@@ -134,12 +135,12 @@ namespace NestPop.Core
             public TrayMode Mode;
             public TrayDifficulty Target;
             public TrayPotential Potential;
-            public int Occupied,Attempts,Nodes;
+            public int Occupied,Attempts,Nodes,Pressure;
             public bool Fallback;
             public override string ToString()
             {
                 var p=Potential;
-                return $"mode={Mode} target={Target} actual={(p.Complete&&p.Playable?p.Difficulty.ToString():"unknown")} occupied={Occupied} clears={p.MaxClears} combo={p.MaxCombo} joins={p.MaxJoins} useful={p.UsefulPieces} prepared={p.PreparedStacks} comboPaths={p.ComboPaths} continuationPaths={p.ContinuationPaths} forcedPlacements={p.ForcedPlacements} scorePotential={p.ScorePotential} winningFirst={p.WinningFirstMoves}/{p.FirstMoves} attempts={Attempts} nodes={Nodes} complete={p.Complete} fallback={Fallback}";
+                return $"mode={Mode} target={Target} actual={(p.Complete&&p.Playable?p.Difficulty.ToString():"unknown")} occupied={Occupied} pressure={Pressure} clears={p.MaxClears} combo={p.MaxCombo} joins={p.MaxJoins} useful={p.UsefulPieces} prepared={p.PreparedStacks} comboPaths={p.ComboPaths} continuationPaths={p.ContinuationPaths} forcedPlacements={p.ForcedPlacements} scorePotential={p.ScorePotential} winningFirst={p.WinningFirstMoves}/{p.FirstMoves} attempts={Attempts} nodes={Nodes} complete={p.Complete} fallback={Fallback}";
             }
         }
 
@@ -162,36 +163,33 @@ namespace NestPop.Core
             var mode=ChooseMode(occupied,next());
             var target=ChooseDifficulty(occupied,next());
             int ready=CountReady(board,shapes);
-            // Gentle eight-tray waves, not a rigid cycle. Never change the
-            // random stream with wall-clock time or global session state.
+            int pressure=SessionPressure(refillCount);
             int phase=Math.Max(0,refillCount)%8;
             uint wave=next()%100u;
-            if(occupied>=5&&occupied<=12)
+            // Difficulty grows slowly with completed sets. No score-driven
+            // rubber banding, no guaranteed relief at the end of a wave.
+            if(occupied>=5)
             {
-                if(phase<=1&&wave<35&&mode==TrayMode.Random)mode=TrayMode.Preparation;
-                if((phase==5||phase==6)&&wave<35&&mode==TrayMode.Random)mode=TrayMode.Challenge;
-                if(phase==7&&wave<45&&ready>=2&&mode!=TrayMode.Challenge)mode=TrayMode.Combo;
+                if((phase==5||phase==6)&&wave<25&&mode==TrayMode.Random)mode=TrayMode.Challenge;
+                if(pressure>0&&wave<(uint)(pressure*8)&&
+                    (mode==TrayMode.Constructor||mode==TrayMode.Preparation))mode=TrayMode.Challenge;
+                if(pressure>0&&wave<(uint)(pressure*12)&&target!=TrayDifficulty.Critical)
+                    target=(TrayDifficulty)((int)target+1);
             }
-            // Respect a combo the player has already earned, but don't
-            // guarantee that every streak can be extended.
-            if(combo>0&&ready>0&&wave<30&&mode!=TrayMode.Challenge)mode=TrayMode.Combo;
-            if(occupied<=4&&mode==TrayMode.Rescue)mode=TrayMode.Constructor;
-            // Keep the existing rare packed-board reward, even with repeated
-            // missing layers, provided each layer belongs to a distinct root.
-            if(occupied==board.Length&&ready>=3)
-            {
-                var triple=TryTripleClear(board,next,shapes);
-                if(triple!=null)
-                {
-                    int remaining=CandidateBudget;
-                    var p=AnalyzePotential(board,triple,combo,ref remaining);
-                    report=new GenerationReport{Mode=TrayMode.Combo,Target=target,Potential=p,
-                        Occupied=occupied,Attempts=1,Nodes=CandidateBudget-remaining};
-                    return triple;
-                }
-            }
-            return GenerateForMode(board,next,shapes,mode,target,combo,history,out report);
+            if(combo>0&&ready>0&&next()%100u<10u&&mode==TrayMode.Random)
+                mode=TrayMode.Combo;
+            // Combo intent needs something the player has already assembled.
+            // If not, leave the draw random rather than manufacture a reward.
+            if(mode==TrayMode.Combo&&ready<2&&!(combo>0&&ready>0))mode=TrayMode.Random;
+            if(occupied<=4&&mode==TrayMode.Rescue)mode=TrayMode.Random;
+            // Classic no longer has a separate full-board triple-clear bonus.
+            // Sprint's legacy generator is deliberately unchanged.
+            var tray=GenerateForMode(board,next,shapes,mode,target,combo,history,out report);
+            report.Pressure=pressure;
+            return tray;
         }
+
+        public static int SessionPressure(int refillCount)=>refillCount<12?0:refillCount<28?1:refillCount<50?2:3;
 
         public static Piece[] GenerateForMode(Piece[] board,Func<uint> next,int shapes,TrayMode mode,
             TrayDifficulty target,int combo,int[] history,out GenerationReport report)
@@ -212,13 +210,16 @@ namespace NestPop.Core
             bool found=false;
             TrayPotential bestPotential=default;
             report=new GenerationReport{Mode=mode,Target=target,Occupied=occupied};
-            // No search is needed to prove an arbitrary tray on an empty board;
-            // still evaluate intentional construction and report potential.
-            for(int attempt=0;attempt<CandidateCount&&budget>0;attempt++)
+            // Ordinary trays sample fewer alternatives; do not silently optimize
+            // every deal. Packed boards get additional attempts for solvability.
+            int limit=mode==TrayMode.Combo||mode==TrayMode.Rescue?CandidateCount:
+                free<3?PressureCandidates:OrdinaryCandidates;
+            for(int attempt=0;attempt<limit&&budget>0;attempt++)
             {
                 report.Attempts++;
-                bool raw=mode==TrayMode.Random||(mode==TrayMode.Challenge&&attempt%3!=2)
-                    ||(mode==TrayMode.Tactical&&attempt%4==3);
+                bool raw=mode==TrayMode.Random||mode==TrayMode.Challenge&&attempt%3!=2
+                    ||mode==TrayMode.Tactical&&attempt%2==0
+                    ||(mode==TrayMode.Constructor||mode==TrayMode.Preparation)&&attempt%3==2;
                 if(raw)
                 {
                     for(int i=0;i<candidate.Length;i++)
@@ -248,13 +249,13 @@ namespace NestPop.Core
                     found=true;bestRank=rank;bestPotential=p;
                     Array.Copy(candidate,best,candidate.Length);
                 }
-                // A genuinely random, playable, non-repeated draw is a feature,
-                // not a failure to optimize. Other modes compare alternatives.
-                if(mode==TrayMode.Random&&penalty<20&&(free>=3||p.Complete&&(int)p.Difficulty<=(int)target))break;
+                // Stop at a good-enough witness instead of seeking maximum help.
+                // Random draws stay genuinely random, even if a lucky combo exists.
+                if(mode==TrayMode.Random&&penalty<20&&(free>=3||p.Complete&&p.Difficulty==target))break;
                 if(mode==TrayMode.Combo&&p.Complete&&p.MaxChain==3&&penalty<20)break;
-                if(p.Complete&&penalty<20&&free>=3&&p.UsefulPieces==3&&
-                    (mode==TrayMode.Constructor&&p.PreparedStacks>0||mode==TrayMode.Preparation&&
-                    (p.PreparedStacks>=2||occupied==0&&p.PreparedStacks==1)))break;
+                if(p.Complete&&penalty<20&&mode!=TrayMode.Combo&&mode!=TrayMode.Random&&
+                    mode!=TrayMode.Rescue&&MeetsIntent(mode,p,free,combo)&&
+                    (free>=3?p.MaxClears<=1&&p.MaxJoins<=2:p.Difficulty==target))break;
             }
             if(!found)
             {
@@ -290,7 +291,7 @@ namespace NestPop.Core
         {
             switch(mode)
             {
-                case TrayMode.Constructor:return p.UsefulPieces>=2;
+                case TrayMode.Constructor:return p.UsefulPieces>=2&&p.MaxJoins>=1;
                 case TrayMode.Combo:return p.MaxChain>=2||combo>0&&p.ContinuationPaths>0;
                 case TrayMode.Tactical:return p.UsefulPieces>=2&&(p.MinUsefulPieces<p.UsefulPieces||p.DeadPaths>0||p.MinClears<p.MaxClears);
                 case TrayMode.Preparation:return p.PreparedStacks>0;
@@ -305,22 +306,29 @@ namespace NestPop.Core
             int difficulty=p.Complete?(int)p.Difficulty:0;
             int distance=Math.Abs(difficulty-(int)target);
             int rank=(p.Complete?30:0)-distance*(free<3?22:5);
-            // Difficulty and payoff are separate. A route can be legal yet
-            // strategically weak; useful slots and alternate outcomes matter.
-            int spread=(p.UsefulPieces-p.MinUsefulPieces)*12+(p.MaxClears-p.MinClears)*18;
+            int spread=(p.UsefulPieces-p.MinUsefulPieces)*8+(p.MaxClears-p.MinClears)*6;
+            // Only explicit combo and rescue intents should seek clears.
+            // A third easy join is not inherently better than a useful pair.
+            // Penalize gratuitous relief, not the existence of a legal move.
+            int relief=Math.Max(0,p.MaxClears-1)*35+
+                Math.Max(0,p.BestFreeCells-free)*14;
+            int extraJoin=Math.Max(0,p.MaxJoins-2)*18;
             switch(mode)
             {
                 case TrayMode.Random:return rank;
-                case TrayMode.Constructor:return rank+p.UsefulPieces*48+p.MaxJoins*12+p.PreparedStacks*14-p.MaxClears*5;
+                case TrayMode.Constructor:return rank+Math.Min(2,p.UsefulPieces)*20+
+                    Math.Min(1,p.PreparedStacks)*10-p.MaxClears*14-extraJoin-relief;
                 case TrayMode.Combo:return rank+p.MaxChain*110+p.MaxClears*42+
-                    (combo>0&&p.ContinuationPaths>0?65:0)+Math.Min(8,p.ComboPaths)*3+p.UsefulPieces*8+
-                    (int)Math.Min(30L,p.ScorePotential/250L);
-                case TrayMode.Tactical:return rank+p.UsefulPieces*23+spread+p.PreparedStacks*10+p.MaxClears*12+
-                    (p.DeadPaths>0?16:0)+(int)Math.Min(20L,p.ScorePotential/250L);
-                case TrayMode.Preparation:return rank+p.PreparedStacks*100+p.UsefulPieces*23+p.MaxJoins*9-p.MaxClears*12;
-                case TrayMode.Challenge:return rank+difficulty*25+spread*2+p.UsefulPieces*13+
-                    (p.DeadPaths>0?35:0)-p.MaxChain*15;
-                case TrayMode.Rescue:return rank+(p.BestFreeCells-free)*65+p.MaxClears*40+p.UsefulPieces*12;
+                    (combo>0&&p.ContinuationPaths>0?65:0)+Math.Min(8,p.ComboPaths)*3+p.UsefulPieces*8;
+                case TrayMode.Tactical:return rank+Math.Min(2,p.UsefulPieces)*12+spread+
+                    (p.DeadPaths>0?18:0)-relief-extraJoin;
+                case TrayMode.Preparation:return rank+Math.Min(1,p.PreparedStacks)*55+
+                    Math.Min(2,p.UsefulPieces)*10-p.MaxClears*24-extraJoin-relief;
+                case TrayMode.Challenge:return rank+difficulty*25+spread+
+                    (p.DeadPaths>0?28:0)-p.MaxClears*22-p.MaxChain*12-
+                    (free>=3?p.MaxJoins*10:0)-relief;
+                case TrayMode.Rescue:return rank+Math.Min(1,Math.Max(0,p.BestFreeCells-free))*60-
+                    Math.Max(0,p.BestFreeCells-free-1)*30-Math.Max(0,p.MaxClears-1)*25;
                 default:return rank;
             }
         }
@@ -357,7 +365,7 @@ namespace NestPop.Core
                 int count=0,total=0;
                 ulong seenInner=0,seenOuter=0;
                 bool preferClear=false;
-                if(mode==TrayMode.Combo||mode==TrayMode.Rescue)
+                if(mode==TrayMode.Combo||mode==TrayMode.Rescue&&slot==0)
                     preferClear=attempt%3!=2&&CountReady(work,shapes)>0;
                 // Empty placements are weighted by shape availability but have
                 // a nonzero chance for every unlocked shape and every layer.
@@ -366,8 +374,8 @@ namespace NestPop.Core
                     for(int s=0;s<shapes;s++)
                     for(int layer=0;layer<4;layer++)
                     {
-                        int w=mode==TrayMode.Challenge?8:mode==TrayMode.Tactical?5:3;
-                        w+=Math.Min(3,shapeCounts[s]);
+                        int w=mode==TrayMode.Challenge?14:mode==TrayMode.Tactical?10:8;
+                        w+=Math.Min(1,shapeCounts[s]);
                         parts[count]=Piece.Cached((Shape)s,layer,layer);destinations[count]=empty;
                         weights[count++]=w;total+=w;
                     }
@@ -387,12 +395,12 @@ namespace NestPop.Core
                         int w;
                         switch(mode)
                         {
-                            case TrayMode.Constructor:w=clear?14:38;break;
+                            case TrayMode.Constructor:w=clear?4:slot==0?25:12;break;
                             case TrayMode.Combo:w=clear?80:prepare?44:12;break;
-                            case TrayMode.Tactical:w=clear?24:prepare?30:18;break;
-                            case TrayMode.Preparation:w=clear?3:prepare?85:35;break;
-                            case TrayMode.Challenge:w=clear?5:15;break;
-                            case TrayMode.Rescue:w=clear?90:prepare?35:15;break;
+                            case TrayMode.Tactical:w=clear?6:prepare?15:10;break;
+                            case TrayMode.Preparation:w=clear?2:prepare?38:14;break;
+                            case TrayMode.Challenge:w=clear?2:6;break;
+                            case TrayMode.Rescue:w=clear?(slot==0?60:3):15;break;
                             default:w=10;break;
                         }
                         // Avoid giving identical crowded roots extra lottery
