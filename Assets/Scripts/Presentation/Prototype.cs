@@ -13,8 +13,8 @@ namespace NestPop.Presentation
         private Game game;
 #if UNITY_EDITOR
         [SerializeField] private bool logGeneratorTrays;
-        [SerializeField, Tooltip("Enable startup timing and SDF text diagnostics for development builds.")] private bool logUiDiagnostics;
 #endif
+        [SerializeField, Tooltip("Enable startup timing and SDF text diagnostics for development builds.")] private bool logUiDiagnostics;
         private const string BakedFolder="NestPopGenerated/";
         private readonly HashSet<Texture2D> borrowedTextures=new HashSet<Texture2D>();
         private Texture2D LoadBaked(string name,System.Func<Texture2D> fallback)
