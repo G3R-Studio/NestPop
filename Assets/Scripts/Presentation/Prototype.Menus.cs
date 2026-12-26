@@ -251,22 +251,12 @@ namespace NestPop.Presentation
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 DrawGero();
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21)){Navigate(Page.Modes);return;}
-#if UNITY_EDITOR
-                if(Action(new Rect(42,491,276,42),T("Other games","Другие игры"),false,ButtonColor,18)){Persist();Navigate(Page.OtherGames);return;}
-#endif
-#if UNITY_EDITOR
-                const float secondaryMenuY=548;
-#else
                 const float secondaryMenuY=491;
-#endif
                 if(Action(new Rect(42,secondaryMenuY,134,42),T("Statistics","Статистика"),false,ButtonColor,15)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
                 if(Action(new Rect(184,secondaryMenuY,134,42),T("Achievements","Достижения"),false,ButtonColor,14)){achievementPage=0;Navigate(Page.Achievements);return;}
                 DrawStudioFooter();
                 return;
             }
-#if UNITY_EDITOR
-            if(page==Page.OtherGames||page==Page.LayerPop){DrawOtherGames();return;}
-#endif
             if(page==Page.NestXO){DrawNestXO();return;}
             if(page==Page.Modes)DrawWordmark(new Vector2(180,70),.86f,1);
             else if(page!=Page.End)DrawWordmark(new Vector2(180,49),.64f,1);

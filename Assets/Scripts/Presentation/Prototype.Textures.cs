@@ -121,9 +121,6 @@ namespace NestPop.Presentation
             if(grainLayer==null)return;
             bool play=page==Page.Play;
             bool visible=page!=Page.Studio&&page!=Page.Splash;
-#if UNITY_EDITOR
-            visible=visible&&page!=Page.LayerPop;
-#endif
             if(!visible){grainLayer.enabled=patternLayer.enabled=lightWarm.enabled=lightCool.enabled=false;return;}
             grainLayer.enabled=true;lightWarm.enabled=lightCool.enabled=true;
             float strength=play ? .65f:1f;
