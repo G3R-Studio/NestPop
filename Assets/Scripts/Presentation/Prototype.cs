@@ -273,7 +273,7 @@ namespace NestPop.Presentation
         private Texture2D panel, glow, gear, menuGradient, closeIcon;
         private Texture2D atmosphereGrain, atmospherePattern;
         private RawImage grainLayer, patternLayer, lightWarm, lightCool;
-        private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon,playIcon,homeIcon,refreshIcon,giftIcon;
+        private Texture2D soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon,playIcon,homeIcon,refreshIcon,giftIcon,shareIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
@@ -332,7 +332,7 @@ namespace NestPop.Presentation
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
             puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
             medalIcon=LoadIcon("achievements");statisticsIcon=LoadIcon("target");
-            playIcon=LoadIcon("play");homeIcon=LoadIcon("home");refreshIcon=LoadIcon("refresh");giftIcon=LoadIcon("gift");
+            playIcon=LoadIcon("play");homeIcon=LoadIcon("home");refreshIcon=LoadIcon("refresh");giftIcon=LoadIcon("gift");shareIcon=LoadIcon("share");
             menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;

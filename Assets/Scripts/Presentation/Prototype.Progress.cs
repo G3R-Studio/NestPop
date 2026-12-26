@@ -111,9 +111,9 @@ namespace NestPop.Presentation
             EndMetric(new Rect(134,316,92,55),T("Cleared","Собрано"),Number(summary.clears));
             EndMetric(new Rect(226,316,92,55),T("Time","Время"),DurationText(summary.seconds));
             Label(new Rect(40,386,280,32),T("Moves: ","Ходов: ")+Number(summary.moves),caption);
-            if(Action(new Rect(42,451,276,52),mode==Mode.Daily&&game.DailySolved?T("Next puzzle","Следующая задача"):mode==Mode.Sprint&&sprintWon?T("Next sprint","Следующий спринт"):T("Play again","Играть снова"),true,null,22)){Restart();return;}
-            if(Action(new Rect(42,515,276,44),T("Share score","Поделиться результатом"))&&!sharing)StartCoroutine(ShareResult());
-            if(Action(new Rect(42,571,276,44),T("Main menu","Главное меню"))){ExitToHome();return;}
+            if(Action(new Rect(42,451,276,52),mode==Mode.Daily&&game.DailySolved?T("Next puzzle","Следующая задача"):mode==Mode.Sprint&&sprintWon?T("Next sprint","Следующий спринт"):T("Play again","Играть снова"),true,null,22,flatIcon:refreshIcon)){Restart();return;}
+            if(Action(new Rect(42,515,276,44),T("Share score","Поделиться результатом"),flatIcon:shareIcon)&&!sharing)StartCoroutine(ShareResult());
+            if(Action(new Rect(42,571,276,44),T("Main menu","Главное меню"),flatIcon:homeIcon)){ExitToHome();return;}
             if(Time.unscaledTime-shareNoticeAt<2f)Label(new Rect(12,622,336,25),T("Result copied","Результат скопирован"),caption);
         }
         private System.Collections.IEnumerator ShareResult()
