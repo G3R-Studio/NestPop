@@ -47,9 +47,17 @@ namespace NestPop.Editor
             }
             // Unity 6.6 Android builds require explicit adaptive foreground/background.
             const string backgroundPath="Assets/Branding/NestPop-Android-Background.png";
-            var background=new Texture2D(8,8,TextureFormat.RGB24,false);
-            var pixels=new Color[64];
-            for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(184,75,43,255);
+            const int side=432;
+            // Full-bleed artwork: Android supplies the only visible mask.
+            // The central 72 of 108 adaptive units show the original composition.
+            var background=new Texture2D(side,side,TextureFormat.RGB24,false);
+            var pixels=new Color[side*side];
+            for(int y=0;y<side;y++)for(int x=0;x<side;x++)
+            {
+                float u=Mathf.Clamp01(((x+.5f)/side-.5f)*1.5f+.5f);
+                float v=Mathf.Clamp01(((y+.5f)/side-.5f)*1.5f+.5f);
+                pixels[y*side+x]=icon.GetPixelBilinear(u,v);
+            }
             background.SetPixels(pixels);background.Apply();
             try{WriteGeneratedIcon(backgroundPath,background);}finally{Object.DestroyImmediate(background);}
             var bgImporter=AssetImporter.GetAtPath(backgroundPath) as TextureImporter;
@@ -63,32 +71,10 @@ namespace NestPop.Editor
             }
             var bg=AssetDatabase.LoadAssetAtPath<Texture2D>(backgroundPath);
             var adaptive=PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android,AndroidPlatformIconKind.Adaptive);
-            // The source is a complete illustration, not an adaptive foreground.
-            // Keep the colored artwork inside Android's central circular safe area.
+            // No color key, edge fade or inset foreground for this full-bleed icon.
             const string foregroundPath="Assets/Branding/NestPop-Android-Foreground.png";
-            const int side=432;
-            const float artScale=.64f;
             var foreground=new Texture2D(side,side,TextureFormat.RGBA32,false);
-            var fgPixels=new Color[side*side];
-            for(int y=0;y<side;y++)for(int x=0;x<side;x++)
-            {
-                float u=((x+.5f)/side-.5f)/artScale+.5f;
-                float v=((y+.5f)/side-.5f)/artScale+.5f;
-                if(u<=0||u>=1||v<=0||v>=1)continue;
-                Color sample=icon.GetPixelBilinear(u,v);
-                // Blend the terracotta illustration into the separate background.
-                // Preserve blue, pink, gold and mint, including their dark outlines.
-                float redDominance=sample.r-Mathf.Max(sample.g,sample.b);
-                float warmBackground=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.24f,redDominance))
-                    *Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.35f,sample.r-sample.b))
-                    *(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.48f,.78f,sample.g)));
-                float edge=Mathf.Min(Mathf.Min(u,1-u),Mathf.Min(v,1-v));
-                sample.a*=Mathf.SmoothStep(0,1,Mathf.Clamp01(edge/.045f))*(1-warmBackground);
-                // Remove the source's black pre-rounded corners.
-                if(Mathf.Max(sample.r,Mathf.Max(sample.g,sample.b))<.055f)sample.a=0;
-                fgPixels[y*side+x]=sample;
-            }
-            foreground.SetPixels(fgPixels);foreground.Apply();
+            foreground.SetPixels32(new Color32[side*side]);foreground.Apply();
             try{WriteGeneratedIcon(foregroundPath,foreground);}finally{Object.DestroyImmediate(foreground);}
             var fgImporter=AssetImporter.GetAtPath(foregroundPath) as TextureImporter;
             if(fgImporter!=null&&(fgImporter.textureType!=TextureImporterType.Default||fgImporter.mipmapEnabled||!fgImporter.alphaIsTransparency||fgImporter.textureCompression!=TextureImporterCompression.Uncompressed||fgImporter.GetPlatformTextureSettings("Android").overridden))
