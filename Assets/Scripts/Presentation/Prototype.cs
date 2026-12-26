@@ -1347,7 +1347,8 @@ namespace NestPop.Presentation
             }
             else button=uiButtons[id];
             if(!button.gameObject.activeSelf)button.gameObject.SetActive(true);
-            button.interactable=(!settingsOpen||drawingSettings)&&(page!=Page.End||!endInputLocked);
+            bool interactable=(!settingsOpen||drawingSettings)&&(page!=Page.End||!endInputLocked);
+            if(button.interactable!=interactable)button.interactable=interactable;
             Place((RectTransform)button.transform,r);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
             drawOrder++;
@@ -1417,7 +1418,7 @@ namespace NestPop.Presentation
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
-            pageGroup.alpha=1f;
+            if(pageGroup.alpha!=1f)pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
@@ -1507,13 +1508,16 @@ namespace NestPop.Presentation
             if(settingsOpen)DrawSettingsPopup();
             FinishFrame();
         }
+        private int previousPanels,previousSdfTexts,previousTexts,previousButtons;
         private void FinishFrame()
         {
+            // Only retire objects that were used by the preceding full draw.
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
-            for(int i=panelCursor;i<panels.Count;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
-            for(int i=sdfCursor;i<sdfTexts.Count;i++)if(sdfTexts[i].gameObject.activeSelf)sdfTexts[i].gameObject.SetActive(false);
-            for(int i=textCursor;i<texts.Count;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
-            for(int i=buttonCursor;i<uiButtons.Count;i++)if(uiButtons[i].gameObject.activeSelf)uiButtons[i].gameObject.SetActive(false);
+            for(int i=panelCursor;i<previousPanels;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
+            for(int i=sdfCursor;i<previousSdfTexts;i++)if(sdfTexts[i].gameObject.activeSelf)sdfTexts[i].gameObject.SetActive(false);
+            for(int i=textCursor;i<previousTexts;i++)if(texts[i].gameObject.activeSelf)texts[i].gameObject.SetActive(false);
+            for(int i=buttonCursor;i<previousButtons;i++)if(uiButtons[i].gameObject.activeSelf)uiButtons[i].gameObject.SetActive(false);
+            previousPanels=panelCursor;previousSdfTexts=sdfCursor;previousTexts=textCursor;previousButtons=buttonCursor;
             clickedButton=-1;
         }
         private void OnDestroy()
