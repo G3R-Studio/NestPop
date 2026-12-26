@@ -239,6 +239,8 @@ namespace NestPop.Presentation
         private int sdfCursor;
         private TMP_FontAsset sdfBlack;
         private bool sdfAttempted;
+        private TMP_FontAsset sdfBold;
+        private const string GameplayGlyphs="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя,+.×!:-/·";
         private RectTransform lastSdfTransform;
         private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
         private readonly List<Button> uiButtons=new List<Button>();
@@ -793,6 +795,7 @@ namespace NestPop.Presentation
             mediumFont=Resources.Load<Font>("Fonts/Rubik-Medium")??uiFont;
             boldFont=Resources.Load<Font>("Fonts/Rubik-Bold")??uiFont;
             blackFont=Resources.Load<Font>("Fonts/Rubik-Black")??boldFont;
+            PrepareGameplayFonts();
             raisedTexture=LoadBaked("raised",()=>MakePanel(1));recessedTexture=LoadBaked("recessed",()=>MakePanel(-1));
             roundedSprite=PanelSprite(panel);raisedSprite=PanelSprite(raisedTexture);recessedSprite=PanelSprite(recessedTexture);
             var bg=new GameObject("Lagoon background",typeof(RectTransform),typeof(RawImage));
@@ -809,8 +812,8 @@ namespace NestPop.Presentation
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
             pageGroup=pageObject.GetComponent<CanvasGroup>();
-            scoreLayer=CreateAnimationLayer("Score animation canvas",2,0,10,9);
-            motionLayer=CreateAnimationLayer("Piece motion and burst canvas",56,20,1,0);
+            scoreLayer=CreateAnimationLayer("Score animation canvas",2,0,10,10);
+            motionLayer=CreateAnimationLayer("Piece motion and burst canvas",56,20,1,1);
             var contentCanvas=pageObject.GetComponent<Canvas>();contentCanvas.overrideSorting=true;contentCanvas.sortingOrder=100;
             var dragObject=new GameObject("Nest Pop Drag Overlay",typeof(RectTransform),typeof(Canvas));
             dragRoot=(RectTransform)dragObject.transform;dragRoot.SetParent(obj.transform,false);
@@ -1029,33 +1032,40 @@ namespace NestPop.Presentation
             var rotation=Quaternion.Euler(0,0,angle);if(tr.localRotation!=rotation)tr.localRotation=rotation;
             if(g.texture!=texture)g.texture=texture;var uv=new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
+        private void PrepareGameplayFonts()
+        {
+            if(sdfAttempted)return;sdfAttempted=true;
+            sdfBlack=CreateGameplayFont(blackFont);sdfBold=CreateGameplayFont(boldFont);
+        }
+        private TMP_FontAsset CreateGameplayFont(Font sourceFont)
+        {
+            if(sourceFont==null||Shader.Find("TextMeshPro/Distance Field")==null)return null;
+            var asset=TMP_FontAsset.CreateFontAsset(sourceFont,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,2048,2048);
+            if(asset==null)return null;
+            bool complete=asset.TryAddCharacters(GameplayGlyphs);
+            if(!complete)Debug.LogWarning("NestPop: gameplay SDF atlas has missing glyphs: "+sourceFont.name);
+            var atlas=asset.atlasTexture;if(atlas!=null){atlas.filterMode=FilterMode.Bilinear;atlas.wrapMode=TextureWrapMode.Clamp;}
+            var material=asset.material;if(material!=null&&material.HasProperty("_Sharpness"))material.SetFloat("_Sharpness",0f);
+            if(material!=null&&material.HasProperty("_OutlineSoftness"))material.SetFloat("_OutlineSoftness",.045f);
+            return asset;
+        }
+        private void AnimatedLabel(Rect r,string value,TypeStyle style,float alpha=1)
+        {
+            if(!SdfLabel(r,value,style,alpha))Label(r,value,style,alpha);
+        }
         private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
-            if(!sdfAttempted)
-            {
-                sdfAttempted=true;
-                if(blackFont!=null&&Shader.Find("TextMeshPro/Distance Field")!=null)
-                {
-                    sdfBlack=TMP_FontAsset.CreateFontAsset(blackFont,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,1024,1024);
-                    if(sdfBlack!=null)
-                    {
-                        bool complete=sdfBlack.TryAddCharacters("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ,.");
-                        var atlas=sdfBlack.atlasTexture;
-                        if(atlas!=null){atlas.filterMode=FilterMode.Bilinear;atlas.wrapMode=TextureWrapMode.Clamp;}
-                        var material=sdfBlack.material;
-                        if(material!=null&&material.HasProperty("_Sharpness"))material.SetFloat("_Sharpness",0f);
-                        if(material!=null&&material.HasProperty("_OutlineSoftness"))material.SetFloat("_OutlineSoftness",.045f);
-                        Debug.Log($"NestPop SDF: font={blackFont.name}, shader={material?.shader?.name}, atlas={atlas?.width}x{atlas?.height}, glyphsReady={complete}, screen={Screen.width}x{Screen.height}, canvasScale={canvasScale:F2}");
-                    }
-                }
-                if(sdfBlack==null)Debug.LogWarning("NestPop SDF: initialization failed; using Legacy Text. Rubik="+(blackFont!=null)+", distance field shader="+(Shader.Find("TextMeshPro/Distance Field")!=null));
-            }
-            if(sdfBlack==null)return false;
+            PrepareGameplayFonts();
+            var asset=style.weight==FontWeight.Bold?sdfBold:sdfBlack;
+            if(asset==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
-            if(g.font!=sdfBlack)g.font=sdfBlack;
+            if(g.font!=asset)g.font=asset;
             if(g.text!=value)g.text=value;
             float fontSize=preciseSize>0?preciseSize:style.size;
-            if(g.fontSize!=fontSize)g.fontSize=fontSize;
+            const float baseSize=52f;
+            if(g.fontSize!=baseSize)g.fontSize=baseSize;
+            if(g.enableAutoSizing)g.enableAutoSizing=false;
+            float glyphScale=fontSize/baseSize;
             if(g.alignment!=TextAlignmentOptions.Center)g.alignment=TextAlignmentOptions.Center;
             if(g.textWrappingMode!=TextWrappingModes.NoWrap)g.textWrappingMode=TextWrappingModes.NoWrap;
             if(g.overflowMode!=TextOverflowModes.Overflow)g.overflowMode=TextOverflowModes.Overflow;
@@ -1072,8 +1082,9 @@ namespace NestPop.Presentation
             else{if(g.enableVertexGradient)g.enableVertexGradient=false;if(g.color!=color)g.color=color;}
             var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
             if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=pivot)tr.pivot=pivot;
-            if(tr.localScale!=Vector3.one)tr.localScale=Vector3.one;
-            var size=new Vector2(r.width,r.height);if(tr.sizeDelta!=size)tr.sizeDelta=size;
+            var glyphTransformScale=new Vector3(glyphScale,glyphScale,1);
+            if(tr.localScale!=glyphTransformScale)tr.localScale=glyphTransformScale;
+            var size=new Vector2(r.width/glyphScale,r.height/glyphScale);if(tr.sizeDelta!=size)tr.sizeDelta=size;
             var position=new Vector2(r.center.x,-VisualY(r.center.y));if(tr.anchoredPosition!=position)tr.anchoredPosition=position;
             var rotation=Quaternion.Euler(0,0,tilt);if(tr.localRotation!=rotation)tr.localRotation=rotation;lastSdfTransform=tr;
             return true;
@@ -1106,7 +1117,8 @@ namespace NestPop.Presentation
             if(g.fontSize!=physicalSize)g.fontSize=physicalSize;
             var fontStyle=ResolveFontStyle(font,style);if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;
             if(g.alignment!=TextAnchor.MiddleCenter)g.alignment=TextAnchor.MiddleCenter;
-            if(g.resizeTextForBestFit==logo)g.resizeTextForBestFit=!logo;
+            bool bestFit=!logo&&page!=Page.Play;
+            if(g.resizeTextForBestFit!=bestFit)g.resizeTextForBestFit=bestFit;
 
             int minSize=Mathf.CeilToInt(8*density);
             if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
@@ -1214,7 +1226,7 @@ namespace NestPop.Presentation
             {
                 float p=Mathf.Clamp01(age/1.05f);
                 float opacity=1-Ease(Mathf.Clamp01((p-.45f)/.55f));
-                Label(new Rect(225,65-18*Ease(p),120,30),"+"+Number(scoreAward),TextStyle(scoreClear?23:18,themeCurrent.accent,true),opacity);
+                AnimatedLabel(new Rect(225,65-18*Ease(p),120,30),"+"+Number(scoreAward),TextStyle(scoreClear?23:18,themeCurrent.accent,true),opacity);
             }
         }
         private static Rect Around(Vector2 center,float size)
@@ -1247,7 +1259,7 @@ namespace NestPop.Presentation
                     float progress=Mathf.Clamp01(elapsed/.55f);
                     Color ring=themeCurrent.accent;ring.a=.20f*(1-progress);
                     if(!reducedEffects)Fill(Around(r.center,BoardCell*(.8f+.65f*Ease(progress))),ring,glow);
-                    Label(new Rect(r.x-12,r.y+10-30*Ease(progress),r.width+24,36),"+"+gain,TextStyle(20,themeCurrent.accent,true),1-progress);
+                    AnimatedLabel(new Rect(r.x-12,r.y+10-30*Ease(progress),r.width+24,36),"+"+gain,TextStyle(20,themeCurrent.accent,true),1-progress);
                 }
                 return;
             }
@@ -1265,7 +1277,7 @@ namespace NestPop.Presentation
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
             if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
-            Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
+            AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
         {
@@ -1328,7 +1340,7 @@ namespace NestPop.Presentation
             Fill(Around(new Vector2(72,20),76),halo,glow);
             if(trophyIcon!=null)AccentIcon(Around(new Vector2(72,24),23+9*Mathf.Sin(Mathf.PI*t)),trophyIcon,fade);
             DrawFxFragments(new Vector2(180,61),gold,t,24,110,5,true);
-            Label(new Rect(95,48,170,26),T("New best!","Новый рекорд!"),TextStyle(15,gold,FontWeight.Black),fade);
+            AnimatedLabel(new Rect(95,48,170,26),T("New best!","Новый рекорд!"),TextStyle(15,gold,FontWeight.Black),fade);
         }
         private TypeStyle TextStyle(int size,Color color,bool bold=false)=>TextStyle(size,color,bold?FontWeight.Bold:FontWeight.Regular);
         private TypeStyle TextStyle(int size,Color color,FontWeight weight)=>new TypeStyle{size=size,color=color,weight=weight};
@@ -1504,7 +1516,7 @@ namespace NestPop.Presentation
                     Fill(new Rect(80,130,200,40),halo,glow);
                     DrawFxFragments(new Vector2(180,151),gold,t,6+tier*4,75+tier*14,3+tier,false);
                 }
-                Label(new Rect(0,138-3*wave,360,31),T("Combo ×","Комбо ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+(9+tier*3)*wave),gold,true));
+                AnimatedLabel(new Rect(0,138-3*wave,360,31),T("Combo ×","Комбо ×")+game.Combo,TextStyle(Mathf.RoundToInt(15+(9+tier*3)*wave),gold,true));
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
