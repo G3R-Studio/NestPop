@@ -79,11 +79,17 @@ namespace NestPop.Editor
             {
                 string path=folder+"/"+weight+".asset";
                 var existing=AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(path);
-                if(existing!=null&&existing.material!=null&&existing.material.shader==shader&&existing.HasCharacters(required))continue;
+                if(existing!=null&&existing.material!=null&&existing.material.shader==shader&&existing.HasCharacters(required)&&existing.atlasPopulationMode==TMPro.AtlasPopulationMode.Static&&existing.atlasWidth==1024&&existing.atlasHeight==1024)continue;
                 var font=Resources.Load<Font>("Fonts/Rubik-"+weight);
                 if(font==null)throw new BuildFailedException("Nest Pop: missing Rubik "+weight);
-                var asset=TMPro.TMP_FontAsset.CreateFontAsset(font,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,2048,2048);
-                if(asset==null||!asset.TryAddCharacters(required))throw new BuildFailedException("Nest Pop: required SDF glyphs missing in "+weight);
+                var asset=TMPro.TMP_FontAsset.CreateFontAsset(font,64,7,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,1024,1024);
+                if(asset==null||!asset.TryAddCharacters(required))
+                {
+                    if(asset!=null){foreach(var atlas in asset.atlasTextures)if(atlas!=null)Object.DestroyImmediate(atlas);if(asset.material!=null)Object.DestroyImmediate(asset.material);Object.DestroyImmediate(asset);}
+                    asset=TMPro.TMP_FontAsset.CreateFontAsset(font,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,2048,2048);
+                    if(asset==null||!asset.TryAddCharacters(required))throw new BuildFailedException("Nest Pop: required SDF glyphs missing in "+weight);
+                    Debug.LogWarning("Nest Pop: retaining full-size SDF atlas for "+weight);
+                }
                 asset.TryAddCharacters("%?!…—–’‘“”()[]#&★✓←→↑↓∞№=<>_@;|−");
                 asset.atlasPopulationMode=TMPro.AtlasPopulationMode.Static;
                 asset.material.shader=shader;
@@ -197,7 +203,7 @@ namespace NestPop.Editor
                 EditorUserBuildSettings.buildAppBundle=bundle;
                 report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=scenes,locationPathName=output,target=BuildTarget.Android,
-                    options=profiler?(BuildOptions.Development|BuildOptions.ConnectWithProfiler):BuildOptions.None
+                    options=BuildOptions.CompressWithLz4HC|BuildOptions.DetailedBuildReport|(profiler?(BuildOptions.Development|BuildOptions.ConnectWithProfiler):BuildOptions.None)
                 });
             }
             catch { PrepareOutput(output);throw; }
@@ -219,6 +225,23 @@ namespace NestPop.Editor
             {
                 CleanApkCompanions(output);
             }
+            WriteSizeReport(report,output);
+        }
+
+        private static void WriteSizeReport(BuildReport report,string output)
+        {
+            var lines=new System.Collections.Generic.List<string>();
+            lines.Add("Nest Pop build size report");
+            lines.Add("Artifact bytes: "+new FileInfo(output).Length);
+            lines.Add("Packed assets (Unity reported sizes, not ZIP contribution):");
+            var entries=report.packedAssets.SelectMany(p=>p.contents)
+                .GroupBy(a=>a.sourceAssetPath)
+                .Select(g=>new {Path=g.Key,Bytes=g.Sum(a=>(decimal)a.packedSize)})
+                .OrderByDescending(a=>a.Bytes);
+            foreach(var entry in entries)lines.Add(entry.Bytes+"\t"+entry.Path);
+            string path=Path.ChangeExtension(output,Path.GetExtension(output).TrimStart('.')+".size-report.txt");
+            File.WriteAllLines(path,lines);
+            Debug.Log("Nest Pop size report: "+path);
         }
     }
 }
