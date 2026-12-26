@@ -35,6 +35,7 @@ namespace NestPop.Editor
     {
         public const string PackageId = "com.g3rstudio.innest";
         public const string Output = "Builds/Android/NestPop.apk";
+        public const string ProfilerOutput = "Builds/Android/NestPop-Profiler.apk";
         public const string BundleOutput = "Builds/Android/NestPop.aab";
 
         public static void Configure()
@@ -105,15 +106,18 @@ namespace NestPop.Editor
         [MenuItem("Nest Pop/Build APK")]
         public static void Build()=>BuildArtifact(false);
 
+        [MenuItem("Nest Pop/Build APK (Profiler)")]
+        public static void BuildProfiler()=>BuildArtifact(false,true);
+
         public static void BuildBundle()=>BuildArtifact(true);
 
-        private static void BuildArtifact(bool bundle)
+        private static void BuildArtifact(bool bundle,bool profiler=false)
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new BuildFailedException("Install Android Build Support, SDK/NDK and OpenJDK for this Unity version in Unity Hub.");
             if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android || BuildProfile.GetActiveBuildProfile()!=null)
             {
-                SessionState.SetInt(PendingKey,bundle?2:1);
+                SessionState.SetInt(PendingKey,profiler?3:bundle?2:1);
                 try
                 {
                     if(BuildProfile.GetActiveBuildProfile()!=null)BuildProfile.SetActiveBuildProfile(null);
@@ -125,7 +129,7 @@ namespace NestPop.Editor
                 QueuePending();
                 return;
             }
-            BuildActive(bundle);
+            BuildActive(bundle,profiler);
         }
 
         private const string PendingKey="NestPop.AndroidBuild.Pending";
@@ -145,16 +149,16 @@ namespace NestPop.Editor
             if(pending==0)return;
             if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
                 throw new BuildFailedException("Android switch did not complete. Select Android in Build Profiles and retry.");
-            BuildActive(pending==2);
+            BuildActive(pending==2,pending==3);
         }
-        private static void BuildActive(bool bundle)
+        private static void BuildActive(bool bundle,bool profiler)
         {
             ValidateReleaseSigning();
             Configure();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
-            string output=Path.GetFullPath(bundle?BundleOutput:Output);
-            string format=bundle?"AAB":"APK";
+            string output=Path.GetFullPath(profiler?ProfilerOutput:bundle?BundleOutput:Output);
+            string format=profiler?"Profiler APK":bundle?"AAB":"APK";
             PrepareOutput(output);
             BuildReport report;
             bool previousBundle=EditorUserBuildSettings.buildAppBundle;
@@ -163,7 +167,7 @@ namespace NestPop.Editor
                 EditorUserBuildSettings.buildAppBundle=bundle;
                 report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes=scenes,locationPathName=output,target=BuildTarget.Android,
-                    options=BuildOptions.None
+                    options=profiler?(BuildOptions.Development|BuildOptions.ConnectWithProfiler):BuildOptions.None
                 });
             }
             catch { PrepareOutput(output);throw; }
