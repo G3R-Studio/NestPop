@@ -1209,6 +1209,37 @@ namespace NestPop.Presentation
             if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
             Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
+        private static readonly Vector2[][] burstDirections=BuildBurstDirections();
+        private static readonly Vector2[] fragmentDirections=BuildFragmentDirections();
+        private static Vector2[][] BuildBurstDirections()
+        {
+            var result=new Vector2[65][];
+            for(int count=1;count<result.Length;count++)
+            {
+                result[count]=new Vector2[count];
+                for(int j=0;j<count;j++)
+                {
+                    float a=j*Mathf.PI*2/count;
+                    result[count][j]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+                }
+            }
+            return result;
+        }
+        private static Vector2[] BuildFragmentDirections()
+        {
+            var result=new Vector2[64];
+            for(int j=0;j<result.Length;j++)
+            {
+                float a=j*2.399963f;
+                result[j]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+            }
+            return result;
+        }
+        private static Vector2 RingDirection(int j,int count)
+        {
+            if(count<burstDirections.Length)return burstDirections[count][j];
+            float a=j*Mathf.PI*2/count;return new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+        }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
         {
             if(reducedEffects||t>=1f)return;
@@ -1216,8 +1247,8 @@ namespace NestPop.Presentation
             float travel=Ease(t),fade=(1-t)*(1-t);
             for(int j=0;j<count;j++)
             {
-                float angle=j*Mathf.PI*2/count-Mathf.PI*.5f;
-                Vector2 dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                var radial=RingDirection(j,count);
+                Vector2 dir=new Vector2(radial.y,-radial.x);
                 float reach=(29+40*travel)*power*(.82f+.18f*(j%3));
                 Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
                 Color tint=Color.white;tint.a=fade*.9f;
@@ -1235,8 +1266,7 @@ namespace NestPop.Presentation
             color.a=Mathf.Clamp01(alpha);
             for(int j=0;j<count;j++)
             {
-                float a=j*Mathf.PI*2/count;
-                Vector2 pos=center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius;
+                Vector2 pos=center+RingDirection(j,count)*radius;
                 Rounded(Around(pos,3),color);
             }
         }
@@ -1247,8 +1277,10 @@ namespace NestPop.Presentation
             float fragmentSize=Mathf.Max(1,size*(1-.65f*t));
             for(int j=0;j<count;j++)
             {
-                float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
-                Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
+                float dist=reach*(.45f+(j%7)*.09f)*p;
+                float angle=j*2.399963f;
+                Vector2 dir=j<fragmentDirections.Length?fragmentDirections[j]:new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                Vector2 pos=center+new Vector2(dir.x*dist,dir.y*dist+12*t*t);
                 Color tint=rainbow?Colors[j%4]:color;tint.a=fade;
                 Fill(Around(pos,fragmentSize),tint,Texture2D.whiteTexture);
                 var tr=images[imageCursor-1].rectTransform;
