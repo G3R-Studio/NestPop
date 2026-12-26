@@ -180,25 +180,29 @@ public class CoreTests
 
     [Test] public void GameplayThemesShuffleWithoutAdjacentRepeats()
     {
-        long[] thresholds={5,12,20,30,40,50,60,70,80,90};
+        int bagSize=GameplayThemeCycle.Count-1;
+        Assert.AreEqual(24,GameplayThemeCycle.Count);
+        long[] thresholds=new long[bagSize*3+1];
+        for(int i=0;i<thresholds.Length;i++)
+            thresholds[i]=i==0?5:i==1?12:i==2?20:30+(i-3)*10;
         for(uint seed=1;seed<=20;seed++)
         {
             var seen=new System.Collections.Generic.HashSet<int>();
             Assert.AreEqual(0,GameplayThemeCycle.Index(4,true,seed));
-            for(int i=0;i<9;i++)
+            int previous=0;
+            for(int i=0;i<bagSize*3;i++)
             {
+                if(i%bagSize==0)seen.Clear();
                 long sets=thresholds[i];
                 int index=GameplayThemeCycle.Index(sets,true,seed);
-                Assert.That(index,Is.InRange(1,9));
+                Assert.That(index,Is.InRange(1,bagSize));
                 Assert.IsTrue(seen.Add(index));
+                Assert.AreNotEqual(previous,index);
                 Assert.AreEqual(index,GameplayThemeCycle.Index(thresholds[i+1]-1,true,seed));
                 Assert.AreEqual(0,GameplayThemeCycle.Index(sets,false,seed));
                 Assert.AreEqual(i+1,GameplayThemeCycle.Stage(sets));
+                previous=index;
             }
-            Assert.AreNotEqual(GameplayThemeCycle.Index(80,true,seed),GameplayThemeCycle.Index(90,true,seed));
-            seen.Clear();
-            for(int i=0;i<9;i++)Assert.IsTrue(seen.Add(GameplayThemeCycle.Index(90+i*10,true,seed)));
-            Assert.AreNotEqual(GameplayThemeCycle.Index(170,true,seed),GameplayThemeCycle.Index(180,true,seed));
         }
     }
     [Test] public void InitialTrayDoesNotCountAsCompletedSet()

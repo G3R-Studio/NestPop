@@ -328,7 +328,21 @@ namespace NestPop.Presentation
             new GameplayPalette(0x805270,0x3D263F,0x57374F,0xFFC9E5), // Berry
             new GameplayPalette(0x4C7554,0x203D2D,0x35513B,0xD6F4A8), // Forest
             new GameplayPalette(0x535A9B,0x24294D,0x393F67,0xC6D5FF), // Twilight
-            new GameplayPalette(0x8B5860,0x442C39,0x5C3C48,0xFFCFBD)  // Coral
+            new GameplayPalette(0x8B5860,0x442C39,0x5C3C48,0xFFCFBD), // Coral
+            new GameplayPalette(0x292D40,0x151824,0x222638,0xC5D5FF), // Midnight
+            new GameplayPalette(0x245B80,0x102D46,0x20425E,0x8BE5FF), // Ocean
+            new GameplayPalette(0x9988B7,0x493B63,0x695780,0xF2DFFF), // Lavender
+            new GameplayPalette(0x69A795,0x254C43,0x39695C,0xD1FFEA), // Mint
+            new GameplayPalette(0x934653,0x421C2B,0x632C3D,0xFFD0D8), // Cherry
+            new GameplayPalette(0x50535B,0x22242A,0x363940,0xE5E8F0), // Graphite
+            new GameplayPalette(0xAD8546,0x50391F,0x72552E,0xFFF0B4), // Honey
+            new GameplayPalette(0x426A79,0x203444,0x304D59,0xA5FFE0), // Aurora
+            new GameplayPalette(0xB17D91,0x583343,0x794B60,0xFFE0ED), // Sakura
+            new GameplayPalette(0x818653,0x363D22,0x535B35,0xEFF4B3), // Olive
+            new GameplayPalette(0x67473D,0x2C1C19,0x45302A,0xF4C9A3), // Mocha
+            new GameplayPalette(0x829AAE,0x354A60,0x4C657C,0xE2F7FF), // Arctic
+            new GameplayPalette(0x634263,0x2D1A36,0x462A4C,0xF4BDF7), // Plum
+            new GameplayPalette(0xA16C50,0x4C3024,0x704735,0xFFDAAE) // Copper
         };
         private static readonly Color[] Colors = {
             new Color32(64,225,164,255), new Color32(255,193,52,255),
