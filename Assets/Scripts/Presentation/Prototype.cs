@@ -405,9 +405,7 @@ namespace NestPop.Presentation
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(sound)yield return StartCoroutine(PrepareAudio());
 #endif
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
-#endif
+            if(Application.isEditor||Debug.isDebugBuild)Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
             while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
             Navigate(Page.Splash);
             float splashStarted=Time.realtimeSinceStartup;
@@ -440,9 +438,7 @@ namespace NestPop.Presentation
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
             // Prewarm on demand: achievements are optional and should not delay the first menu.
             if(hasSession)yield return StartCoroutine(PrewarmAchievements());
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log($"NestPop boot: splash work elapsed {Time.realtimeSinceStartup-splashStarted:F3}s");
-#endif
+            if(Application.isEditor||Debug.isDebugBuild)Debug.Log($"NestPop boot: splash work elapsed {Time.realtimeSinceStartup-splashStarted:F3}s");
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
