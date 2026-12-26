@@ -152,7 +152,6 @@ namespace NestPop.Presentation
                 DrawFxRing(center,18+48*p,tint,.8f*(1-t),20);
                 DrawXoShapeBurst(center,side==0?"X":"O",t);
             }
-            Label(new Rect(18,575,324,20),T("Your oldest mark breaks before the fourth.","Четвёртый знак разрушает самый старый."),TextStyle(11,Muted));
             if(Action(new Rect(36,603,140,42),xoWinner==0?T("Restart","Заново"):T("Next round","Ещё раунд"),true,null,15)){if(xoWinner==0)NewRequest();else ResetNestXO();}
             if(Action(new Rect(184,603,140,42),T("Back","Назад"),false,null,15))Navigate(Page.OtherGames);
         }

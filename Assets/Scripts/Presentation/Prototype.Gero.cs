@@ -181,19 +181,32 @@ namespace NestPop.Presentation
 
         // Uses the pooled UI renderer at the active home display cadence.
         private Texture2D[] studioGeroLayers;
+        private Texture2D[] studioGeroRig;
         private void DrawStudioGero(float time)
         {
             if(studioGeroLayers==null)
             {
                 studioGeroLayers=new Texture2D[GeroLayerNames.Length];
                 for(int i=0;i<studioGeroLayers.Length;i++)studioGeroLayers[i]=Resources.Load<Texture2D>("GERO/"+GeroLayerNames[i]);
+                string[] rig={"rig_body","arm_left","arm_right","foot_left","foot_right","crest"};
+                studioGeroRig=new Texture2D[rig.Length];
+                for(int i=0;i<rig.Length;i++)studioGeroRig[i]=Resources.Load<Texture2D>("GERO/"+rig[i]);
             }
             float alpha=Ease(Mathf.Clamp01(time/.24f));
             float breath=reducedEffects?0:Mathf.Sin(time*4f)*1.5f;
             const float seatAnchor=212f/256f;
-            var bounds=new Rect(135,213+7*(1-alpha)-breath*seatAnchor,90,90+breath);
-            // Draw feet in front of the body, matching the home seated pose.
-            for(int layer=0;layer<studioGeroLayers.Length;layer++)
+            var bounds=new Rect(135,207+7*(1-alpha)-breath*seatAnchor,90,90+breath);
+            bool seated=System.Array.TrueForAll(studioGeroRig,tex=>tex!=null);
+            if(seated)
+            {
+                var tint=new Color(1,1,1,alpha);
+                Fill(bounds,tint,studioGeroRig[1]);Fill(bounds,tint,studioGeroRig[2]);
+                Fill(bounds,tint,studioGeroRig[0]);Fill(bounds,tint,studioGeroRig[5]);
+                var feet=bounds;feet.y+=2f;
+                Fill(feet,tint,studioGeroRig[3]);Fill(feet,tint,studioGeroRig[4]);
+            }
+            // Match the home rig layer order; retain a fallback for missing assets.
+            for(int layer=seated?3:0;layer<studioGeroLayers.Length;layer++)
             {
                 int i=layer==0?1:layer==1?2:layer==2?0:layer;
                 var tex=studioGeroLayers[i];if(tex==null)continue;
@@ -216,8 +229,8 @@ namespace NestPop.Presentation
             float now = Time.unscaledTime;
             if(!animateOnly)
             {
-                // The mascot's hit target stops at the Continue button's top edge.
-                var hit=GeroHomeBounds;hit.height=Mathf.Min(hit.height,350f-hit.y);
+                // The visible seated mascot has priority over the small overlapping button area.
+                var hit=GeroHomeBounds;hit.x+=8f;hit.width-=16f;hit.y+=5f;hit.height-=10f;
                 if(!settingsOpen&&Action(hit,"",silent:true,invisible:true))TryGeroTap(now);
                 geroDrawStart=imageCursor;geroDrawOrder=drawOrder;
             }
