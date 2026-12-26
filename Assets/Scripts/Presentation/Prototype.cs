@@ -239,7 +239,7 @@ namespace NestPop.Presentation
         private int sdfCursor;
         private TMP_FontAsset sdfBlack;
         private bool sdfAttempted;
-        private TMP_FontAsset sdfBold;
+        private TMP_FontAsset sdfBold,sdfRegular,sdfMedium;
         private const string GameplayGlyphs="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя,+.×!:-/·";
         private RectTransform lastSdfTransform;
         private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
@@ -1036,13 +1036,15 @@ namespace NestPop.Presentation
         {
             if(sdfAttempted)return;sdfAttempted=true;
             sdfBlack=CreateGameplayFont(blackFont);sdfBold=CreateGameplayFont(boldFont);
+            sdfRegular=CreateGameplayFont(uiFont);sdfMedium=CreateGameplayFont(mediumFont);
         }
         private TMP_FontAsset CreateGameplayFont(Font sourceFont)
         {
             if(sourceFont==null||Shader.Find("TextMeshPro/Distance Field")==null)return null;
             var asset=TMP_FontAsset.CreateFontAsset(sourceFont,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,2048,2048);
             if(asset==null)return null;
-            bool complete=asset.TryAddCharacters(GameplayGlyphs);
+            bool complete=asset.TryAddCharacters(GameplayGlyphs+"%?!…—–’‘“”()[]#&★✓←→↑↓∞№=<>\\\"_@;|−");
+            if(complete)asset.atlasPopulationMode=AtlasPopulationMode.Static;
             if(!complete)Debug.LogWarning("NestPop: gameplay SDF atlas has missing glyphs: "+sourceFont.name);
             var atlas=asset.atlasTexture;if(atlas!=null){atlas.filterMode=FilterMode.Bilinear;atlas.wrapMode=TextureWrapMode.Clamp;}
             var material=asset.material;if(material!=null&&material.HasProperty("_Sharpness"))material.SetFloat("_Sharpness",0f);
@@ -1056,7 +1058,7 @@ namespace NestPop.Presentation
         private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
             PrepareGameplayFonts();
-            var asset=style.weight==FontWeight.Bold?sdfBold:sdfBlack;
+            var asset=style.weight==FontWeight.Bold?sdfBold:style.weight==FontWeight.Black?sdfBlack:style.weight==FontWeight.Medium?sdfMedium:sdfRegular;
             if(asset==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
             if(g.font!=asset)g.font=asset;
@@ -1091,6 +1093,7 @@ namespace NestPop.Presentation
         }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
         {
+            if(!logo&&SdfLabel(r,value,style,alpha,rainbow:rainbow,brightness:rainbowDepth))return;
             var g=Pool(texts,ref textCursor);
             g.TryGetComponent<ScoreRainbow>(out var gradient);
             if(rainbow&&gradient==null)gradient=g.gameObject.AddComponent<ScoreRainbow>();
@@ -1130,6 +1133,16 @@ namespace NestPop.Presentation
         {
             if(icon==null){Label(r,value,style);return;}
             float density=Mathf.Min(Mathf.Max(1,canvasScale)*1.5f,384f/Mathf.Max(1,style.size));
+            var asset=style.weight==FontWeight.Bold?sdfBold:style.weight==FontWeight.Black?sdfBlack:style.weight==FontWeight.Medium?sdfMedium:sdfRegular;
+            if(asset!=null)
+            {
+                float measured=0;foreach(char ch in value)if(asset.characterLookupTable.TryGetValue(ch,out var character))measured+=character.glyph.metrics.horizontalAdvance;
+                float sdfWidth=Mathf.Clamp(Mathf.Ceil(measured*style.size/asset.faceInfo.pointSize*asset.faceInfo.scale)+4,1,Mathf.Max(1,r.width-size-gap));
+                float left=r.center.x-(size+gap+sdfWidth)*.5f;
+                var iconBounds=new Rect(left,r.center.y-size*.5f,size,size);
+                if(flat)Fill(iconBounds,style.color,icon);else AccentIcon(iconBounds,icon);
+                Label(new Rect(left+size+gap,r.y,sdfWidth,r.height),value,style);return;
+            }
             var font=ResolveFont(style,value);
             var settings=new TextGenerationSettings
             {
@@ -1573,7 +1586,8 @@ namespace NestPop.Presentation
                 float phase=Mathf.Clamp01((now-themeChangedAt)/ThemeTransitionDuration);
                 float opacity=Ease(phase/.16f)*(1-Ease((phase-.78f)/.22f));
                 Fill(new Rect(0,-extraHeight*.20f,360,660+extraHeight),new Color(.12f,.07f,.06f,.34f*opacity),Texture2D.whiteTexture);
-                DrawWordmark(new Vector2(180,334),1,1,phase);
+                UnityEngine.Profiling.Profiler.BeginSample("NestPop.ThemeWordmark");
+                try{DrawWordmark(new Vector2(180,334),1,1,phase);}finally{UnityEngine.Profiling.Profiler.EndSample();}
             }
             DrawAchievementToast(now);
             // Drag is rendered independently above the board.
