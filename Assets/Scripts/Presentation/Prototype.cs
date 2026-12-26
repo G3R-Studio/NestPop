@@ -1063,6 +1063,35 @@ namespace NestPop.Presentation
         {
             if(!SdfLabel(r,value,style,alpha))Label(r,value,style,alpha);
         }
+        private sealed class SdfRainbowState
+        {
+            public bool enabled;
+            public float brightness,alpha;
+        }
+        private readonly Dictionary<TextMeshProUGUI,SdfRainbowState> sdfRainbow=new Dictionary<TextMeshProUGUI,SdfRainbowState>();
+        private static void PaintSdfRainbow(TMP_TextInfo info,SdfRainbowState state)
+        {
+            float left=float.PositiveInfinity,right=float.NegativeInfinity;
+            for(int i=0;i<info.characterCount;i++)
+            {
+                var ch=info.characterInfo[i];if(!ch.isVisible)continue;
+                left=Mathf.Min(left,ch.bottomLeft.x);right=Mathf.Max(right,ch.topRight.x);
+            }
+            if(right<=left)return;
+            float hue=Mathf.Repeat(Time.unscaledTime*.35f,1);
+            for(int i=0;i<info.characterCount;i++)
+            {
+                var ch=info.characterInfo[i];if(!ch.isVisible)continue;
+                var mesh=info.meshInfo[ch.materialReferenceIndex];
+                for(int j=0;j<4;j++)
+                {
+                    int v=ch.vertexIndex+j;
+                    float t=Mathf.Clamp01((mesh.vertices[v].x-left)/(right-left));
+                    var c=Color.HSVToRGB(Mathf.Repeat(hue+t*.22f,1),.65f,state.brightness);
+                    c.a=state.alpha;mesh.colors32[v]=c;
+                }
+            }
+        }
         private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
             PrepareGameplayFonts();
@@ -1082,15 +1111,16 @@ namespace NestPop.Presentation
             if(g.overflowMode!=TextOverflowModes.Overflow)g.overflowMode=TextOverflowModes.Overflow;
             if(g.richText)g.richText=false;if(g.raycastTarget)g.raycastTarget=false;
             var color=style.color;color.a*=alpha;
-            if(rainbow)
+            if(g.enableVertexGradient)g.enableVertexGradient=false;
+            if(g.color!=(rainbow?Color.white:color))g.color=rainbow?Color.white:color;
+            if(!sdfRainbow.TryGetValue(g,out var state))
             {
-                float h=Mathf.Repeat(Time.unscaledTime*.35f,1);
-                var a=Color.HSVToRGB(h,.65f,brightness);
-                var b=Color.HSVToRGB(Mathf.Repeat(h+.22f,1),.65f,brightness);
-                if(g.color!=Color.white)g.color=Color.white;if(!g.enableVertexGradient)g.enableVertexGradient=true;
-                g.colorGradient=new VertexGradient(a,b,a,b);
+                state=new SdfRainbowState();sdfRainbow.Add(g,state);
+                g.OnPreRenderText+=info=>{if(state.enabled)PaintSdfRainbow(info,state);};
             }
-            else{if(g.enableVertexGradient)g.enableVertexGradient=false;if(g.color!=color)g.color=color;}
+            if(state.enabled!=rainbow){state.enabled=rainbow;g.SetVerticesDirty();}
+            state.brightness=brightness;state.alpha=color.a;
+            if(rainbow)g.SetVerticesDirty();
             var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
             if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=pivot)tr.pivot=pivot;
             var glyphTransformScale=new Vector3(glyphScale,glyphScale,1);
