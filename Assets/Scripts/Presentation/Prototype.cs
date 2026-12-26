@@ -99,7 +99,9 @@ namespace NestPop.Presentation
         private int SprintGoal=>500+Mathf.Min(sprintLevel-1,18)*100;
         private int SprintLimit=>40+((sprintLevel-1)%3)*5;
         private int SprintDuration=>120-((sprintLevel-1)%4)*15;
-        private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));return (s/60).ToString("00")+":"+(s%60).ToString("00");} }
+        private int cachedSprintSecond=-1;
+        private string cachedSprintClock;
+        private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));if(s!=cachedSprintSecond){cachedSprintSecond=s;cachedSprintClock=(s/60).ToString("00")+":"+(s%60).ToString("00");}return cachedSprintClock;} }
         private bool sprintSession;
         private int dailyWins,sprintWins;
         private bool reducedEffects;
@@ -253,7 +255,20 @@ namespace NestPop.Presentation
 
         private string T(string en,string ru)=>russian?ru:en;
         private System.Globalization.CultureInfo UiCulture=>System.Globalization.CultureInfo.GetCultureInfo(russian?"ru-RU":"en-US");
-        private string Number(long value)=>value.ToString("0",UiCulture);
+        // Bounded direct-mapped cache: repeated UI values do not allocate strings each redraw.
+        private readonly long[] numberKeys=new long[256];
+        private readonly string[] numberValues=new string[256];
+        private bool numberCacheRussian;
+        private string Number(long value)
+        {
+            if(numberCacheRussian!=russian){System.Array.Clear(numberValues,0,numberValues.Length);numberCacheRussian=russian;}
+            int slot=(int)(unchecked((ulong)value*11400714819323198485UL)>>56);
+            if(numberValues[slot]==null||numberKeys[slot]!=value)
+            {
+                numberKeys[slot]=value;numberValues[slot]=value.ToString("0",UiCulture);
+            }
+            return numberValues[slot];
+        }
         private string Number(double value,int digits)=>value.ToString(digits==0?"0":"0.0",UiCulture);
         private float extraHeight;
         private static bool BackPressed()
