@@ -186,12 +186,6 @@ namespace NestPop.Presentation
         private float comboCelebrateAt=-10, recordCelebrateAt=-10;
         private bool recordCelebrated;
         private int clearCombo;
-        private const int TrailCapacity=32;
-        private const float TrailSpacing=10f;
-        private readonly Vector2[] trailPoints=new Vector2[TrailCapacity];
-        private readonly float[] trailTimes=new float[TrailCapacity];
-        private int trailCount;
-        private float trailSampleAt=-10;
         private float grabTime=-10,returnTime=-10,scoreTime=-10;
         private Piece returning;
         private int returnSlot=-1;
@@ -737,7 +731,7 @@ namespace NestPop.Presentation
                 {
                     flash=i;flashTime=moveTime;
                     #if UNITY_ANDROID || UNITY_IOS
-                    if(vibration)using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Haptic").Auto())ShortHaptic(true);
+                    if(vibration)StartCoroutine(DeferredClearHaptic());
                     #endif
                 }
                 if(!InLesson)
@@ -759,6 +753,13 @@ namespace NestPop.Presentation
                     using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Persist").Auto())Persist(over);
                 }
             }
+        }
+        private System.Collections.IEnumerator DeferredClearHaptic()
+        {
+            // Present the placement frame before calling the native vibration service.
+            yield return null;
+            if(vibration&&!appPaused)
+                using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Haptic").Auto())ShortHaptic(true);
         }
         private static bool hapticWarningLogged;
         private static void ShortHaptic(bool strong=false)
@@ -872,35 +873,14 @@ namespace NestPop.Presentation
                 if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
                 if(ReturningAt(source))returning=null;
-                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
-            if(!reducedEffects)SampleDragTrail(pointer,Time.unscaledTime);
             if(previousHover!=hover||dragVisual!=Held()||up||!held)redraw=true;
             if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
             else if(!held){BeginReturn();source=hover=activeFinger=-1;}
-        }
-        private void PushDragTrail(Vector2 point,float time)
-        {
-            for(int k=Mathf.Min(trailCount,trailPoints.Length-1);k>0;k--){trailPoints[k]=trailPoints[k-1];trailTimes[k]=trailTimes[k-1];}
-            trailPoints[0]=point;trailTimes[0]=time;trailCount=Mathf.Min(trailCount+1,trailPoints.Length);
-        }
-        private void SampleDragTrail(Vector2 point,float now)
-        {
-            if(trailCount==0){PushDragTrail(point,now);trailSampleAt=now;redraw=true;return;}
-            Vector2 start=trailPoints[0],delta=point-start;
-            float distance=delta.magnitude;
-            int steps=Mathf.FloorToInt(distance/TrailSpacing);
-            if(steps<=0)return;
-            float startTime=Mathf.Max(trailSampleAt,now-.14f);
-            for(int j=Mathf.Max(1,steps-TrailCapacity+1);j<=steps;j++)
-            {
-                float t=j*TrailSpacing/distance;
-                PushDragTrail(start+delta*t,Mathf.Lerp(startTime,now,t));
-            }
-            trailSampleAt=now;redraw=true;
         }
         private void UpdateDragOverlay()
         {
@@ -1118,7 +1098,7 @@ namespace NestPop.Presentation
         }
         private void ResetFeel()
         {
-            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=comboCelebrateAt=-10;scoreAward=0;scoreClear=false;recordCelebrateAt=-10;trailCount=0;
+            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=comboCelebrateAt=-10;scoreAward=0;scoreClear=false;recordCelebrateAt=-10;
             scoreFrom=scoreTo=game==null?0:game.Score;
         }
         private long DisplayedScore()
@@ -1293,17 +1273,6 @@ namespace NestPop.Presentation
             }
             batch.Commit();
         }
-        private void DrawDragTrail(float now)
-        {
-            var held=Held();if(held==null||reducedEffects)return;
-            for(int k=trailCount-1;k>=0;k--)
-            {
-                float age=now-trailTimes[k];if(age>=.14f)continue;
-                float fade=1-age/.14f;
-                Color color=Colors[held.Outer];color.a=.13f*fade*(1-k/(float)trailPoints.Length);
-                Fill(Around(trailPoints[k],BoardCell*(.27f+.22f*fade)),color,glow);
-            }
-        }
         private void DrawRecordFeedback(float now)
         {
             float age=now-recordCelebrateAt;if(age<0||age>=1.15f)return;
@@ -1406,7 +1375,7 @@ namespace NestPop.Presentation
         private void Settings()
         {
             if(settingsOpen)return;
-            if(page==Page.Play){source=hover=activeFinger=-1;returning=null;trailCount=0;Persist();}
+            if(page==Page.Play){source=hover=activeFinger=-1;returning=null;Persist();}
             settingsOpen=true;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
             foreach(var button in uiButtons)button.interactable=false;
         }
@@ -1531,7 +1500,6 @@ namespace NestPop.Presentation
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
-            DrawDragTrail(now);
             DrawRecordFeedback(now);
             if(themeAnimating&&!reducedEffects&&!InLesson&&!over)
             {
