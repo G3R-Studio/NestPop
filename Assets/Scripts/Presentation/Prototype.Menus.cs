@@ -67,7 +67,7 @@ namespace NestPop.Presentation
         private static readonly float[] LogoLift={3,-3,-3,3,3,-3,2};
         private void LogoGlyph(Rect rect,string glyph,Color color,float tilt,float scale=1)
         {
-            if(SdfLabel(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black),tilt:tilt))return;
+            if(SdfLabel(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black),tilt:tilt,preciseSize:Mathf.Max(8f,76*scale)))return;
             Label(rect,glyph,TextStyle(Mathf.Max(8,Mathf.RoundToInt(76*scale)),color,FontWeight.Black),1,true);
             var tr=texts[textCursor-1].rectTransform;
             tr.pivot=new Vector2(.5f,.5f);
@@ -102,8 +102,9 @@ namespace NestPop.Presentation
                     center.y+(LogoLift[i]+(xo?0:i<4?-31:35))*scale-56*letterScale+lift,64*letterScale,112*letterScale);
                 Color color=LogoColors[i];color.a=letterAlpha;
                 int layers=compact?5:9;
-                for(int depth=layers;depth>=1;depth--)
+                for(int step=layers*2;step>=1;step--)
                 {
+                    float depth=step*.5f;
                     var layer=face;layer.y+=depth*letterScale;layer.x+=depth*(compact?.18f:.23f)*letterScale;
                     Color side=Color.Lerp(color*.48f,color*.77f,1-depth/(float)layers);side.a=letterAlpha;
                     LogoGlyph(layer,name[i],side,tilt,letterScale);

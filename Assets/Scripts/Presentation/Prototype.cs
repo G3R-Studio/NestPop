@@ -956,7 +956,7 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
-        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1)
+        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
             if(!sdfAttempted)
             {
@@ -971,6 +971,7 @@ namespace NestPop.Presentation
                         if(atlas!=null){atlas.filterMode=FilterMode.Bilinear;atlas.wrapMode=TextureWrapMode.Clamp;}
                         var material=sdfBlack.material;
                         if(material!=null&&material.HasProperty("_Sharpness"))material.SetFloat("_Sharpness",0f);
+                        if(material!=null&&material.HasProperty("_OutlineSoftness"))material.SetFloat("_OutlineSoftness",.045f);
                         Debug.Log($"NestPop SDF: font={blackFont.name}, shader={material?.shader?.name}, atlas={atlas?.width}x{atlas?.height}, glyphsReady={complete}, screen={Screen.width}x{Screen.height}, canvasScale={canvasScale:F2}");
                     }
                 }
@@ -979,7 +980,7 @@ namespace NestPop.Presentation
             if(sdfBlack==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
             if(g.font!=sdfBlack)g.font=sdfBlack;
-            g.text=value;g.fontSize=style.size;g.alignment=TextAlignmentOptions.Center;
+            g.text=value;g.fontSize=preciseSize>0?preciseSize:style.size;g.alignment=TextAlignmentOptions.Center;
             g.textWrappingMode=TextWrappingModes.NoWrap;g.overflowMode=TextOverflowModes.Overflow;
             g.richText=false;g.raycastTarget=false;
             var color=style.color;color.a*=alpha;
@@ -1121,14 +1122,15 @@ namespace NestPop.Presentation
             string digits=Number(DisplayedScore());
             int size=Mathf.RoundToInt(52*pulse);
             var face=new Rect(14,77,332,73);
-            for(int depth=4;depth>=1;depth--)
+            for(int step=8;step>=1;step--)
             {
+                float depth=step*.5f;
                 var side=face;side.y+=depth*.65f;
                 float light=1f-depth*.095f;
                 Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
-                if(!SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light))Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
+                if(!SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52*pulse))Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
             }
-            if(!SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow))Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
+            if(!SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52*pulse))Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
