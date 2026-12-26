@@ -186,6 +186,12 @@ namespace NestPop.Presentation
         private float comboCelebrateAt=-10, recordCelebrateAt=-10;
         private bool recordCelebrated;
         private int clearCombo;
+        private const int TrailCapacity=32;
+        private const float TrailSpacing=10f;
+        private readonly Vector2[] trailPoints=new Vector2[TrailCapacity];
+        private readonly float[] trailTimes=new float[TrailCapacity];
+        private int trailCount;
+        private float trailSampleAt=-10;
         private float grabTime=-10,returnTime=-10,scoreTime=-10;
         private Piece returning;
         private int returnSlot=-1;
@@ -234,8 +240,6 @@ namespace NestPop.Presentation
         private TMP_FontAsset sdfBlack;
         private bool sdfAttempted;
         private RectTransform lastSdfTransform;
-        private readonly List<NestPopScoreGraphic> scoreMeshes=new List<NestPopScoreGraphic>();
-        private int scoreMeshCursor;
         private int imageCursor,panelCursor,textCursor,buttonCursor,drawOrder;
         private readonly List<Button> uiButtons=new List<Button>();
         private int clickedButton=-1;
@@ -368,7 +372,7 @@ namespace NestPop.Presentation
             // Keep simulation/input at display rate; only skip redundant GPU frames.
             if(busy)lastRenderActivity=now;
             int interval=1;
-            if(bootReady&&page!=Page.Play&&!busy&&now-lastRenderActivity>=IdleRenderDelay)
+            if(bootReady&&!busy&&now-lastRenderActivity>=IdleRenderDelay)
                 interval=Mathf.Max(1,Mathf.RoundToInt(Application.targetFrameRate/30f));
             if(UnityEngine.Rendering.OnDemandRendering.renderFrameInterval!=interval)
                 UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=interval;
@@ -471,7 +475,7 @@ namespace NestPop.Presentation
             UpdateWebResolution();
             if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
             #endif
-            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0&&Time.unscaledTime-moveTime>=1.2f)FlushSave();
+            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
@@ -715,9 +719,7 @@ namespace NestPop.Presentation
             var result=before==null?held:Piece.Join(held,before);
             bool refill=true;
             for(int j=0;j<Game.TraySize;j++)if(j!=source&&game.Tray(j)!=null)refill=false;
-            bool moved;
-            using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Move").Auto())moved=game.Move(true,source,i);
-            if(moved)
+            if(game.Move(true,source,i))
             {
                 over=game.IsOver;if(!InLesson)hasSession=!over;
                 moveTarget=i;moveTime=Time.unscaledTime;moveStart=pointer;
@@ -733,7 +735,7 @@ namespace NestPop.Presentation
                 {
                     flash=i;flashTime=moveTime;
                     #if UNITY_ANDROID || UNITY_IOS
-                    if(vibration)StartCoroutine(DeferredClearHaptic());
+                    if(vibration)ShortHaptic(true);
                     #endif
                 }
                 if(!InLesson)
@@ -751,17 +753,10 @@ namespace NestPop.Presentation
                         if(sprintWon&&sprintWins<int.MaxValue)sprintWins++;
                     }
                     if(mode!=Mode.Classic){challengeSummary.moves++;challengeSummary.score=game.Score;challengeSummary.combo=Mathf.Max(challengeSummary.combo,game.Combo);if(completed!=null)challengeSummary.clears++;}
-                    using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Achievements").Auto())CheckAchievements();
-                    using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Persist").Auto())Persist(false);
+                    CheckAchievements();
+                    Persist(over);
                 }
             }
-        }
-        private System.Collections.IEnumerator DeferredClearHaptic()
-        {
-            // Present the placement frame before calling the native vibration service.
-            yield return null;
-            if(vibration&&!appPaused)
-                using(new Unity.Profiling.ProfilerMarker("NestPop.Drop.Haptic").Auto())ShortHaptic(true);
         }
         private static bool hapticWarningLogged;
         private static void ShortHaptic(bool strong=false)
@@ -875,14 +870,35 @@ namespace NestPop.Presentation
                 if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
                 if(ReturningAt(source))returning=null;
-                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
             pointer=pos+touchOffset;hover=Hit(pointer,false);
+            if(!reducedEffects)SampleDragTrail(pointer,Time.unscaledTime);
             if(previousHover!=hover||dragVisual!=Held()||up||!held)redraw=true;
             if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
             else if(!held){BeginReturn();source=hover=activeFinger=-1;}
+        }
+        private void PushDragTrail(Vector2 point,float time)
+        {
+            for(int k=Mathf.Min(trailCount,trailPoints.Length-1);k>0;k--){trailPoints[k]=trailPoints[k-1];trailTimes[k]=trailTimes[k-1];}
+            trailPoints[0]=point;trailTimes[0]=time;trailCount=Mathf.Min(trailCount+1,trailPoints.Length);
+        }
+        private void SampleDragTrail(Vector2 point,float now)
+        {
+            if(trailCount==0){PushDragTrail(point,now);trailSampleAt=now;redraw=true;return;}
+            Vector2 start=trailPoints[0],delta=point-start;
+            float distance=delta.magnitude;
+            int steps=Mathf.FloorToInt(distance/TrailSpacing);
+            if(steps<=0)return;
+            float startTime=Mathf.Max(trailSampleAt,now-.14f);
+            for(int j=Mathf.Max(1,steps-TrailCapacity+1);j<=steps;j++)
+            {
+                float t=j*TrailSpacing/distance;
+                PushDragTrail(start+delta*t,Mathf.Lerp(startTime,now,t));
+            }
+            trailSampleAt=now;redraw=true;
         }
         private void UpdateDragOverlay()
         {
@@ -955,7 +971,7 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
-        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0,float visualScale=1)
+        private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
             if(!sdfAttempted)
             {
@@ -978,7 +994,6 @@ namespace NestPop.Presentation
             }
             if(sdfBlack==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
-            if(g.canvasRenderer.GetAlpha()!=1)g.canvasRenderer.SetAlpha(1);
             if(g.font!=sdfBlack)g.font=sdfBlack;
             if(g.text!=value)g.text=value;
             float fontSize=preciseSize>0?preciseSize:style.size;
@@ -999,7 +1014,7 @@ namespace NestPop.Presentation
             else{if(g.enableVertexGradient)g.enableVertexGradient=false;if(g.color!=color)g.color=color;}
             var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
             if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=pivot)tr.pivot=pivot;
-            var desiredScale=new Vector3(visualScale,visualScale,1);if(tr.localScale!=desiredScale)tr.localScale=desiredScale;
+            if(tr.localScale!=Vector3.one)tr.localScale=Vector3.one;
             var size=new Vector2(r.width,r.height);if(tr.sizeDelta!=size)tr.sizeDelta=size;
             var position=new Vector2(r.center.x,-VisualY(r.center.y));if(tr.anchoredPosition!=position)tr.anchoredPosition=position;
             var rotation=Quaternion.Euler(0,0,tilt);if(tr.localRotation!=rotation)tr.localRotation=rotation;lastSdfTransform=tr;
@@ -1101,7 +1116,7 @@ namespace NestPop.Presentation
         }
         private void ResetFeel()
         {
-            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=comboCelebrateAt=-10;scoreAward=0;scoreClear=false;recordCelebrateAt=-10;
+            returning=null;returnSlot=-1;grabTime=returnTime=scoreTime=comboCelebrateAt=-10;scoreAward=0;scoreClear=false;recordCelebrateAt=-10;trailCount=0;
             scoreFrom=scoreTo=game==null?0:game.Score;
         }
         private long DisplayedScore()
@@ -1116,29 +1131,27 @@ namespace NestPop.Presentation
             float age=now-scoreTime;
             float t=Mathf.Clamp01(age/.65f);
             float strength=reducedEffects?0:scoreClear?.22f:.10f;
-            float pulse=1;
-            bool rainbow=false;
-            Color tint=rainbow?Color.white:Ink;
+            float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
+            bool rainbow=!reducedEffects&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&game.Score>0;
+            Color tint=rainbow?Color.white:Color.Lerp(Ink,themeCurrent.accent,.65f*Mathf.Sin(Mathf.PI*t));
             if(!reducedEffects&&age<.65f&&scoreAward>0)
             {
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            string digits=Number(game.Score);
+            // Match the wordmark extrusion while keeping the score aligned and readable.
+            string digits=Number(DisplayedScore());
+            int size=Mathf.RoundToInt(52*pulse);
             var face=new Rect(14,77,332,73);
-            if(SdfLabel(face,digits,TextStyle(52,Color.white,FontWeight.Black)))
+            for(int step=8;step>=1;step--)
             {
-                var sourceText=lastSdfTransform.GetComponent<TextMeshProUGUI>();
-                sourceText.canvasRenderer.SetAlpha(0);
-                var mesh=Pool(scoreMeshes,ref scoreMeshCursor);
-                Place(mesh.rectTransform,face);
-                mesh.rectTransform.pivot=new Vector2(.5f,.5f);
-                mesh.rectTransform.anchoredPosition=new Vector2(face.center.x,-VisualY(face.center.y));
-                mesh.rectTransform.localScale=new Vector3(pulse,pulse,1);
-                mesh.Configure(sourceText,digits,tint,themeCurrent.accent,rainbow,now);
-                mesh.Pulse(scoreTime,Time.timeSinceLevelLoad-age,strength);
+                float depth=step*.5f;
+                var side=face;side.y+=depth*.65f;
+                float light=1f-depth*.095f;
+                Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
+                if(!SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52*pulse))Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
             }
-            else Label(face,digits,TextStyle(Mathf.RoundToInt(52*pulse),tint,FontWeight.Black),rainbow:rainbow);
+            if(!SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52*pulse))Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
             if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
@@ -1187,45 +1200,14 @@ namespace NestPop.Presentation
                 float t=elapsed/.18f;
                 DrawPiece(completed,Around(r.center,BoardCell*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
             }
-            float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
             float p=Ease(burst);
+            float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
             Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
             if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
             if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
             Label(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
-        }
-        private static readonly Vector2[][] burstDirections=BuildBurstDirections();
-        private static readonly Vector2[] fragmentDirections=BuildFragmentDirections();
-        private static Vector2[][] BuildBurstDirections()
-        {
-            var result=new Vector2[65][];
-            for(int count=1;count<result.Length;count++)
-            {
-                result[count]=new Vector2[count];
-                for(int j=0;j<count;j++)
-                {
-                    float a=j*Mathf.PI*2/count;
-                    result[count][j]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-                }
-            }
-            return result;
-        }
-        private static Vector2[] BuildFragmentDirections()
-        {
-            var result=new Vector2[64];
-            for(int j=0;j<result.Length;j++)
-            {
-                float a=j*2.399963f;
-                result[j]=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-            }
-            return result;
-        }
-        private static Vector2 RingDirection(int j,int count)
-        {
-            if(count<burstDirections.Length)return burstDirections[count][j];
-            float a=j*Mathf.PI*2/count;return new Vector2(Mathf.Cos(a),Mathf.Sin(a));
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
         {
@@ -1234,8 +1216,8 @@ namespace NestPop.Presentation
             float travel=Ease(t),fade=(1-t)*(1-t);
             for(int j=0;j<count;j++)
             {
-                var radial=RingDirection(j,count);
-                Vector2 dir=new Vector2(radial.y,-radial.x);
+                float angle=j*Mathf.PI*2/count-Mathf.PI*.5f;
+                Vector2 dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
                 float reach=(29+40*travel)*power*(.82f+.18f*(j%3));
                 Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
                 Color tint=Color.white;tint.a=fade*.9f;
@@ -1253,30 +1235,37 @@ namespace NestPop.Presentation
             color.a=Mathf.Clamp01(alpha);
             for(int j=0;j<count;j++)
             {
-                Vector2 pos=center+RingDirection(j,count)*radius;
+                float a=j*Mathf.PI*2/count;
+                Vector2 pos=center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius;
                 Rounded(Around(pos,3),color);
             }
         }
-        private readonly List<NestPopFragmentGraphic> fragmentBatches=new List<NestPopFragmentGraphic>();
-        private int fragmentCursor;
         private void DrawFxFragments(Vector2 center,Color color,float t,int count,float reach,float size,bool rainbow)
         {
             if(reducedEffects||t>=1f)return;
-            var batch=Pool(fragmentBatches,ref fragmentCursor);
-            Place(batch.rectTransform,new Rect(0,0,360,660));
-            batch.Begin();
             float p=Ease(t),fade=(1-t)*(1-t)*.95f;
             float fragmentSize=Mathf.Max(1,size*(1-.65f*t));
             for(int j=0;j<count;j++)
             {
-                float dist=reach*(.45f+(j%7)*.09f)*p;
-                float angle=j*2.399963f;
-                Vector2 dir=j<fragmentDirections.Length?fragmentDirections[j]:new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
-                Vector2 pos=center+new Vector2(dir.x*dist,dir.y*dist+12*t*t);
+                float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
+                Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
                 Color tint=rainbow?Colors[j%4]:color;tint.a=fade;
-                batch.Add(new Vector2(pos.x,-pos.y),fragmentSize,j*37+t*150,tint);
+                Fill(Around(pos,fragmentSize),tint,Texture2D.whiteTexture);
+                var tr=images[imageCursor-1].rectTransform;
+                tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
+                tr.localRotation=Quaternion.Euler(0,0,j*37+t*150);
             }
-            batch.Commit();
+        }
+        private void DrawDragTrail(float now)
+        {
+            var held=Held();if(held==null||reducedEffects)return;
+            for(int k=trailCount-1;k>=0;k--)
+            {
+                float age=now-trailTimes[k];if(age>=.14f)continue;
+                float fade=1-age/.14f;
+                Color color=Colors[held.Outer];color.a=.13f*fade*(1-k/(float)trailPoints.Length);
+                Fill(Around(trailPoints[k],BoardCell*(.27f+.22f*fade)),color,glow);
+            }
         }
         private void DrawRecordFeedback(float now)
         {
@@ -1380,7 +1369,7 @@ namespace NestPop.Presentation
         private void Settings()
         {
             if(settingsOpen)return;
-            if(page==Page.Play){source=hover=activeFinger=-1;returning=null;Persist();}
+            if(page==Page.Play){source=hover=activeFinger=-1;returning=null;trailCount=0;Persist();}
             settingsOpen=true;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
             foreach(var button in uiButtons)button.interactable=false;
         }
@@ -1428,7 +1417,7 @@ namespace NestPop.Presentation
             }
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
-            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=fragmentCursor=scoreMeshCursor=drawOrder=0;
+            imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
             if(pageGroup.alpha!=1f)pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
@@ -1505,6 +1494,7 @@ namespace NestPop.Presentation
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
             LessonGuide();
             DrawReturn();
+            DrawDragTrail(now);
             DrawRecordFeedback(now);
             if(themeAnimating&&!reducedEffects&&!InLesson&&!over)
             {
@@ -1521,8 +1511,6 @@ namespace NestPop.Presentation
         private int previousPanels,previousSdfTexts,previousTexts,previousButtons;
         private void FinishFrame()
         {
-            for(int i=scoreMeshCursor;i<scoreMeshes.Count;i++)if(scoreMeshes[i].gameObject.activeSelf)scoreMeshes[i].gameObject.SetActive(false);
-            for(int i=fragmentCursor;i<fragmentBatches.Count;i++)if(fragmentBatches[i].gameObject.activeSelf)fragmentBatches[i].gameObject.SetActive(false);
             // Only retire objects that were used by the preceding full draw.
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<previousPanels;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
@@ -1557,109 +1545,5 @@ namespace NestPop.Presentation
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
         private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(!paused){ConfigureFramePacing();nextAtmosphereFrame=0;}if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
-    }
-    // A single UI mesh replaces the individual rotated white fragment quads.
-    public sealed class NestPopFragmentGraphic : MaskableGraphic
-    {
-        private struct Fragment { public Vector2 center; public float size,angle; public Color32 tint; }
-        private readonly System.Collections.Generic.List<Fragment> fragments=new System.Collections.Generic.List<Fragment>(32);
-        public void Begin(){fragments.Clear();}
-        public void Add(Vector2 center,float size,float angle,Color tint)
-        {fragments.Add(new Fragment{center=center,size=size,angle=angle,tint=tint});}
-        public void Commit(){SetVerticesDirty();}
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear();
-            foreach(var f in fragments)
-            {
-                float a=f.angle*Mathf.Deg2Rad,h=f.size*.5f;
-                var x=new Vector2(Mathf.Cos(a),Mathf.Sin(a))*h;
-                var y=new Vector2(-x.y,x.x);
-                int i=vh.currentVertCount;
-                vh.AddVert(f.center-x-y,f.tint,Vector2.zero);
-                vh.AddVert(f.center-x+y,f.tint,Vector2.up);
-                vh.AddVert(f.center+x+y,f.tint,Vector2.one);
-                vh.AddVert(f.center+x-y,f.tint,Vector2.right);
-                vh.AddTriangle(i,i+1,i+2);vh.AddTriangle(i,i+2,i+3);
-            }
-        }
-    }
-    public sealed class NestPopScoreGraphic : MaskableGraphic
-    {
-        private readonly List<UIVertex> glyphs=new List<UIVertex>(64);
-        private TextMeshProUGUI source;
-        private string digits;
-        private Color tint,accent;
-        private bool rainbow;
-        private float hue;
-        private Material pulseMaterial;
-        private float lastPulse=-100, lastStrength=-1;
-        public void Pulse(float eventId,float start,float strength)
-        {
-            if(pulseMaterial==null||(lastPulse==eventId&&lastStrength==strength))return;
-            lastPulse=eventId;lastStrength=strength;
-            pulseMaterial.SetFloat("_ScorePulseStart",start);
-            pulseMaterial.SetFloat("_ScorePulseStrength",strength);
-            var rendered=materialForRendering;
-            if(rendered!=pulseMaterial){rendered.SetFloat("_ScorePulseStart",start);rendered.SetFloat("_ScorePulseStrength",strength);}
-            if(Debug.isDebugBuild)Debug.Log("NestPop score pulse: shader="+pulseMaterial.shader.name+", strength="+strength+", start="+start);
-        }
-        protected override void OnDestroy(){if(pulseMaterial!=null)Destroy(pulseMaterial);base.OnDestroy();}
-        public override Texture mainTexture=>source!=null&&source.font!=null?source.font.atlasTexture:Texture2D.whiteTexture;
-        public void Configure(TextMeshProUGUI text,string value,Color face,Color accentColor,bool gradient,float now)
-        {
-            bool changed=source!=text||digits!=value;
-            if(changed)
-            {
-                source=text;digits=value;
-                text.ForceMeshUpdate();
-                glyphs.Clear();
-                var info=text.textInfo.meshInfo[0];
-                var uv0=info.mesh.uv;
-                var uv1=info.mesh.uv2;
-                for(int i=0;i<info.vertexCount;i++)
-                {
-                    var v=UIVertex.simpleVert;
-                    v.position=info.vertices[i];
-                    if(i<uv0.Length)v.uv0=uv0[i];
-                    if(i<uv1.Length)v.uv1=uv1[i];
-                    glyphs.Add(v);
-                }
-                if(pulseMaterial==null)
-                {
-                    var shader=Resources.Load<Shader>("NestPopScorePulse");
-                    if(shader!=null&&shader.isSupported){pulseMaterial=new Material(text.fontSharedMaterial);pulseMaterial.shader=shader;material=pulseMaterial;}
-                    else {material=text.fontSharedMaterial;Debug.LogWarning("NestPop score pulse shader unavailable or unsupported");}
-                }
-                if(canvas!=null)canvas.additionalShaderChannels|=AdditionalCanvasShaderChannels.TexCoord1;
-                SetMaterialDirty();
-            }
-            float nextHue=Mathf.Repeat(now*.35f,1);
-            if(changed||tint!=face||accent!=accentColor||rainbow!=gradient||(gradient&&hue!=nextHue))
-            {
-                tint=face;accent=accentColor;rainbow=gradient;hue=nextHue;SetVerticesDirty();
-            }
-        }
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear();
-            for(int step=8;step>=0;step--)
-            {
-                float depth=step*.5f,light=1-depth*.095f;
-                Color shade=step==0?tint:Color.Lerp(tint,accent,depth*.055f)*light;shade.a=1;
-                Color left=rainbow?Color.HSVToRGB(hue,.65f,light):shade;
-                Color right=rainbow?Color.HSVToRGB(Mathf.Repeat(hue+.22f,1),.65f,light):shade;
-                for(int j=0;j+3<glyphs.Count;j+=4)
-                {
-                    int start=vh.currentVertCount;
-                    for(int k=0;k<4;k++)
-                    {
-                        var v=glyphs[j+k];v.position.y-=depth*.65f;
-                        v.color=k<2?left:right;vh.AddVert(v);
-                    }
-                    vh.AddTriangle(start,start+1,start+2);vh.AddTriangle(start,start+2,start+3);
-                }
-            }
-        }
     }
 }
