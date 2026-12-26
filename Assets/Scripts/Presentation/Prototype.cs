@@ -1116,15 +1116,25 @@ namespace NestPop.Presentation
             float pulse=1+strength*Mathf.Sin(Mathf.PI*t)*(1-.35f*t);
             bool rainbow=!reducedEffects&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&game.Score>0;
             Color tint=rainbow?Color.white:Color.Lerp(Ink,themeCurrent.accent,.65f*Mathf.Sin(Mathf.PI*t));
-            if(!scoreClear&&!reducedEffects&&age<.65f&&scoreAward>0)
+            if(!reducedEffects&&age<.65f&&scoreAward>0)
             {
                 Color halo=themeCurrent.accent;halo.a=.16f*Mathf.Sin(Mathf.PI*t);
                 Fill(new Rect(72,70,216,83),halo,glow);
             }
-            // Diagnostic gameplay score: one stable legacy label, no animated glyph rebuilds.
-            string digits=Number(game.Score);
-            Label(new Rect(14,77,332,73),digits,TextStyle(52,Ink,FontWeight.Black));
-            if(!scoreClear&&age>=0&&age<1.05f&&scoreAward>0)
+            // Match the wordmark extrusion while keeping the score aligned and readable.
+            string digits=Number(DisplayedScore());
+            int size=Mathf.RoundToInt(52*pulse);
+            var face=new Rect(14,77,332,73);
+            for(int step=8;step>=1;step--)
+            {
+                float depth=step*.5f;
+                var side=face;side.y+=depth*.65f;
+                float light=1f-depth*.095f;
+                Color shade=Color.Lerp(tint,themeCurrent.accent,depth*.055f)*light;shade.a=1;
+                if(SdfLabel(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,brightness:light,preciseSize:52,visualScale:pulse)==false)Label(side,digits,TextStyle(size,shade,FontWeight.Black),rainbow:rainbow,rainbowDepth:light);
+            }
+            if(SdfLabel(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow,preciseSize:52,visualScale:pulse)==false)Label(face,digits,TextStyle(size,tint,FontWeight.Black),rainbow:rainbow);
+            if(age>=0&&age<1.05f&&scoreAward>0)
             {
                 float p=Mathf.Clamp01(age/1.05f);
                 float opacity=1-Ease(Mathf.Clamp01((p-.45f)/.55f));
