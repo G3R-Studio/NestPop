@@ -74,56 +74,46 @@ namespace NestPop.OtherGames
                 if(v==0)
                 {
                     result.FirstLayers|=bit;
-                    if((goals[i]&color)==0)result.Unhelpful|=bit;
+                    if((goals[i]&color)==0){result.Unhelpful|=bit;result.Legal=false;}
                 }
                 else if((v|color)==goals[i])result.Clears|=bit;
-                else result.Blocks|=bit;
+                else {result.Blocks|=bit;result.Legal=false;}
             }
             return result;
         }
         private static int Bits(int mask){int count=0;while(mask!=0){mask&=mask-1;count++;}return count;}
-        // Prefer useful and safe moves, but do not alter the rules or rescue a
-        // player after an incorrect placement. Sample entire trays on refill.
+        // Construct a tray by replaying legal placements on a private board.
+        // Cleared cells are excluded from later planned moves because their
+        // next target is random in the live game.
         private void Refill()
         {
-            int shapeCount=sets<2?2:4;
-            int[] colors=new int[3],shapes=new int[3];
-            int best=int.MinValue;
-            for(int attempt=0;attempt<16;attempt++)
+            var simulation=(int[])board.Clone();
+            int reserved=0;
+            for(int slot=0;slot<3;slot++)
             {
-                for(int i=0;i<3;i++){colors[i]=RandomSource.Next(ref rng,3);shapes[i]=RandomSource.Next(ref rng,shapeCount);}
-                int rank=0,playable=0;
-                for(int i=0;i<3;i++)
+                int best=int.MinValue,bc=-1,bs=0,bx=0,by=0,br=0;
+                int shapeCount=sets<3?1:sets<8?2:4;
+                for(int shape=0;shape<shapeCount;shape++)
+                for(int color=0;color<3;color++)
+                for(int r=0;r<(shape==0?1:shape==2?4:2);r++)
+                for(int y=0;y<4;y++)for(int x=0;x<4;x++)
                 {
-                    int quality=BestPlacement(colors[i],shapes[i]);
-                    if(quality>int.MinValue){playable++;rank+=quality;}
+                    var p=Evaluate(simulation,targets,color,shape,x,y,r);
+                    if(!p.Legal||(p.Footprint&reserved)!=0)continue;
+                    int rank=Bits(p.Clears)*20+Bits(p.FirstLayers)*4+RandomSource.Next(ref rng,12);
+                    if(rank>best){best=rank;bc=color;bs=shape;bx=x;by=y;br=r;}
                 }
-                rank+=playable*1000;
-                if(rank>best){best=rank;Array.Copy(colors,trayColors,3);Array.Copy(shapes,trayShapes,3);}
-            }
-            // If all sampled shapes are impossible, allow a useful singleton
-            // when one actually exists. If none exists, normal game-over applies.
-            bool useful=false;
-            for(int i=0;i<3;i++)if(BestPlacement(trayColors[i],trayShapes[i])>=0)useful=true;
-            if(!useful)
-            {
-                int bestColor=-1,value=-1;
-                for(int c=0;c<3;c++){int q=BestPlacement(c,0);if(q>value){value=q;bestColor=c;}}
-                if(bestColor>=0){int slot=RandomSource.Next(ref rng,3);trayColors[slot]=bestColor;trayShapes[slot]=0;}
+                trayColors[slot]=bc;trayShapes[slot]=bs;
+                if(bc<0)continue;
+                var chosen=Evaluate(simulation,targets,bc,bs,bx,by,br);
+                reserved|=chosen.Clears;
+                foreach(var cell in CachedShape(bs,br))
+                {
+                    int i=(by+cell.y)*4+bx+cell.x;
+                    simulation[i]=(chosen.Clears&(1<<i))!=0?0:1<<bc;
+                }
             }
             sets=Counters.Add(sets,1);
-        }
-        private int BestPlacement(int color,int shape)
-        {
-            int best=int.MinValue,rotations=shape==0?1:shape==2?4:2;
-            for(int r=0;r<rotations;r++)for(int y=0;y<4;y++)for(int x=0;x<4;x++)
-            {
-                var preview=Evaluate(board,targets,color,shape,x,y,r);
-                if(!preview.Legal)continue;
-                int value=Bits(preview.Clears)*12+Bits(preview.FirstLayers)*3-Bits(preview.Blocks)*30-Bits(preview.Unhelpful)*12;
-                best=Math.Max(best,value);
-            }
-            return best;
         }
         public bool CanPlace(int slot,int x,int y,int rotation)=>Preview(slot,x,y,rotation).Legal;
         public bool Place(int slot,int x,int y,int rotation)
@@ -135,7 +125,7 @@ namespace NestPop.OtherGames
                 int i=(y+p.y)*4+x+p.x;
                 if(board[i]==0)board[i]=color;
                 else if((board[i]|color)==targets[i]){board[i]=0;targets[i]=Target();cleared++;}
-                else board[i]=-1;
+                else throw new InvalidOperationException("Illegal layer placement");
             }
             score=Counters.Add(score,100*cleared+50*Math.Max(0,cleared-1));trayColors[slot]=-1;
             if(Array.TrueForAll(trayColors,v=>v<0))Refill();return true;
