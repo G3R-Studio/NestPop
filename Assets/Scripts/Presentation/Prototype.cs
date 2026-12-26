@@ -15,7 +15,7 @@ namespace NestPop.Presentation
         private Texture2D LoadBaked(string name,System.Func<Texture2D> fallback)
         {
             var texture=Resources.Load<Texture2D>(BakedFolder+name);
-            if(texture!=null){if(name.StartsWith("shape_",System.StringComparison.Ordinal)){texture.filterMode=FilterMode.Trilinear;texture.mipMapBias=.35f;}borrowedTextures.Add(texture);return texture;}
+            if(texture!=null){borrowedTextures.Add(texture);return texture;}
             return fallback();
         }
         private void ReleaseGenerated(Texture2D texture)
