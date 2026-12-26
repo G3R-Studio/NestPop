@@ -277,15 +277,33 @@ namespace NestPop.Presentation
             {
                 Label(new Rect(0,153,360,44),T("Game modes","Режимы игры"),menuTitle);
                 Card(new Rect(24,204,312,166),Surface);
-                
-                IconLabel(new Rect(32,213,296,30),T("Puzzles","Головоломки"),heading,puzzleIcon,27);
-                Label(new Rect(32,247,296,32),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
-                Label(new Rect(32,277,296,28),T("Clear the board · Fixed pieces","Очисти поле · Фиксированные фигуры"),caption);
+                // Miniature board uses the same baked shape art as gameplay.
+                Rounded(new Rect(36,216,94,94),ButtonColor,.85f,Relief.Recessed);
+                for(int i=0;i<9;i++)
+                {
+                    var cell=new Rect(40+i%3*29,220+i/3*29,27,27);
+                    Rounded(cell,Surface,.85f,Relief.Raised);
+                    if(i==2||i==6)continue;
+                    var shape=i%3==0?Shape.Square:i%3==1?Shape.Triangle:Shape.Diamond;
+                    int outer=i%3+1;
+                    var piece=new Rect(cell.x+1,cell.y+1,25,25);
+                    for(int layer=outer;layer>=0;layer--)
+                        if(layer==outer||i%2==0)Fill(piece,Color.white,sprites[(int)shape,layer]);
+                }
+                Label(new Rect(136,216,188,32),T("Puzzles","Головоломки"),TextStyle(23,Ink,FontWeight.Black));
+                Label(new Rect(136,250,188,22),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
+                Label(new Rect(136,273,188,18),T("Clear the board","Очисти поле"),caption);
+                Label(new Rect(136,291,188,18),T("Fixed pieces","Фиксированные фигуры"),caption);
                 if(Action(new Rect(42,313,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
                 Card(new Rect(24,392,312,150),Surface);
-                
-                IconLabel(new Rect(32,402,296,30),T("Sprint","Спринт")+" "+sprintLevel,heading,boltIcon,27);
-                Label(new Rect(32,439,296,32),Number(SprintGoal)+T(" pts · "," очков · ")+SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
+                // Sprint artwork combines the existing timer icon and game pieces.
+                Rounded(new Rect(36,404,94,77),ButtonColor,.85f,Relief.Recessed);
+                Fill(new Rect(40,444,33,33),Color.white,sprites[(int)Shape.Triangle,2]);
+                Fill(new Rect(94,439,32,32),Color.white,sprites[(int)Shape.Square,1]);
+                AccentIcon(new Rect(59,409,48,48),boltIcon);
+                Label(new Rect(136,402,188,32),T("Sprint","Спринт")+" "+sprintLevel,TextStyle(25,Ink,FontWeight.Black));
+                Label(new Rect(136,437,188,22),Number(SprintGoal)+T(" pts"," очков"),smallCaps);
+                Label(new Rect(136,459,188,22),SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
                 if(Action(new Rect(42,485,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
                 if(BackButton())Navigate(Page.Home);
             }
