@@ -475,7 +475,7 @@ namespace NestPop.Presentation
             UpdateWebResolution();
             if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
             #endif
-            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0)FlushSave();
+            if(saveDue>=0&&Time.unscaledTime>=saveDue&&source<0&&(page!=Page.Play||Time.unscaledTime-moveTime>=1.15f))FlushSave();
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
@@ -971,6 +971,18 @@ namespace NestPop.Presentation
         {
             var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
+        private void FillParticle(Vector2 center,float size,Color color,Texture texture,float angle)
+        {
+            var g=Pool(images,ref imageCursor);
+            if(g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;
+            var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
+            if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;
+            if(tr.pivot!=pivot)tr.pivot=pivot;
+            var pos=new Vector2(center.x,-VisualY(center.y));var dimensions=new Vector2(size,size);
+            if(tr.anchoredPosition!=pos)tr.anchoredPosition=pos;if(tr.sizeDelta!=dimensions)tr.sizeDelta=dimensions;
+            var rotation=Quaternion.Euler(0,0,angle);if(tr.localRotation!=rotation)tr.localRotation=rotation;
+            if(g.texture!=texture)g.texture=texture;var uv=new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
+        }
         private bool SdfLabel(Rect r,string value,TypeStyle style,float alpha=1,float tilt=0,bool rainbow=false,float brightness=1,float preciseSize=0)
         {
             if(!sdfAttempted)
@@ -1222,10 +1234,7 @@ namespace NestPop.Presentation
                 Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
                 Color tint=Color.white;tint.a=fade*.9f;
                 float size=(24+4*(j%3))*(1-.65f*t);
-                Fill(Around(pos,size),tint,sprites[(int)shape,j%4]);
-                var tr=images[imageCursor-1].rectTransform;
-                tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
-                tr.localRotation=Quaternion.Euler(0,0,j*31+(j%2==0?1:-1)*t*100);
+                FillParticle(pos,size,tint,sprites[(int)shape,j%4],j*31+(j%2==0?1:-1)*t*100);
             }
         }
         // All effects use the existing pooled UI graphics; no per-frame particle objects.
@@ -1250,10 +1259,7 @@ namespace NestPop.Presentation
                 float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
                 Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
                 Color tint=rainbow?Colors[j%4]:color;tint.a=fade;
-                Fill(Around(pos,fragmentSize),tint,Texture2D.whiteTexture);
-                var tr=images[imageCursor-1].rectTransform;
-                tr.pivot=new Vector2(.5f,.5f);tr.anchoredPosition=new Vector2(pos.x,-VisualY(pos.y));
-                tr.localRotation=Quaternion.Euler(0,0,j*37+t*150);
+                FillParticle(pos,fragmentSize,tint,Texture2D.whiteTexture,j*37+t*150);
             }
         }
         private void DrawDragTrail(float now)
