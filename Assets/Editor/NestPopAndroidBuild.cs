@@ -68,6 +68,33 @@ namespace NestPop.Editor
             AssetDatabase.SaveAssets();
         }
 
+        private static void PrepareAndroidTextures()
+        {
+            foreach(string path in AssetDatabase.GetAllAssetPaths())
+            {
+                if(!path.EndsWith(".png",System.StringComparison.OrdinalIgnoreCase))continue;
+                bool shape=path.StartsWith("Assets/Resources/NestPopGenerated/shape_");
+                bool gero=path.StartsWith("Assets/Resources/GERO/");
+                bool icons=path=="Assets/Resources/UI/IconsAtlas.png";
+                bool pattern=path=="Assets/Resources/NestPopGenerated/pattern.png";
+                if(!shape&&!gero&&!icons&&!pattern)continue;
+                var importer=AssetImporter.GetAtPath(path) as TextureImporter;
+                if(importer==null)continue;
+                var settings=importer.GetPlatformTextureSettings("Android");
+                var format=pattern?TextureImporterFormat.ASTC_6x6:TextureImporterFormat.ASTC_4x4;
+                if(settings.overridden&&settings.format==format&&settings.compressionQuality==100&&
+                   !settings.crunchedCompression&&settings.maxTextureSize==(shape?512:2048))continue;
+                settings.overridden=true;
+                settings.format=format;
+                settings.maxTextureSize=shape?512:2048;
+                settings.textureCompression=TextureImporterCompression.CompressedHQ;
+                settings.compressionQuality=100;
+                settings.crunchedCompression=false;
+                importer.SetPlatformTextureSettings(settings);
+                importer.SaveAndReimport();
+            }
+        }
+
         private static void PrepareSdfAssets()
         {
             var shader=Shader.Find("TextMeshPro/Distance Field");
@@ -190,6 +217,7 @@ namespace NestPop.Editor
         {
             ValidateReleaseSigning();
             Configure();
+            PrepareAndroidTextures();
             PrepareSdfAssets();
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled && File.Exists(s.path)).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new BuildFailedException("Enable a valid game scene in Build Profiles.");
