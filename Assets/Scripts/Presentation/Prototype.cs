@@ -964,8 +964,17 @@ namespace NestPop.Presentation
                 if(blackFont!=null&&Shader.Find("TextMeshPro/Distance Field")!=null)
                 {
                     sdfBlack=TMP_FontAsset.CreateFontAsset(blackFont,96,9,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,1024,1024);
-                    if(sdfBlack!=null)sdfBlack.TryAddCharacters("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ,.");
+                    if(sdfBlack!=null)
+                    {
+                        bool complete=sdfBlack.TryAddCharacters("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ,.");
+                        var atlas=sdfBlack.atlasTexture;
+                        if(atlas!=null){atlas.filterMode=FilterMode.Bilinear;atlas.wrapMode=TextureWrapMode.Clamp;}
+                        var material=sdfBlack.material;
+                        if(material!=null&&material.HasProperty("_Sharpness"))material.SetFloat("_Sharpness",0f);
+                        Debug.Log($"NestPop SDF: font={blackFont.name}, shader={material?.shader?.name}, atlas={atlas?.width}x{atlas?.height}, glyphsReady={complete}, screen={Screen.width}x{Screen.height}, canvasScale={canvasScale:F2}");
+                    }
                 }
+                if(sdfBlack==null)Debug.LogWarning("NestPop SDF: initialization failed; using Legacy Text. Rubik="+(blackFont!=null)+", distance field shader="+(Shader.Find("TextMeshPro/Distance Field")!=null));
             }
             if(sdfBlack==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
