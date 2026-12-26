@@ -809,6 +809,8 @@ namespace NestPop.Presentation
             root=(RectTransform)pageObject.transform;root.SetParent(obj.transform,false);
             root.anchorMin=root.anchorMax=new Vector2(0,1);root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(360,660);
             pageGroup=pageObject.GetComponent<CanvasGroup>();
+            scoreLayer=CreateAnimationLayer("Score animation canvas",2,0,10,9);
+            motionLayer=CreateAnimationLayer("Piece motion and burst canvas",56,20,1,0);
             var contentCanvas=pageObject.GetComponent<Canvas>();contentCanvas.overrideSorting=true;contentCanvas.sortingOrder=100;
             var dragObject=new GameObject("Nest Pop Drag Overlay",typeof(RectTransform),typeof(Canvas));
             dragRoot=(RectTransform)dragObject.transform;dragRoot.SetParent(obj.transform,false);
@@ -935,8 +937,52 @@ namespace NestPop.Presentation
             r.anchoredPosition=center;r.sizeDelta=new Vector2(size,size);
             g.texture=texture;g.color=color;g.gameObject.SetActive(true);
         }
+        private sealed class AnimationLayer
+        {
+            public RectTransform root;
+            public readonly List<RawImage> images=new List<RawImage>();
+            public readonly List<Image> panels=new List<Image>();
+            public readonly List<Text> texts=new List<Text>();
+            public readonly List<TextMeshProUGUI> sdf=new List<TextMeshProUGUI>();
+            public int imagesUsed,panelsUsed,textsUsed,sdfUsed,order;
+        }
+        private AnimationLayer scoreLayer,motionLayer,activeLayer;
+        private AnimationLayer CreateAnimationLayer(string name,int rawCount,int panelCount,int textCount,int sdfCount)
+        {
+            var o=new GameObject(name,typeof(RectTransform),typeof(Canvas));
+            var tr=(RectTransform)o.transform;tr.SetParent(root,false);tr.anchorMin=tr.anchorMax=tr.pivot=new Vector2(0,1);tr.anchoredPosition=Vector2.zero;tr.sizeDelta=root.sizeDelta;
+            var layer=new AnimationLayer{root=tr};
+            WarmLayer(layer.images,tr,rawCount);WarmLayer(layer.panels,tr,panelCount);WarmLayer(layer.texts,tr,textCount);WarmLayer(layer.sdf,tr,sdfCount);
+            return layer;
+        }
+        private void WarmLayer<T>(List<T> list,RectTransform parent,int count) where T:Graphic
+        {
+            for(int i=0;i<count;i++){var o=new GameObject(typeof(T).Name,typeof(RectTransform));o.SetActive(false);o.transform.SetParent(parent,false);var g=o.AddComponent<T>();g.raycastTarget=false;list.Add(g);}
+        }
+        private void BeginLayer(AnimationLayer layer)
+        {
+            activeLayer=layer;if(layer.root.GetSiblingIndex()!=drawOrder)layer.root.SetSiblingIndex(drawOrder);drawOrder++;
+        }
+        private void ResetLayer(AnimationLayer layer){layer.imagesUsed=layer.panelsUsed=layer.textsUsed=layer.sdfUsed=layer.order=0;}
+        private void RetireLayer<T>(List<T> list,int used) where T:Graphic
+        {for(int i=used;i<list.Count;i++)if(list[i].gameObject.activeSelf)list[i].gameObject.SetActive(false);}
+        private void FinishLayer(AnimationLayer layer)
+        {RetireLayer(layer.images,layer.imagesUsed);RetireLayer(layer.panels,layer.panelsUsed);RetireLayer(layer.texts,layer.textsUsed);RetireLayer(layer.sdf,layer.sdfUsed);}
+        private TGraphic LayerPool<TGraphic>(List<TGraphic> list,ref int cursor) where TGraphic:Graphic
+        {
+            if(cursor==list.Count)WarmLayer(list,activeLayer.root,1);
+            var g=list[cursor++];if(!g.gameObject.activeSelf)g.gameObject.SetActive(true);
+            if(g.transform.GetSiblingIndex()!=activeLayer.order)g.transform.SetSiblingIndex(activeLayer.order);activeLayer.order++;return g;
+        }
         private TGraphic Pool<TGraphic>(List<TGraphic> list,ref int cursor) where TGraphic:Graphic
         {
+            if(activeLayer!=null)
+            {
+                if(typeof(TGraphic)==typeof(RawImage))return (TGraphic)(Graphic)LayerPool(activeLayer.images,ref activeLayer.imagesUsed);
+                if(typeof(TGraphic)==typeof(Image))return (TGraphic)(Graphic)LayerPool(activeLayer.panels,ref activeLayer.panelsUsed);
+                if(typeof(TGraphic)==typeof(Text))return (TGraphic)(Graphic)LayerPool(activeLayer.texts,ref activeLayer.textsUsed);
+                if(typeof(TGraphic)==typeof(TextMeshProUGUI))return (TGraphic)(Graphic)LayerPool(activeLayer.sdf,ref activeLayer.sdfUsed);
+            }
             TGraphic g;
             if(cursor==list.Count)
             {
@@ -1424,6 +1470,7 @@ namespace NestPop.Presentation
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
+            ResetLayer(scoreLayer);ResetLayer(motionLayer);
             if(pageGroup.alpha!=1f)pageGroup.alpha=1f;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
@@ -1442,7 +1489,9 @@ namespace NestPop.Presentation
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Puzzle","Задача")+" "+puzzleLevel:T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
             if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
             if(mode==Mode.Sprint)Label(new Rect(120,39,174,20),T("Goal ","Цель ")+Number(SprintGoal)+" · "+(SprintLimit-sprintMoves)+T(" left"," ост."),TextStyle(12,Muted));
-            DrawScoreFeedback(now);
+            BeginLayer(scoreLayer);
+            UnityEngine.Profiling.Profiler.BeginSample("NestPop.ScoreFeedback");
+            try{DrawScoreFeedback(now);}finally{UnityEngine.Profiling.Profiler.EndSample();activeLayer=null;}
             if(game.Combo>1)
             {
                 int tier=game.Combo>=15?3:game.Combo>=10?2:game.Combo>=5?1:0;
@@ -1486,7 +1535,12 @@ namespace NestPop.Presentation
                     if(f>0)Fill(r,new Color(.47f,.80f,.69f,f*.13f),panel);
                 }
             }
-            if(moveTarget>=0)DrawMotion(BoardRect(moveTarget));
+            if(moveTarget>=0)
+            {
+                BeginLayer(motionLayer);
+                UnityEngine.Profiling.Profiler.BeginSample("NestPop.PieceMotion");
+                try{DrawMotion(BoardRect(moveTarget));}finally{UnityEngine.Profiling.Profiler.EndSample();activeLayer=null;}
+            }
             for(int i=0;i<Game.TraySize;i++)
             {
                 Rect r=TrayRect(i);
@@ -1517,6 +1571,7 @@ namespace NestPop.Presentation
         private int previousPanels,previousSdfTexts,previousTexts,previousButtons;
         private void FinishFrame()
         {
+            FinishLayer(scoreLayer);FinishLayer(motionLayer);
             // Only retire objects that were used by the preceding full draw.
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
             for(int i=panelCursor;i<previousPanels;i++)if(panels[i].gameObject.activeSelf)panels[i].gameObject.SetActive(false);
