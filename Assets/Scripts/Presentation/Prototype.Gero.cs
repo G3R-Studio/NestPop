@@ -229,8 +229,8 @@ namespace NestPop.Presentation
             float now = Time.unscaledTime;
             if(!animateOnly)
             {
-                // The visible seated mascot has priority over the small overlapping button area.
-                var hit=GeroHomeBounds;hit.x+=8f;hit.width-=16f;hit.y+=5f;hit.height-=10f;
+                // The mascot's hit target stops at the Continue button's top edge.
+                var hit=GeroHomeBounds;hit.height=Mathf.Min(hit.height,350f-hit.y);
                 if(!settingsOpen&&Action(hit,"",silent:true,invisible:true))TryGeroTap(now);
                 geroDrawStart=imageCursor;geroDrawOrder=drawOrder;
             }
@@ -238,7 +238,7 @@ namespace NestPop.Presentation
             float tap = GeroTapProgress(now);
             float age = tap * GeroTapMotionDuration;
             float flight = Mathf.Clamp01((age - .10f) / .30f);
-            float bounce = reducedEffects ? 0f : 40f * flight * (1f - flight);
+            float bounce = 40f * flight * (1f - flight);
             float idleTime = geroIdleAt >= 0f ? now - geroIdleAt : now;
             float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * .75f;
             if (!reducedEffects && geroMood == GeroMood.Celebrate) bounce += Mathf.Abs(Mathf.Sin(now * 10f)) * 8f;
@@ -252,7 +252,7 @@ namespace NestPop.Presentation
             bool rigReady = geroRigReady;
             if (rigReady)
             {
-                float motion = reducedEffects ? 0f : 1f;
+                float motion = reducedEffects && tap >= 1f ? 0f : 1f;
                 float greetingAge = now - Mathf.Max(pageEntered, geroGreetingAt);
                 float wave = greetingAge >= 0f && greetingAge < 1.2f ? Mathf.Sin(greetingAge * Mathf.PI / 1.2f) * (35f + 22f * Mathf.Sin(greetingAge * 19f)) : 0f;
                 float pulse = Mathf.Sin(flight * Mathf.PI);
