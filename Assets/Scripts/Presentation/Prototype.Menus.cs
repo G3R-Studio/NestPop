@@ -201,11 +201,11 @@ namespace NestPop.Presentation
             Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
             Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
             Label(new Rect(226,top+132,88,23),T("Language","Язык"),caption);
-            if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные"))))
+            if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные")),flatIcon:sparkleIcon))
             {reducedEffects=!reducedEffects;SaveComfort();}
-            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true)) {ResetCurrentTheme();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true,flatIcon:refreshIcon)) {ResetCurrentTheme();drawingSettings=false;return;}
             if(canRestart&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
-            if(paused&&Action(new Rect(55,top+(canRestart?325:272),250,42),T("Main menu","Главное меню"))) {ExitToHome();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+(canRestart?325:272),250,42),T("Main menu","Главное меню"),flatIcon:homeIcon)) {ExitToHome();drawingSettings=false;return;}
             drawingSettings=false;
         }
         private void DrawMenu()
@@ -237,11 +237,11 @@ namespace NestPop.Presentation
                 
                 IconLabel(new Rect(24,272,312,30),T("Personal best","Личный рекорд"),smallCaps,trophyIcon,24);
                 Label(new Rect(0,302,360,36),Number(best),TextStyle(29,Ink,FontWeight.Medium));
-                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25,flatIcon:puzzleIcon))
+                if(Action(new Rect(42,350,276,60),hasSession?T("Continue","Продолжить"):T("Play","Играть"),true,null,25,flatIcon:playIcon))
                 {if(!tutorialDone)BeginTutorial();else if(hasSession)Navigate(Page.Play);else Restart();return;}
                 DrawGero();
                 if(Action(new Rect(42,424,276,54),T("Game modes","Режимы игры"),false,ButtonColor,21,flatIcon:boltIcon)){Navigate(Page.Modes);return;}
-                if(Action(new Rect(42,491,276,44),T("Other games","Другие игры"),false,ButtonColor,18,flatIcon:puzzleIcon)){Navigate(Page.OtherGames);return;}
+                if(Action(new Rect(42,491,276,44),T("Other games","Другие игры"),false,ButtonColor,18,flatIcon:giftIcon)){Navigate(Page.OtherGames);return;}
                 const float secondaryMenuY=548;
                 if(Action(new Rect(42,secondaryMenuY,134,42),T("Statistics","Статистика"),false,ButtonColor,15,flatIcon:statisticsIcon)){statsReturn=Page.Home;Navigate(Page.Statistics);return;}
                 if(Action(new Rect(184,secondaryMenuY,134,42),T("Achievements","Достижения"),false,ButtonColor,14,flatIcon:medalIcon)){achievementPage=0;Navigate(Page.Achievements);return;}
@@ -304,7 +304,7 @@ namespace NestPop.Presentation
                     int y=174+slot*84;bool achieved=(achievementMask&(1<<i))!=0||progress[i]>=targets[i];
                     Card(new Rect(24,y,312,77),Surface);
                     if(achieved)Label(new Rect(30,y+7,44,55),"✓",TextStyle(25,Accent,true));
-                    else AccentIcon(new Rect(40,y+21,24,24),medalIcon,.75f);
+
                     Label(new Rect(76,y+4,248,27),names[i],TextStyle(18,Ink,true));
                     Label(new Rect(76,y+29,248,22),goals[i]+" · "+Number(achieved?targets[i]:System.Math.Min(progress[i],targets[i]))+"/"+Number(targets[i]),TextStyle(12,Muted));
                     Rounded(new Rect(82,y+59,236,6),new Color(.19f,.11f,.12f,.65f),2f);
