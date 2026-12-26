@@ -53,7 +53,7 @@ namespace NestPop.Presentation
             DrawMenuSparkle(new Vector2(242,397),19,new Color(.83f,.69f,1f,.88f),1.7f);
             DrawMenuSparkle(new Vector2(128,447),10,new Color(.65f,1f,.81f,.70f),3.1f);
             DrawMenuSparkle(new Vector2(230,444),11,new Color(1f,.82f,.42f,.65f),4.3f);
-            Label(new Rect(20,461,320,36),T("The best is yet to come","Дальше — интереснее"),
+            Label(new Rect(20,461,320,36),T("The best is yet to come","Дальше - интереснее"),
                 TextStyle(24,lavender,FontWeight.Black));
             Label(new Rect(25,500,310,25),T("New worlds, new ideas, new games.","Новые миры, новые идеи, новые игры."),
                 TextStyle(13,Muted,FontWeight.Medium));

@@ -13,6 +13,7 @@ namespace NestPop.Presentation
         private Game game;
 #if UNITY_EDITOR
         [SerializeField] private bool logGeneratorTrays;
+        [SerializeField, Tooltip("Enable startup timing and SDF text diagnostics for development builds.")] private bool logUiDiagnostics;
 #endif
         private const string BakedFolder="NestPopGenerated/";
         private readonly HashSet<Texture2D> borrowedTextures=new HashSet<Texture2D>();
@@ -446,7 +447,7 @@ namespace NestPop.Presentation
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(sound)yield return StartCoroutine(PrepareAudio());
 #endif
-            if(Application.isEditor||Debug.isDebugBuild)Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
+            if(logUiDiagnostics&&(Application.isEditor||Debug.isDebugBuild))Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
             while(Time.unscaledTime-pageEntered<minimumStudioSeconds||appPaused)yield return null;
             Navigate(Page.Splash);
             float splashStarted=Time.realtimeSinceStartup;
@@ -479,7 +480,7 @@ namespace NestPop.Presentation
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
             // Prewarm on demand: achievements are optional and should not delay the first menu.
             if(hasSession)yield return StartCoroutine(PrewarmAchievements());
-            if(Application.isEditor||Debug.isDebugBuild)Debug.Log($"NestPop boot: splash work elapsed {Time.realtimeSinceStartup-splashStarted:F3}s");
+            if(logUiDiagnostics&&(Application.isEditor||Debug.isDebugBuild))Debug.Log($"NestPop boot: splash work elapsed {Time.realtimeSinceStartup-splashStarted:F3}s");
             bootReady=true;
             yield return null;
             while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
@@ -1068,7 +1069,7 @@ namespace NestPop.Presentation
             var asset=Resources.Load<TMP_FontAsset>("NestPopSdf/"+weight);
             if(asset==null)asset=CreateGameplayFont(source);
             if(asset==null)Debug.LogError("NestPop SDF unavailable: "+weight+"; legacy fallback active");
-            else Debug.Log("NestPop SDF ready: "+weight+" / "+asset.atlasPopulationMode+" / "+asset.material.shader.name);
+            else if(logUiDiagnostics&&(Application.isEditor||Debug.isDebugBuild))Debug.Log("NestPop SDF ready: "+weight+" / "+asset.atlasPopulationMode+" / "+asset.material.shader.name);
             return asset;
         }
         private TMP_FontAsset CreateGameplayFont(Font sourceFont)
@@ -1691,7 +1692,7 @@ namespace NestPop.Presentation
         private float nextFontDiagnostic;
         private void FinishFrame()
         {
-            if(Time.unscaledTime>=nextFontDiagnostic)
+            if(logUiDiagnostics&&(Application.isEditor||Debug.isDebugBuild)&&Time.unscaledTime>=nextFontDiagnostic)
             {
                 nextFontDiagnostic=Time.unscaledTime+10;
                 int legacy=textCursor+scoreLayer.textsUsed+motionLayer.textsUsed;
