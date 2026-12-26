@@ -302,7 +302,7 @@ namespace NestPop.Presentation
                 Rounded(new Rect(36,352,94,77),ButtonColor,.85f,Relief.Recessed);
                 Fill(new Rect(40,392,33,33),Color.white,sprites[(int)Shape.Triangle,2]);
                 Fill(new Rect(94,387,32,32),Color.white,sprites[(int)Shape.Square,1]);
-                AccentIcon(new Rect(59,357,48,48),boltIcon);
+                Fill(new Rect(59,357,48,48),new Color32(113,235,174,255),boltIcon);
                 Label(new Rect(136,350,188,32),T("Sprint","Спринт")+" "+sprintLevel,TextStyle(25,Ink,FontWeight.Black));
                 Label(new Rect(136,385,188,22),Number(SprintGoal)+T(" pts"," очков"),smallCaps);
                 Label(new Rect(136,407,188,22),SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
