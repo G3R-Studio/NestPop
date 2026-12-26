@@ -276,7 +276,8 @@ namespace NestPop.Presentation
             if(page==Page.Modes)
             {
                 Label(new Rect(0,153,360,44),T("Game modes","Режимы игры"),menuTitle);
-                Card(new Rect(24,204,312,166),Surface);
+                var puzzleCard=new Rect(24,204,312,118);
+                Card(puzzleCard,Surface);
                 // Miniature board uses the same baked shape art as gameplay.
                 Rounded(new Rect(36,216,94,94),ButtonColor,.85f,Relief.Recessed);
                 for(int i=0;i<9;i++)
@@ -294,17 +295,18 @@ namespace NestPop.Presentation
                 Label(new Rect(136,250,188,22),T("Completed: ","Пройдено: ")+Number(dailyWins),smallCaps);
                 Label(new Rect(136,273,188,18),T("Clear the board","Очисти поле"),caption);
                 Label(new Rect(136,291,188,18),T("Fixed pieces","Фиксированные фигуры"),caption);
-                if(Action(new Rect(42,313,276,43),puzzleSession?T("Continue","Продолжить"):T("Start puzzle","Начать"),true))StartChallenge(Mode.Daily);
-                Card(new Rect(24,392,312,150),Surface);
+                if(Action(puzzleCard,"",invisible:true)){StartChallenge(Mode.Daily);return;}
+                var sprintCard=new Rect(24,340,312,106);
+                Card(sprintCard,Surface);
                 // Sprint artwork combines the existing timer icon and game pieces.
-                Rounded(new Rect(36,404,94,77),ButtonColor,.85f,Relief.Recessed);
-                Fill(new Rect(40,444,33,33),Color.white,sprites[(int)Shape.Triangle,2]);
-                Fill(new Rect(94,439,32,32),Color.white,sprites[(int)Shape.Square,1]);
-                AccentIcon(new Rect(59,409,48,48),boltIcon);
-                Label(new Rect(136,402,188,32),T("Sprint","Спринт")+" "+sprintLevel,TextStyle(25,Ink,FontWeight.Black));
-                Label(new Rect(136,437,188,22),Number(SprintGoal)+T(" pts"," очков"),smallCaps);
-                Label(new Rect(136,459,188,22),SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
-                if(Action(new Rect(42,485,276,43),sprintSession?T("Continue sprint","Продолжить спринт"):T("Start sprint","Начать спринт"),true))StartChallenge(Mode.Sprint);
+                Rounded(new Rect(36,352,94,77),ButtonColor,.85f,Relief.Recessed);
+                Fill(new Rect(40,392,33,33),Color.white,sprites[(int)Shape.Triangle,2]);
+                Fill(new Rect(94,387,32,32),Color.white,sprites[(int)Shape.Square,1]);
+                AccentIcon(new Rect(59,357,48,48),boltIcon);
+                Label(new Rect(136,350,188,32),T("Sprint","Спринт")+" "+sprintLevel,TextStyle(25,Ink,FontWeight.Black));
+                Label(new Rect(136,385,188,22),Number(SprintGoal)+T(" pts"," очков"),smallCaps);
+                Label(new Rect(136,407,188,22),SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"),caption);
+                if(Action(sprintCard,"",invisible:true)){StartChallenge(Mode.Sprint);return;}
                 if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
