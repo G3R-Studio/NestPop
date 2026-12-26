@@ -326,13 +326,7 @@ namespace NestPop.Presentation
             ConfigureFramePacing();
             Application.onBeforeRender += RefreshDragBeforeRender;
             russian=PlayerPrefs.GetInt("nestpop.ru",Application.systemLanguage==SystemLanguage.Russian?1:0)!=0;
-            panel=LoadBaked("panel",()=>MakePanel());glow=LoadBaked("glow",MakeGlow);gear=LoadIcon("settings");
-            soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
-            vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
-            trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
-            puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
-            medalIcon=LoadIcon("achievements");statisticsIcon=LoadIcon("target");
-            playIcon=LoadIcon("play");homeIcon=LoadIcon("home");refreshIcon=LoadIcon("refresh");giftIcon=LoadIcon("gift");shareIcon=LoadIcon("share");
+            panel=LoadBaked("panel",()=>MakePanel());glow=LoadBaked("glow",MakeGlow);
             menuGradient=LoadBaked("gradient",MakeMenuGradient);closeIcon=LoadBaked("close",MakeCloseIcon);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
@@ -374,31 +368,57 @@ namespace NestPop.Presentation
         }
         private System.Collections.IEnumerator InitializeGame()
         {
-            // Render the studio wordmark first; prepare its four loader sprites across frames.
+            const float minimumStageSeconds=1f;
+            float studioStarted=Time.realtimeSinceStartup;
+            // Present the studio first, then prepare assets in small frame-sized batches.
             yield return null;
+            gear=LoadIcon("settings");
+            soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
+            yield return null;
+            vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
+            yield return null;
+            trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
+            yield return null;
+            puzzleIcon=LoadIcon("hint");crownIcon=LoadIcon("leaderboards");sparkleIcon=LoadIcon("star");
+            yield return null;
+            medalIcon=LoadIcon("achievements");statisticsIcon=LoadIcon("target");
+            yield return null;
+            playIcon=LoadIcon("play");homeIcon=LoadIcon("home");refreshIcon=LoadIcon("refresh");giftIcon=LoadIcon("gift");shareIcon=LoadIcon("share");
+            yield return null;
+            // The animated NestPop loader needs all four square layers before transition.
             for(int n=0;n<4;n++)
             {
                 sprites[(int)Shape.Square,n]=LoadBaked("shape_"+(int)Shape.Square+"_"+n,()=>MakeShape(Shape.Square,n));
                 yield return null;
             }
-            while(Time.unscaledTime-pageEntered<.85f||appPaused)yield return null;
+            int prepared=0;
+            for(int s=0;s<6;s++)for(int n=0;n<4;n++)
+            {
+                if(s==(int)Shape.Square||prepared>=8)continue;
+                sprites[s,n]=LoadBaked("shape_"+s+"_"+n,()=>MakeShape((Shape)s,n));
+                prepared++;
+                yield return null;
+            }
+            sound=PlayerPrefs.GetInt("nestpop.sound",1)!=0;
+            vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
+            reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(sound)yield return StartCoroutine(PrepareAudio());
+#endif
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
+#endif
+            while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
             Navigate(Page.Splash);
+            float splashStarted=Time.realtimeSinceStartup;
             yield return null;
             yield return StartCoroutine(BuildAtmospherePattern());
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
-                if(s==(int)Shape.Square)continue;
+                if(sprites[s,n]!=null)continue;
                 sprites[s,n]=LoadBaked("shape_"+s+"_"+n,()=>MakeShape((Shape)s,n));
                 yield return null;
             }
-            yield return null;
-            sound=PlayerPrefs.GetInt("nestpop.sound",1)!=0;
-            vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
-            reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
-            // Web browsers require a user gesture before initializing game audio.
-#if !UNITY_WEBGL || UNITY_EDITOR
-            if(sound)yield return StartCoroutine(PrepareAudio());
-#endif
             yield return null;
             long.TryParse(PlayerPrefs.GetString("nestpop.best","0"),out best);
             stats=PlayerStatistics.Load();
@@ -409,18 +429,23 @@ namespace NestPop.Presentation
             if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
             if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
             stats.Save();PlayerPrefs.Save();
+            yield return null;
             dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("nestpop.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("nestpop.sprint.wins",0);
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.sprint.level",1),1,1000000);
             sprintSession=PlayerPrefs.GetInt("nestpop.sprint.active",0)==1;
             LoadThemeProgress(!hasSession);
+            yield return null;
             int unlocked=UnlockedMask();
             achievementMask=PlayerPrefs.GetInt("nestpop.achievement.mask",unlocked)|unlocked;
             // Populate achievement glyphs and UI meshes while the loading screen is still visible.
             // Prewarm on demand: achievements are optional and should not delay the first menu.
             if(hasSession)yield return StartCoroutine(PrewarmAchievements());
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log($"NestPop boot: splash work elapsed {Time.realtimeSinceStartup-splashStarted:F3}s");
+#endif
             bootReady=true;
             yield return null;
-            while(Time.unscaledTime-pageEntered<1.15f||appPaused)yield return null;
+            while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
             Navigate(Page.Home);
             yield return new WaitForEndOfFrame();
 #if UNITY_WEBGL && !UNITY_EDITOR
