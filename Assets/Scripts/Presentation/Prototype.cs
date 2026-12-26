@@ -980,23 +980,29 @@ namespace NestPop.Presentation
             if(sdfBlack==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
             if(g.font!=sdfBlack)g.font=sdfBlack;
-            g.text=value;g.fontSize=preciseSize>0?preciseSize:style.size;g.alignment=TextAlignmentOptions.Center;
-            g.textWrappingMode=TextWrappingModes.NoWrap;g.overflowMode=TextOverflowModes.Overflow;
-            g.richText=false;g.raycastTarget=false;
+            if(g.text!=value)g.text=value;
+            float fontSize=preciseSize>0?preciseSize:style.size;
+            if(g.fontSize!=fontSize)g.fontSize=fontSize;
+            if(g.alignment!=TextAlignmentOptions.Center)g.alignment=TextAlignmentOptions.Center;
+            if(g.textWrappingMode!=TextWrappingModes.NoWrap)g.textWrappingMode=TextWrappingModes.NoWrap;
+            if(g.overflowMode!=TextOverflowModes.Overflow)g.overflowMode=TextOverflowModes.Overflow;
+            if(g.richText)g.richText=false;if(g.raycastTarget)g.raycastTarget=false;
             var color=style.color;color.a*=alpha;
             if(rainbow)
             {
                 float h=Mathf.Repeat(Time.unscaledTime*.35f,1);
                 var a=Color.HSVToRGB(h,.65f,brightness);
                 var b=Color.HSVToRGB(Mathf.Repeat(h+.22f,1),.65f,brightness);
-                g.color=Color.white;g.enableVertexGradient=true;
+                if(g.color!=Color.white)g.color=Color.white;if(!g.enableVertexGradient)g.enableVertexGradient=true;
                 g.colorGradient=new VertexGradient(a,b,a,b);
             }
-            else{g.enableVertexGradient=false;g.color=color;}
-            var tr=g.rectTransform;tr.anchorMin=tr.anchorMax=new Vector2(0,1);tr.pivot=new Vector2(.5f,.5f);
-            tr.localScale=Vector3.one;tr.sizeDelta=new Vector2(r.width,r.height);
-            tr.anchoredPosition=new Vector2(r.center.x,-VisualY(r.center.y));
-            tr.localRotation=Quaternion.Euler(0,0,tilt);lastSdfTransform=tr;
+            else{if(g.enableVertexGradient)g.enableVertexGradient=false;if(g.color!=color)g.color=color;}
+            var tr=g.rectTransform;var anchor=new Vector2(0,1);var pivot=new Vector2(.5f,.5f);
+            if(tr.anchorMin!=anchor)tr.anchorMin=anchor;if(tr.anchorMax!=anchor)tr.anchorMax=anchor;if(tr.pivot!=pivot)tr.pivot=pivot;
+            if(tr.localScale!=Vector3.one)tr.localScale=Vector3.one;
+            var size=new Vector2(r.width,r.height);if(tr.sizeDelta!=size)tr.sizeDelta=size;
+            var position=new Vector2(r.center.x,-VisualY(r.center.y));if(tr.anchoredPosition!=position)tr.anchoredPosition=position;
+            var rotation=Quaternion.Euler(0,0,tilt);if(tr.localRotation!=rotation)tr.localRotation=rotation;lastSdfTransform=tr;
             return true;
         }
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
