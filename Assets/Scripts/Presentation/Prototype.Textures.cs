@@ -156,8 +156,7 @@ namespace NestPop.Presentation
         private void AccentIcon(Rect rect,Texture2D texture,float alpha=1)
         {
             if(texture==null)return;
-            Color color=texture==statisticsIcon?new Color32(116,210,255,255):
-                texture==boltIcon?new Color32(113,235,174,255):
+            Color color=texture==boltIcon?new Color32(113,235,174,255):
                 texture==puzzleIcon?new Color32(199,164,255,255):new Color32(255,209,75,255);
             color.a=alpha;DrawRaisedIcon(rect,color,texture);
         }
