@@ -1173,6 +1173,10 @@ namespace NestPop.Presentation
                 DrawPiece(completed,Around(r.center,BoardCell*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
             }
             float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
+            float p=Ease(burst);
+            Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
+            if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
+            DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
             if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
         }
