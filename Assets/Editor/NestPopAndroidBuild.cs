@@ -74,10 +74,9 @@ namespace NestPop.Editor
             {
                 if(!path.EndsWith(".png",System.StringComparison.OrdinalIgnoreCase))continue;
                 bool shape=path.StartsWith("Assets/Resources/NestPopGenerated/shape_");
-                bool gero=path.StartsWith("Assets/Resources/GERO/");
                 bool icons=path=="Assets/Resources/UI/IconsAtlas.png";
                 bool pattern=path=="Assets/Resources/NestPopGenerated/pattern.png";
-                if(!shape&&!gero&&!icons&&!pattern)continue;
+                if(!shape&&!icons&&!pattern)continue;
                 var importer=AssetImporter.GetAtPath(path) as TextureImporter;
                 if(importer==null)continue;
                 var settings=importer.GetPlatformTextureSettings("Android");

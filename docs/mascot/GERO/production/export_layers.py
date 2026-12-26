@@ -17,9 +17,6 @@ args = parser.parse_args()
 OUT = args.output
 source = ET.parse(HERE / "GERO_Master.svg").getroot()
 groups = {
-    "body": ["body", "horn", "highlight", "belly", "brand-three", "blush-left", "blush-right"],
-    "feet": ["foot-left", "foot-right"],
-    "arms": ["arm-left", "arm-right"],
     "eyes": ["eye-left", "eye-right", "glint-left", "glint-right"],
     "mouth": ["mouth"],
     "rig_body": ["body", "highlight", "belly", "brand-three", "blush-left", "blush-right"],

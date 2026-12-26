@@ -1701,7 +1701,6 @@ namespace NestPop.Presentation
         {
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             Application.onBeforeRender -= RefreshDragBeforeRender;
-            foreach(var texture in geroBakedTextures)if(texture!=null)Destroy(texture);
             
             if(roundedSprite!=null)Destroy(roundedSprite);
             if(raisedSprite!=null)Destroy(raisedSprite);if(recessedSprite!=null)Destroy(recessedSprite);
