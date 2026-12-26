@@ -233,7 +233,7 @@ namespace NestPop.Presentation
             }
             if(page==Page.Home)
             {
-                DrawRaisedIcon(Around(new Vector2(327,28),26),new Color32(222,222,222,255),gear);
+                Fill(Around(new Vector2(327,28),26),new Color32(222,222,222,255),gear);
                 if(Action(new Rect(308,9,38,38),"",invisible:true))Settings();
                 DrawHomeWordmark();
                 
