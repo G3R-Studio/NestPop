@@ -1035,8 +1035,16 @@ namespace NestPop.Presentation
         private void PrepareGameplayFonts()
         {
             if(sdfAttempted)return;sdfAttempted=true;
-            sdfBlack=CreateGameplayFont(blackFont);sdfBold=CreateGameplayFont(boldFont);
-            sdfRegular=CreateGameplayFont(uiFont);sdfMedium=CreateGameplayFont(mediumFont);
+            sdfBlack=LoadGameplayFont("Black",blackFont);sdfBold=LoadGameplayFont("Bold",boldFont);
+            sdfRegular=LoadGameplayFont("Regular",uiFont);sdfMedium=LoadGameplayFont("Medium",mediumFont);
+        }
+        private TMP_FontAsset LoadGameplayFont(string weight,Font source)
+        {
+            var asset=Resources.Load<TMP_FontAsset>("NestPopSdf/"+weight);
+            if(asset==null)asset=CreateGameplayFont(source);
+            if(asset==null)Debug.LogError("NestPop SDF unavailable: "+weight+"; legacy fallback active");
+            else Debug.Log("NestPop SDF ready: "+weight+" / "+asset.atlasPopulationMode+" / "+asset.material.shader.name);
+            return asset;
         }
         private TMP_FontAsset CreateGameplayFont(Font sourceFont)
         {
@@ -1059,6 +1067,7 @@ namespace NestPop.Presentation
         {
             PrepareGameplayFonts();
             var asset=style.weight==FontWeight.Bold?sdfBold:style.weight==FontWeight.Black?sdfBlack:style.weight==FontWeight.Medium?sdfMedium:sdfRegular;
+            if(asset==null)asset=sdfBlack??sdfBold??sdfRegular??sdfMedium;
             if(asset==null)return false;
             var g=Pool(sdfTexts,ref sdfCursor);
             if(g.font!=asset)g.font=asset;
@@ -1595,8 +1604,16 @@ namespace NestPop.Presentation
             FinishFrame();
         }
         private int previousPanels,previousSdfTexts,previousTexts,previousButtons;
+        private float nextFontDiagnostic;
         private void FinishFrame()
         {
+            if(Time.unscaledTime>=nextFontDiagnostic)
+            {
+                nextFontDiagnostic=Time.unscaledTime+10;
+                int legacy=textCursor+scoreLayer.textsUsed+motionLayer.textsUsed;
+                int sdf=sdfCursor+scoreLayer.sdfUsed+motionLayer.sdfUsed;
+                Debug.Log("NestPop text usage: legacy="+legacy+" SDF="+sdf);
+            }
             FinishLayer(scoreLayer);FinishLayer(motionLayer);
             // Only retire objects that were used by the preceding full draw.
             for(int i=imageCursor;i<images.Count;i++)if(images[i].gameObject.activeSelf)images[i].gameObject.SetActive(false);
