@@ -204,7 +204,7 @@ namespace NestPop.Presentation
             if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные")),flatIcon:sparkleIcon))
             {reducedEffects=!reducedEffects;SaveComfort();}
             if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true,flatIcon:refreshIcon)) {ResetCurrentTheme();drawingSettings=false;return;}
-            if(canRestart&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
+            if(canRestart&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"),flatIcon:refreshIcon)) {NewRequest();drawingSettings=false;return;}
             if(paused&&Action(new Rect(55,top+(canRestart?325:272),250,42),T("Main menu","Главное меню"),flatIcon:homeIcon)) {ExitToHome();drawingSettings=false;return;}
             drawingSettings=false;
         }
