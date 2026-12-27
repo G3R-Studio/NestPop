@@ -172,6 +172,7 @@ namespace NestPop.Presentation
 #endif
         private int activeFinger=-1;
         private Vector2 touchOffset;
+        private Vector2 DragLiftOffset()=>touchOffset*(reducedEffects?1f:Ease((Time.unscaledTime-grabTime)/.18f));
         
         private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
@@ -915,7 +916,7 @@ namespace NestPop.Presentation
             }
             if(source<0)return;
             int previousHover=hover;
-            pointer=pos+touchOffset;hover=Hit(pointer,false);
+            pointer=pos+DragLiftOffset();hover=Hit(pointer,false);
             if(!reducedEffects)SampleDragTrail(pointer,Time.unscaledTime);
             if(previousHover!=hover||dragVisual!=Held()||up||!held)redraw=true;
             if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
@@ -953,7 +954,7 @@ namespace NestPop.Presentation
             // Sample the latest pointer for rendering only; release/validation stays in Update.
             Vector2 visual=pointer;
             if(ReadPointer(out var screen,out bool down,out bool held,out bool up,out bool touch)&&held)
-                visual=Logical(screen)+touchOffset;
+                visual=Logical(screen)+DragLiftOffset();
             Vector2 position=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
             if(dragRoot.anchoredPosition!=position)dragRoot.anchoredPosition=position;
             float lift=reducedEffects?1.40f:Mathf.LerpUnclamped(77f/BoardCell,1.40f,Bounce((Time.unscaledTime-grabTime)/.18f));
