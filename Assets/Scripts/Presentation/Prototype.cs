@@ -183,7 +183,7 @@ namespace NestPop.Presentation
             float span=Mathf.Max(1f,dragGrabY-boardBottom);
             float extra=Mathf.Max(0,boardBottom-secondRow-initial);
             float progress=Mathf.Clamp01((dragGrabY-pos.y)/span);
-            float lift=Mathf.Max(0,initial+extra*progress-BoardPitch*.25f);
+            float lift=Mathf.Max(0,initial+extra*progress-BoardPitch*.40f);
             return new Vector2(0,-lift*(reducedEffects?1f:Ease((Time.unscaledTime-grabTime)/.18f)));
         }
         
