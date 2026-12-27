@@ -41,6 +41,31 @@ namespace NestPop.Presentation
         private float geroGreetingAt = -100f;
         private float geroBlinkAt = -100f;
         private float geroIdleAt = -100f;
+        private float geroNextIdleReaction=-1f;
+        private int geroIdleReactionIndex;
+        private static readonly GeroMood[] GeroIdleReactions =
+        {
+            GeroMood.Happy, GeroMood.Surprise, GeroMood.Sleep,
+            GeroMood.Happy, GeroMood.Celebrate
+        };
+        private void UpdateGeroIdleReaction(float now)
+        {
+            if(reducedEffects||settingsOpen||now-pageEntered<2f||GeroTapProgress(now)<1f)
+            {
+                geroNextIdleReaction=now+12f;
+                return;
+            }
+#if UNITY_EDITOR
+            if(geroDebugManualPose||geroDebugVisible){geroNextIdleReaction=now+12f;return;}
+#endif
+            if(geroNextIdleReaction<pageEntered)geroNextIdleReaction=now+12f;
+            if(now<geroNextIdleReaction||geroMood!=GeroMood.Neutral)return;
+            var mood=GeroIdleReactions[geroIdleReactionIndex++%GeroIdleReactions.Length];
+            float duration=mood==GeroMood.Sleep?3.5f:mood==GeroMood.Celebrate?1.2f:1.6f;
+            SetGeroMood(mood,duration);
+            geroNextIdleReaction=now+duration+Random.Range(12f,22f);
+        }
+
         private static readonly string[] GeroLayerNames = { "eyes", "mouth" };
 
         private bool LoadGero()
@@ -83,6 +108,7 @@ namespace NestPop.Presentation
                 geroDrawStart=imageCursor;geroDrawOrder=drawOrder;
             }
             if (now >= geroMoodUntil) geroMood = GeroMood.Neutral;
+            if(!studioBounds.HasValue&&page==Page.Home)UpdateGeroIdleReaction(now);
             float tap = GeroTapProgress(now);
             float age = tap * GeroTapMotionDuration;
             float flight = Mathf.Clamp01((age - .10f) / .30f);
