@@ -911,7 +911,7 @@ namespace NestPop.Presentation
                 if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
                 if(ReturningAt(source))returning=null;
-                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-76):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=new Vector2(0,-76);grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
@@ -956,7 +956,7 @@ namespace NestPop.Presentation
                 visual=Logical(screen)+touchOffset;
             Vector2 position=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
             if(dragRoot.anchoredPosition!=position)dragRoot.anchoredPosition=position;
-            float lift=reducedEffects?1.18f:Mathf.LerpUnclamped(77f/BoardCell,1.18f,Bounce((Time.unscaledTime-grabTime)/.18f));
+            float lift=reducedEffects?1.40f:Mathf.LerpUnclamped(77f/BoardCell,1.40f,Bounce((Time.unscaledTime-grabTime)/.18f));
             Vector3 visualScale=Vector3.one*(canvasScale*lift);
             if(dragRoot.localScale!=visualScale)dragRoot.localScale=visualScale;
             if(dragVisual==p)return;
@@ -1284,7 +1284,7 @@ namespace NestPop.Presentation
             if(!ReturningNow()){returning=null;return;}
             float t=Mathf.Clamp01((Time.unscaledTime-returnTime)/ReturnDuration);
             var target=TrayRect(returnSlot).center;
-            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell*1.18f,77,Ease(t))));
+            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell*1.40f,77,Ease(t))));
         }
         private void ResetFeel()
         {
@@ -1340,7 +1340,7 @@ namespace NestPop.Presentation
             {
                 float t=Mathf.Clamp01(age/MoveDuration),travel=Ease(t);
                 DrawPiece(destinationBefore,r);
-                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),BoardCell*Mathf.Lerp(1.18f,1f,travel)));
+                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),BoardCell*Mathf.Lerp(1.40f,1f,travel)));
                 return;
             }
             float elapsed=age-MoveDuration;
