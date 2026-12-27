@@ -602,6 +602,7 @@ namespace NestPop.Presentation
             themeTarget=DesiredGameplayTheme();
             themeCurrent=themeFrom=GameplayPalettes[themeTarget];
             themeChangedAt=-10;
+            if(trayTime>Time.unscaledTime)trayTime=Time.unscaledTime;
             RefreshBackground();
             redraw=true;
         }
@@ -637,6 +638,8 @@ namespace NestPop.Presentation
         {
             if(game==null)return;
             themeResetSets=MatchSets;
+            // Manual reset never hides or respawns an existing tray.
+            if(trayTime>Time.unscaledTime)trayTime=Time.unscaledTime-TrayEnterDuration-.12f;
             SaveThemeProgress();
             PlayerPrefs.Save();
             CloseSettings();
@@ -724,6 +727,7 @@ namespace NestPop.Presentation
         }
         private int Hit(Vector2 p,bool tray)
         {
+            if(tray&&Time.unscaledTime<trayTime)return -1;
             for(int i=0;i<(tray?Game.TraySize:Game.BoardSize);i++)
                 if((tray?TrayRect(i):BoardRect(i)).Contains(p)) return i;
             return -1;
@@ -752,7 +756,13 @@ namespace NestPop.Presentation
                 clearCombo=game.Combo;
                 if(gain>0){scoreFrom=visibleScore;scoreTo=game.Score;scoreTime=moveTime;scoreAward=gain;scoreClear=completed!=null;}
                 if(completed!=null&&game.Combo>1)comboCelebrateAt=moveTime;
-                if(refill)trayTime=Time.unscaledTime;
+                if(refill)
+                 {
+                     float now=Time.unscaledTime;
+                     bool changingTheme=!over&&!InLesson&&DesiredGameplayTheme()!=themeTarget;
+                     if(changingTheme)TickTheme(now);
+                     trayTime=changingTheme&&!reducedEffects?themeChangedAt+ThemeTransitionDuration:now;
+                 }
 #if UNITY_EDITOR
                 if(refill&&logGeneratorTrays&&!InLesson&&mode==Mode.Classic)
                     Debug.Log("[NestPop Generator] "+game.LastGeneration);
@@ -1662,6 +1672,7 @@ namespace NestPop.Presentation
             }
             for(int i=0;i<Game.TraySize;i++)
             {
+                if(now<trayTime)continue;
                 Rect r=TrayRect(i);
                 float appear=reducedEffects?1f:Mathf.Clamp01((now-trayTime-i*.06f)/TrayEnterDuration);
                 if(source!=i&&!ReturningAt(i))
