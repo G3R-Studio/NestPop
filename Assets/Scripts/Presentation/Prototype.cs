@@ -917,7 +917,7 @@ namespace NestPop.Presentation
                 if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
                 if(ReturningAt(source))returning=null;
-                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=new Vector2(0,-130);grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=new Vector2(0,-(130f+BoardPitch));grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
