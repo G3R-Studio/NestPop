@@ -23,7 +23,10 @@ namespace NestPop.Presentation
             audioSource=gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake=false;
             audioSource.spatialBlend=0;
-            audioSource.pitch=1f;
+            audioSource.pitch=.94f;
+            var lowPass=gameObject.AddComponent<AudioLowPassFilter>();
+            lowPass.cutoffFrequency=4800f;
+            lowPass.lowpassResonanceQ=1f;
             pickClip=LoadSound("hover/hover_01");yield return null;
             placeClip=LoadSound("drop/drop_01");yield return null;
             returnClip=LoadSound("cancel/cancel_01");yield return null;
@@ -36,7 +39,7 @@ namespace NestPop.Presentation
         private void Play(AudioClip clip)
         {
             if(!sound||appPaused||audioSource==null||clip==null)return;
-            float volume=clip==buttonClip?.32f:clip==pickClip?.38f:clip==returnClip?.35f:clip==clearClip?.75f:clip==mergeClip?.65f:clip==geroClip?.5f:.55f;
+            float volume=clip==buttonClip?.20f:clip==pickClip?.23f:clip==returnClip?.21f:clip==clearClip?.42f:clip==mergeClip?.36f:clip==geroClip?.28f:.32f;
             audioSource.PlayOneShot(clip,volume);
         }
     }
