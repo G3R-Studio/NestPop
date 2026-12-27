@@ -768,6 +768,11 @@ namespace NestPop.Presentation
                 if(refill&&logGeneratorTrays&&!InLesson&&mode==Mode.Classic)
                     Debug.Log("[NestPop Generator] "+game.LastGeneration);
 #endif
+                if(ShowPlayGero)
+                {
+                    if(completed!=null)SetGeroMood(game.Combo>1?GeroMood.Celebrate:GeroMood.Happy,game.Combo>1?1.2f:.9f);
+                    else if(before!=null)SetGeroMood(GeroMood.Happy,.65f);
+                }
                 Play(completed!=null?clearClip:before!=null?(result.Outer-result.Inner>=2?mergeThirdClip:mergeClip):placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
@@ -779,7 +784,7 @@ namespace NestPop.Presentation
                 }
                 if(!InLesson)
                 {
-                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;}best=System.Math.Max(best,game.Score);}
+                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;if(ShowPlayGero)SetGeroMood(GeroMood.Celebrate,1.5f);}best=System.Math.Max(best,game.Score);}
                     else if(mode==Mode.Daily)
                     {
                         if(game.DailySolved&&dailyWins==puzzleLevel-1&&dailyWins<int.MaxValue-1)dailyWins++;
@@ -1462,6 +1467,7 @@ namespace NestPop.Presentation
             settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
             confirmNewOpen=confirmFromSettings=false;
             geroDrawStart=-1;
+            if(page==Page.Play||next==Page.Play){geroMood=GeroMood.Neutral;geroMoodUntil=0;geroTapAt=-100f;}
             
             redraw=true;
             source=hover=activeFinger=-1;ResetFeel();page=next;nextAtmosphereFrame=0;pageEntered=Time.unscaledTime;pageRevision++;clickedButton=-1;
@@ -1580,7 +1586,7 @@ namespace NestPop.Presentation
             bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||(InLesson&&!reducedEffects)));
             bool geroTapActive=page==Page.Home&&!settingsOpen&&GeroTapProgress(now)<1f;
-            bool geroFrame=page==Page.Home&&!settingsOpen&&!reducedEffects;
+            bool geroFrame=(page==Page.Home||ShowPlayGero)&&!settingsOpen&&!reducedEffects;
             animating |= geroTapActive;
             bool scoreRainbowActive=page==Page.Play&&mode==Mode.Classic&&!InLesson&&recordCelebrated&&!reducedEffects&&game.Score>0;
             bool menuTick=(!reducedEffects&&(page==Page.Modes||page==Page.Home||page==Page.End||page==Page.Statistics||page==Page.Achievements||page==Page.OtherGames))&&now>=nextMenuFrame;
@@ -1594,7 +1600,7 @@ namespace NestPop.Presentation
             if(!redraw&&!layoutChanged&&!clicked&&!animating&&!wasAnimating&&!menuTick)
             {
                 if(geroFrame)RefreshGeroOnly();
-                else if(page==Page.Home&&geroMood!=GeroMood.Neutral&&now>=geroMoodUntil)redraw=true;
+                else if((page==Page.Home||ShowPlayGero)&&geroMood!=GeroMood.Neutral&&now>=geroMoodUntil)redraw=true;
                 return;
             }
             geroDrawStart=-1;
@@ -1619,6 +1625,7 @@ namespace NestPop.Presentation
             if(mode!=Mode.Classic)Label(new Rect(126,14,164,30),mode==Mode.Daily?T("Puzzle","Задача")+" "+puzzleLevel:T("Sprint","Спринт")+" "+sprintLevel,TextStyle(20,Ink,true));
             if(mode==Mode.Daily)Label(new Rect(120,39,174,20),T("Clear the board","Очисти поле"),TextStyle(12,Muted));
             if(mode==Mode.Sprint)Label(new Rect(120,39,174,20),T("Goal ","Цель ")+Number(SprintGoal)+" · "+(SprintLimit-sprintMoves)+T(" left"," ост."),TextStyle(12,Muted));
+            if(ShowPlayGero)DrawPlayGero();
             BeginLayer(scoreLayer);
             UnityEngine.Profiling.Profiler.BeginSample("NestPop.ScoreFeedback");
             try{DrawScoreFeedback(now);}finally{UnityEngine.Profiling.Profiler.EndSample();activeLayer=null;}

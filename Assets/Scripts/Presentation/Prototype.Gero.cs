@@ -13,7 +13,8 @@ namespace NestPop.Presentation
             if(geroDrawStart<0){redraw=true;return;}
             int previousCursor=imageCursor,previousOrder=drawOrder;
             imageCursor=geroDrawStart;drawOrder=geroDrawOrder;
-            DrawGero(true);
+            if(page==Page.Play)DrawGero(true,GeroPlayBounds);
+            else DrawGero(true);
             imageCursor=previousCursor;drawOrder=previousOrder;
         }
         private enum GeroMood { Neutral, Happy, Sad, Surprise, Celebrate, Sleep }
@@ -94,6 +95,14 @@ namespace NestPop.Presentation
         {
             // Same original textures, soft mesh and seated pose as the home mascot.
             DrawGero(false, new Rect(135,207,90,90));
+        }
+        private static readonly Rect GeroPlayBounds = new Rect(132,-7,96,96);
+        private bool ShowPlayGero=>page==Page.Play&&mode==Mode.Classic&&!InLesson;
+        private void DrawPlayGero()
+        {
+            if(!LoadGero())return;
+            geroDrawStart=imageCursor;geroDrawOrder=drawOrder;
+            DrawGero(false,GeroPlayBounds);
         }
         private static readonly Rect GeroHomeBounds = new Rect(240, 289, 76, 76);
 
