@@ -36,7 +36,6 @@ namespace NestPop.Presentation
         {
             if (GeroTapProgress(now) < 1f) return false;
             geroTapAt = now;
-            Play(geroClip);
             SetGeroMood(GeroMood.Happy, GeroTapReactionDuration);
             return true;
         }
