@@ -1726,9 +1726,6 @@ namespace NestPop.Presentation
             ReleaseGenerated(glow);
             foreach(var t in sprites)ReleaseGenerated(t);
             if(audioSource!=null)audioSource.Stop();
-            foreach(var clip in new[]{pickClip,placeClip,clearClip,returnClip,buttonClip})if(clip!=null)Destroy(clip);
-            if(mergeClip!=null)Destroy(mergeClip);
-            if(mergeThirdClip!=null)Destroy(mergeThirdClip);
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
