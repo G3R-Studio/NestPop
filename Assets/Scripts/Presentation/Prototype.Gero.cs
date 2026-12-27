@@ -96,7 +96,7 @@ namespace NestPop.Presentation
             // Same original textures, soft mesh and seated pose as the home mascot.
             DrawGero(false, new Rect(135,207,90,90));
         }
-        private static readonly Rect GeroPlayBounds = new Rect(132,-7,96,96);
+        private static readonly Rect GeroPlayBounds = new Rect(150,0,60,60);
         private bool ShowPlayGero=>page==Page.Play&&mode==Mode.Classic&&!InLesson;
         private void DrawPlayGero()
         {
