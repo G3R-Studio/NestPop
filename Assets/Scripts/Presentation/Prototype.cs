@@ -911,7 +911,7 @@ namespace NestPop.Presentation
                 if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
                 if(ReturningAt(source))returning=null;
-                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-38):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;touchOffset=touch?new Vector2(0,-76):Vector2.zero;grabTime=Time.unscaledTime;trailCount=0;trailSampleAt=-10;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
@@ -956,7 +956,7 @@ namespace NestPop.Presentation
                 visual=Logical(screen)+touchOffset;
             Vector2 position=root.anchoredPosition+new Vector2(visual.x,-VisualY(visual.y))*canvasScale;
             if(dragRoot.anchoredPosition!=position)dragRoot.anchoredPosition=position;
-            float lift=reducedEffects?1f:1+.09f*Bounce((Time.unscaledTime-grabTime)/.16f);
+            float lift=reducedEffects?1.18f:Mathf.LerpUnclamped(77f/BoardCell,1.18f,Bounce((Time.unscaledTime-grabTime)/.18f));
             Vector3 visualScale=Vector3.one*(canvasScale*lift);
             if(dragRoot.localScale!=visualScale)dragRoot.localScale=visualScale;
             if(dragVisual==p)return;
@@ -965,7 +965,7 @@ namespace NestPop.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:p.Shape==Shape.Star?outer*(1-Mathf.Cos(Mathf.PI/5))*.5f:0;
             Vector2 center=new Vector2(0,-offset*side/2);
             int k=0;
-            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+Vector2.down*2.5f,side,new Color(.10f,.15f,.25f,.40f));
+            for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center+new Vector2(2f,-4f),side,new Color(.10f,.15f,.25f,.40f));
             for(int n=p.Outer;n>=p.Inner;n--)SetDragLayer(k++,sprites[(int)p.Shape,n],center,side,Color.white);
             for(;k<dragImages.Length;k++)dragImages[k].gameObject.SetActive(false);
         }
@@ -1249,7 +1249,7 @@ namespace NestPop.Presentation
             if(flat)Fill(iconRect,style.color,icon);else AccentIcon(iconRect,icon);
             Label(new Rect(x+size+gap,r.y,width,r.height),value,style);
         }
-        private void DrawPiece(Piece p,Rect r,float alpha=1)
+        private void DrawPiece(Piece p,Rect r,float alpha=1,bool trayShadow=false)
         {
             if(p==null)return;
             float side=Mathf.Min(r.width,r.height)*0.98f;
@@ -1261,7 +1261,7 @@ namespace NestPop.Presentation
             var rect=new Rect(r.center.x-side/2,r.center.y-side/2+offset*side/2f,side,side);
             for(int n=p.Outer;n>=p.Inner;n--)
             {
-                var shadow=rect;shadow.y+=2.5f;
+                var shadow=rect;shadow.x+=trayShadow?2f:0f;shadow.y+=trayShadow?4f:2.5f;
                 Fill(shadow,new Color(.10f,.15f,.25f,.40f*alpha),sprites[(int)p.Shape,n]);
             }
             for(int n=p.Outer;n>=p.Inner;n--)
@@ -1284,7 +1284,7 @@ namespace NestPop.Presentation
             if(!ReturningNow()){returning=null;return;}
             float t=Mathf.Clamp01((Time.unscaledTime-returnTime)/ReturnDuration);
             var target=TrayRect(returnSlot).center;
-            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell,77,Ease(t))*(1+.08f*(1-t))));
+            DrawPiece(returning,Around(Vector2.Lerp(returnStart,target,Ease(t)),Mathf.Lerp(BoardCell*1.18f,77,Ease(t))));
         }
         private void ResetFeel()
         {
@@ -1340,7 +1340,7 @@ namespace NestPop.Presentation
             {
                 float t=Mathf.Clamp01(age/MoveDuration),travel=Ease(t);
                 DrawPiece(destinationBefore,r);
-                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),BoardCell*(1+.08f*(1-t))));
+                DrawPiece(moving,Around(Vector2.Lerp(moveStart,r.center,travel),BoardCell*Mathf.Lerp(1.18f,1f,travel)));
                 return;
             }
             float elapsed=age-MoveDuration;
@@ -1678,7 +1678,7 @@ namespace NestPop.Presentation
                 if(source!=i&&!ReturningAt(i))
                 {
                     Vector2 center=r.center+new Vector2(0,20*(1-Ease(appear)));
-                    DrawPiece(game.Tray(i),Around(center,77*(.60f+.40f*Bounce(appear))),Ease(appear));
+                    DrawPiece(game.Tray(i),Around(center,77*(.60f+.40f*Bounce(appear))),Ease(appear),trayShadow:true);
                 }
             }
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);
