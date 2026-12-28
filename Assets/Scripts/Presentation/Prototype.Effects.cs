@@ -22,7 +22,7 @@ namespace NestPop.Presentation
             if(trayShadow&&!reducedEffects&&glow!=null)
             {
                 float width=side*outer*.88f;
-                Fill(new Rect(r.center.x-width*.5f,r.center.y+side*outer*.39f,width,width*.20f),new Color(.06f,.04f,.12f,.30f*alpha),glow);
+                Fill(new Rect(r.center.x-width*.5f,r.center.y+side*outer*.39f,width,width*.25f),new Color(.06f,.04f,.12f,.46f*alpha),glow);
             }
             for(int n=p.Outer;n>=p.Inner;n--)
             {
@@ -189,7 +189,7 @@ namespace NestPop.Presentation
             float fragmentSize=Mathf.Max(1,size*(1-.48f*t));
             for(int j=0;j<count;j++)
             {
-                float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
+                float angle=j*2.399963f+.42f*Mathf.Sin(j*12.9898f),dist=reach*(.30f+.65f*(.5f+.5f*Mathf.Sin(j*78.233f+1.7f)))*p;
                 Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
                 Color tint=Color.Lerp(rainbow?Colors[j%4]:color,Color.white,j%3==0?.78f:.35f);tint.a=fade;
                 float spark=fragmentSize*(.85f+.25f*(j%4));
@@ -201,6 +201,13 @@ namespace NestPop.Presentation
                     FillParticle(back,spark*.65f,trail,glow,0);
                     Color shine=Color.Lerp(tint,Color.white,.65f);shine.a=fade;
                     FillParticle(pos,spark*.48f,shine,Texture2D.whiteTexture,45);
+                    if(t<.48f)
+                    {
+                        shine.a*=1-t/.48f;
+                        float ray=spark*1.35f;
+                        Fill(new Rect(pos.x-ray*.5f,pos.y-.65f,ray,1.3f),shine,Texture2D.whiteTexture);
+                        Fill(new Rect(pos.x-.65f,pos.y-ray*.5f,1.3f,ray),shine,Texture2D.whiteTexture);
+                    }
                 }
             }
         }

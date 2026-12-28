@@ -200,7 +200,7 @@ namespace NestPop.Presentation
                     float edge=Mathf.Exp(-Mathf.Max(0,distance)/3.2f);
                     if(relief<0)
                         value=.94f-edge*(.07f+.22f*Mathf.Max(0,light))+
-                            edge*.10f*Mathf.Max(0,-light)-.10f*Mathf.Exp(-Mathf.Max(0,32-py)/8f)+.04f*(1-(py+32)/64f);
+                            edge*.15f*Mathf.Max(0,-light)-.10f*Mathf.Exp(-Mathf.Max(0,32-py)/8f)+.04f*(1-(py+32)/64f);
                     else
                         value=.96f+edge*(.035f*light-.015f);
                 }

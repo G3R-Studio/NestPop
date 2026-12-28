@@ -315,16 +315,16 @@ namespace NestPop.Presentation
         private Texture2D GetSmoothButtonFace(int bucket)
         {
             if(smoothButtonFaces.TryGetValue(bucket,out var tex))return tex;
-            const int h=48;int w=24*bucket;
+            const int h=96;int w=48*bucket;
             tex=new Texture2D(w,h,TextureFormat.RGBA32,false);
             tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;
             var pixels=new Color[w*h];
-            const float radius=10f;
+            const float radius=20f;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
                 float dx=Mathf.Max(Mathf.Abs(x+.5f-w*.5f)-(w*.5f-radius),0);
                 float dy=Mathf.Max(Mathf.Abs(y+.5f-h*.5f)-(h*.5f-radius),0);
-                float a=Mathf.Clamp01(radius+.5f-Mathf.Sqrt(dx*dx+dy*dy));
+                float a=Mathf.Clamp01((radius+1f-Mathf.Sqrt(dx*dx+dy*dy))*.5f);
                 float v=Mathf.Lerp(.82f,1f,Mathf.SmoothStep(0,1,y/(float)(h-1)));
                 pixels[y*w+x]=new Color(v,v,v,a);
             }
