@@ -106,6 +106,16 @@ namespace NestPop.Presentation
             float age = tap * GeroTapMotionDuration;
             float flight = Mathf.Clamp01((age - .10f) / .30f);
             float bounce = 40f * flight * (1f - flight);
+            float greetingAge = GeroGreetingAge(now);
+            float greetingJump = 0f, greetingSquash = 0f;
+            if (!reducedEffects && greetingAge >= 0f && greetingAge < GeroGreetingDuration)
+            {
+                float j = Mathf.Clamp01((greetingAge-.12f)/.38f);
+                greetingJump = Mathf.Sin(j*Mathf.PI);
+                bounce += 14f*greetingJump;
+                if(greetingAge<.12f) greetingSquash = Mathf.Sin(greetingAge/.12f*Mathf.PI);
+                else if(greetingAge>=.50f && greetingAge<.65f) greetingSquash = Mathf.Sin((greetingAge-.50f)/.15f*Mathf.PI);
+            }
             float idleTime = geroIdleAt >= 0f ? now - geroIdleAt : now;
             float breath = reducedEffects ? 0f : Mathf.Sin(idleTime * 1.8f) * .75f;
             if (!reducedEffects && geroMood == GeroMood.Celebrate) bounce += Mathf.Abs(Mathf.Sin(now * 10f)) * 8f;
@@ -118,7 +128,6 @@ namespace NestPop.Presentation
             bounds.y -= breath * sizeScale * seatAnchor;
             {
                 float motion = reducedEffects && tap >= 1f ? 0f : 1f;
-                float greetingAge = GeroGreetingAge(now);
                 // Raise the arm once, wave gently around the raised pose, then lower it.
                 float wave = 0f;
                 if (greetingAge >= 0f && greetingAge < GeroGreetingDuration)
@@ -128,7 +137,7 @@ namespace NestPop.Presentation
                     float lower = 1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((t-.76f)/.24f));
                     float w = Mathf.Clamp01((t-.24f)/.52f);
                     float gesture = Mathf.Sin(w*Mathf.PI*4f)*Mathf.Sin(w*Mathf.PI);
-                    wave = lift*lower*(60f+10f*gesture);
+                    wave = lift*lower*(105f+24f*gesture);
                 }
                 float pulse = Mathf.Sin(flight * Mathf.PI);
                 float anticipation = age < .10f ? Mathf.Sin(age / .10f * Mathf.PI) : 0f;
@@ -139,7 +148,7 @@ namespace NestPop.Presentation
                 if (geroMood == GeroMood.Happy && tap < 1f) happy *= Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f));
                 float surprise = geroMood == GeroMood.Surprise ? 1f : 0f;
                 float sleep = geroMood == GeroMood.Sleep ? 1f : 0f;
-                float stretch = motion * (-.10f * anticipation - .12f * landing + .10f * pulse + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
+                float stretch = motion * (-.10f * anticipation - .12f * landing + .10f * pulse + .07f*greetingJump - .09f*greetingSquash + .035f * joy + .07f * surprise - .035f * sad - .025f * sleep);
                 float oldBottom = bounds.y + bounds.height * seatAnchor;
                 float oldCenter = bounds.center.x;
                 bounds.height *= 1f + stretch;
@@ -149,7 +158,7 @@ namespace NestPop.Presentation
                 float sway = Mathf.Sin(now * 1.8f);
                 // Bend each limb along its length, keeping the root inside the body.
                 float leftLift = Mathf.Clamp(1.5f * sway + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 68f);
-                float rightLift = Mathf.Clamp(1.5f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, 75f);
+                float rightLift = Mathf.Clamp(1.5f * sway + wave + 22f * pulse + 28f * happy + 35f * Mathf.Max(0f, joy) - 8f * sad, -5f, wave>0f?135f:75f);
                 float crestBend = motion * (4f * Mathf.Sin(now * 2.4f - .8f)
                     + 12f * Mathf.Sin(tap * Mathf.PI * 2f - .5f) * (1f - tap) * Mathf.SmoothStep(0f,1f,Mathf.Clamp01(tap*5f))
                     + 9f * Mathf.Sin(now * 10f - 1f) * (geroMood == GeroMood.Celebrate ? 1f : 0f));
