@@ -283,9 +283,7 @@ namespace NestPop.Presentation
             Label(new Rect(62,top+15,236,42),T("Settings","Настройки"),menuTitle);
             if(Action(new Rect(289,top+12,34,34),"",false,popupButton,icon:closeIcon)){CloseSettings();drawingSettings=false;return;}
             if(Action(new Rect(44,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
-            {sound=!sound;if(!sound){if(audioSource!=null)audioSource.Stop();}else {
-                if(audioSource==null)BuildAudio();
-                Play(buttonClip);}PlayerPrefs.SetInt("nestpop.sound",sound?1:0);PlayerPrefs.Save();}
+            {ToggleSound();}
             if(Action(new Rect(116,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
             {vibration=!vibration;PlayerPrefs.SetInt("nestpop.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
             if(Action(new Rect(188,top+72,56,56),"",music,null,icon:music?musicOnIcon:musicOffIcon,silent:true))

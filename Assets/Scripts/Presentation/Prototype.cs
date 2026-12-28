@@ -212,8 +212,11 @@ namespace NestPop.Presentation
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
         private AudioSource audioSource;
         private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
-        private AudioClip mergeClip, mergeThirdClip;
+        private AudioClip mergeClip;
         private bool appPaused;
+        private bool lifecycleSuspended;
+        private bool AppInactive=>appPaused||!Application.isFocused;
+        private bool GameplayActive=>bootReady&&!AppInactive&&!settingsOpen&&page==Page.Play&&!over&&!InLesson;
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
         private bool sound = true, vibration = true;
@@ -511,9 +514,11 @@ namespace NestPop.Presentation
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
-            if(appPaused)return;
+            if(AppInactive)return;
             if(BackPressed()){HandleBack();return;}
-            if(page==Page.Play&&mode==Mode.Sprint&&!over&&!InLesson&&!appPaused&&!settingsOpen)
+            if(GameplayActive&&mode!=Mode.Classic)
+                challengeSummary.seconds+=mode==Mode.Sprint?Mathf.Min(sprintSeconds,Time.unscaledDeltaTime):Time.unscaledDeltaTime;
+            if(GameplayActive&&mode==Mode.Sprint)
             {
                 int previous=Mathf.CeilToInt(sprintSeconds);
                 sprintSeconds=Mathf.Max(0,sprintSeconds-Time.unscaledDeltaTime);
@@ -526,10 +531,9 @@ namespace NestPop.Presentation
                 }
                 if(sprintSaveClock>=5f&&source<0){sprintSaveClock=0;Persist(false);}
             }
-            if(page==Page.Play&&!InLesson&&!over&&!appPaused&&!settingsOpen&&mode!=Mode.Classic)challengeSummary.seconds+=Time.unscaledDeltaTime;
-            if(page==Page.NestXO){TickNestXO();return;}
+            if(page==Page.NestXO){if(!settingsOpen)TickNestXO();return;}
             if(!settingsOpen)HandleCanvasInput();
-            if(page==Page.Play && mode==Mode.Classic && !InLesson && !over && !settingsOpen && stats!=null)
+            if(GameplayActive && mode==Mode.Classic && stats!=null)
             {
                 stats.Tick(Time.unscaledDeltaTime);
                 checkpoint+=Time.unscaledDeltaTime;
@@ -783,7 +787,7 @@ namespace NestPop.Presentation
                     if(completed!=null)SetGeroMood(game.Combo>1?GeroMood.Celebrate:GeroMood.Happy,game.Combo>1?1.2f:.9f);
                     else if(before!=null)SetGeroMood(GeroMood.Happy,.65f);
                 }
-                Play(completed!=null?clearClip:before!=null?(result.Outer-result.Inner>=2?mergeThirdClip:mergeClip):placeClip);
+                Play(completed!=null?clearClip:before!=null?mergeClip:placeClip);
                 if(completed==null&&vibration)ShortHaptic(false);
                 if(completed!=null)
                 {
@@ -1728,10 +1732,29 @@ namespace NestPop.Presentation
             ReleaseGenerated(panel);
             ReleaseGenerated(glow);
             foreach(var t in sprites)ReleaseGenerated(t);
-            if(audioSource!=null)audioSource.Stop();
+            StopEffects();SuspendMusic();
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
-        private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){SuspendMusic();source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused)SuspendMusic();if(!paused){ConfigureFramePacing();nextAtmosphereFrame=0;}if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
+        private void SyncLifecycle(bool inactive)
+        {
+            if(lifecycleSuspended==inactive)return;
+            lifecycleSuspended=inactive;redraw=true;
+            if(inactive)
+            {
+                SuspendMusic();StopEffects();
+                source=hover=activeFinger=-1;returning=null;clickedButton=-1;
+                Persist();if(saveDue>=0)FlushSave();
+            }
+            else {ConfigureFramePacing();nextAtmosphereFrame=0;}
+        }
+        private void OnApplicationFocus(bool focus)
+        {
+            SyncLifecycle(appPaused||!focus);
+        }
+        private void OnApplicationPause(bool paused)
+        {
+            appPaused=paused;SyncLifecycle(AppInactive);
+            if(paused&&page==Page.Play&&!over&&!InLesson&&!settingsOpen)Settings();
+        }
     }
 }

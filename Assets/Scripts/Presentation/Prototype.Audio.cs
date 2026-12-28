@@ -4,13 +4,13 @@ namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
-        private AudioClip geroClip, placeAltClip;
+        private AudioClip placeAltClip;
         private AudioSource clearAudioSource, musicSource;
         private bool music=true, musicStarted, musicSuspended;
         private const float MusicVolume=.035f;
         private void TickMusic()
         {
-            if(!bootReady||appPaused||!Application.isFocused)return;
+            if(!bootReady||AppInactive)return;
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(musicSource==null && !(Input.GetMouseButtonDown(0)||Input.touchCount>0||Input.anyKeyDown))return;
 #endif
@@ -37,7 +37,7 @@ namespace NestPop.Presentation
         {
             music=!music;
             if(!music)SuspendMusic();else TickMusic();
-            PlayerPrefs.SetInt("nestpop.music",music?1:0);PlayerPrefs.Save();
+            PlayerPrefs.SetInt("nestpop.music",music?1:0);FlushSave();
         }
         private float lastButtonTime = -10f;
         private float lastClearTime = -10f;
@@ -72,12 +72,24 @@ namespace NestPop.Presentation
             buttonClip=LoadSound("button");yield return null;
             clearClip=LoadSound("clear");yield return null;
             mergeClip=LoadSound("merge");
-            mergeThirdClip=mergeClip;yield return null;
+            yield return null;
             placeAltClip=LoadSound("place_alt");yield return null;
+        }
+        private void StopEffects()
+        {
+            if(audioSource!=null)audioSource.Stop();
+            if(clearAudioSource!=null)clearAudioSource.Stop();
+        }
+        private void ToggleSound()
+        {
+            sound=!sound;
+            if(!sound)StopEffects();
+            else {if(audioSource==null)BuildAudio();Play(buttonClip);}
+            PlayerPrefs.SetInt("nestpop.sound",sound?1:0);FlushSave();
         }
         private void Play(AudioClip clip)
         {
-            if(!sound||appPaused||audioSource==null||clip==null)return;
+            if(!sound||AppInactive||audioSource==null||clip==null)return;
             float now=Time.unscaledTime;
             if(clip==clearClip){if(now-lastClearTime<.10f)return;lastClearTime=now;}
             if(clip==buttonClip){if(now-lastButtonTime<.075f)return;lastButtonTime=now;}
