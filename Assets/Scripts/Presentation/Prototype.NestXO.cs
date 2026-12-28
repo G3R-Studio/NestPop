@@ -31,9 +31,9 @@ namespace NestPop.Presentation
             float travel=Ease(t),fade=(1-t)*(1-t);
             for(int j=0;j<count;j++)
             {
-                float angle=j*Mathf.PI*2/count-Mathf.PI*.5f;
+                float angle=j*Mathf.PI*2/count-Mathf.PI*.5f+.28f*Mathf.Sin(j*7.31f);
                 Vector2 dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
-                float reach=(29+40*travel)*(.82f+.18f*(j%3));
+                float reach=(29+40*travel)*(.48f+.52f*(.5f+.5f*Mathf.Sin(j*13.7f)));
                 Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
                 float size=(24+4*(j%3))*(1-.65f*t);
                 Color tint=Colors[j%4];tint.a=fade*.9f;
@@ -49,7 +49,7 @@ namespace NestPop.Presentation
         {
             Color pink=new Color32(255,112,161,255),blue=new Color32(63,206,244,255),gold=new Color32(255,209,75,255);
             DrawWordmark(new Vector2(180,78),.90f,1,xo:true);
-            Label(new Rect(15,133,330,24),T("Endless tic-tac-toe","Бесконечные крестики-нолики"),heading);
+            Label(new Rect(15,133,330,24),T("Endless tic-tac-toe","Бесконечные крестики-нолики"),TextStyle(17,Ink,true));
             Card(new Rect(36,174,140,61),Surface);Card(new Rect(184,174,140,61),Surface);
             Label(new Rect(36,178,140,20),T("YOU","ТЫ"),TextStyle(12,Accent,true));
             Label(new Rect(36,198,140,31),Number(xoWins),TextStyle(26,Ink,true));
@@ -57,11 +57,13 @@ namespace NestPop.Presentation
             Label(new Rect(184,198,140,31),Number(xoLosses),TextStyle(26,Ink,true));
             string status=xoWinner==1?T("You win!","Ты победил!"):xoWinner==2?T("Bot wins!","Бот победил!"):xoBotPending?T("Bot is thinking...","Бот думает..."):T("Your turn","Твой ход");
             Label(new Rect(15,244,330,30),status,TextStyle(21,xoWinner==2?pink:Accent,true));
-            Rounded(new Rect(36,285,288,288),Surface,.85f,Relief.Recessed);
+            Rounded(new Rect(35,288,290,288),new Color(.06f,.04f,.12f,.25f),1f);
+            Rounded(new Rect(36,285,288,288),Color.Lerp(Surface,Color.white,.28f),1f);
+            Rounded(new Rect(39,288,282,282),Color.Lerp(Surface,Color.black,.12f),1f,Relief.Recessed);
             for(int i=0;i<9;i++)
             {
                 var r=new Rect(45+(i%3)*92,294+(i/3)*92,86,86);
-                Rounded(r,ButtonColor,.85f,Relief.Raised);
+                Fill(r,Color.Lerp(ButtonColor,Surface,.24f),recessedTexture);
                 int mark=xoBoard[i];
                 if(mark!=0)
                 {
@@ -69,7 +71,7 @@ namespace NestPop.Presentation
                     var order=mark==1?xoPlayer:xoBot;
                     bool oldest=xoWinner==0&&order.Count==3&&order[0]==i;
                     float opacity=oldest ? .55f:1f;
-                    Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,new Color(.20f,.10f,.10f,.8f),FontWeight.Black),opacity);
+                    Label(new Rect(r.x,r.y-1,r.width,r.height),mark==1?"X":"O",TextStyle(57,Color.Lerp(tint,Color.black,.62f),FontWeight.Black),opacity);
                     Label(new Rect(r.x,r.y-5,r.width,r.height),mark==1?"X":"O",TextStyle(57,tint,FontWeight.Black),opacity);
                 }
                 if(Action(r,"",silent:true,invisible:true)&&mark==0&&!xoBotPending&&xoWinner==0)
