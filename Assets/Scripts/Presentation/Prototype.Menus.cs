@@ -81,7 +81,7 @@ namespace NestPop.Presentation
                 for(int n=0;n<3;n++)
                 {
                     float shift=reducedEffects?0:Mathf.Repeat(time*18+n*9,18)-9;
-                    Rounded(new Rect(46+shift,y+44+n*12,23+n*3,2),
+                    Rounded(new Rect(46+shift,y+44+n*12+drift,23+n*3,2),
                         new Color(accent.r,accent.g,accent.b,.18f+n*.08f),2);
                 }
                 Fill(new Rect(59,y+28+drift,58,58),accent,boltIcon);
@@ -243,7 +243,7 @@ namespace NestPop.Presentation
         {
             float width=Screen.width/canvasScale,height=Screen.height/canvasScale;
             var rect=new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,height);
-            float opacity=PopupClosing?1-Mathf.Clamp01((Time.unscaledTime-popupClosedAt)/.18f):1f;
+            float opacity=reducedEffects||!settingsOpen&&!PopupClosing?1f:PopupClosing?1f-Ease(Mathf.Clamp01((Time.unscaledTime-popupClosedAt)/.18f)):Ease(Mathf.Clamp01((Time.unscaledTime-popupOpenedAt)/.26f));
             Fill(rect,new Color(0,0,0,.93f*opacity),Texture2D.whiteTexture);
         }
         private void DrawNewPopup()
@@ -278,8 +278,8 @@ namespace NestPop.Presentation
             float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
             float t=Mathf.Clamp01((Time.unscaledTime-popupOpenedAt)/.26f);
-            popupScale=reducedEffects?1f:PopupClosing?Mathf.Lerp(1f,.88f,Ease((Time.unscaledTime-popupClosedAt)/.18f)):1f-.10f*Mathf.Pow(1-t,2)+.035f*Mathf.Sin(t*Mathf.PI*2)*(1-t);
-            popupCenterY=top+height*.5f;popupTransform=true;
+            popupOpacity=reducedEffects?1f:PopupClosing?1f-Ease(Mathf.Clamp01((Time.unscaledTime-popupClosedAt)/.18f)):Ease(t);
+            popupTransform=true;
             Color popupFace=Surface;
             Color popupShadow=new Color32(30,23,43,255);
             Color popupButton=ButtonColor;

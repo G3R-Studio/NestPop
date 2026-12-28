@@ -227,7 +227,7 @@ namespace NestPop.Presentation
         private bool settingsOpen, drawingSettings;
         private float popupOpenedAt=-100f,popupClosedAt=-100f;
         private bool PopupClosing=>!reducedEffects&&!settingsOpen&&Time.unscaledTime-popupClosedAt<.18f;
-        private float popupScale=1f,popupCenterY;
+        private float popupOpacity=1f;
         private bool popupTransform;
         private float cardOffset;
         private bool confirmNewOpen,confirmFromSettings;

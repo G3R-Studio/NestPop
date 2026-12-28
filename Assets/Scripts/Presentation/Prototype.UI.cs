@@ -76,10 +76,11 @@ namespace NestPop.Presentation
         private Rect AnimatedUiRect(Rect r)
         {
             r.y+=cardOffset;
-            if(popupTransform&&drawingSettings){r.x=180+(r.x-180)*popupScale;r.y=popupCenterY+(r.y-popupCenterY)*popupScale;r.width*=popupScale;r.height*=popupScale;}
+            // Popup geometry stays fixed during opacity transitions.
             return r;
         }
-        private float AnimatedUiScale=>popupTransform&&drawingSettings?popupScale:1f;
+        private float AnimatedUiScale=>1f;
+        private float AnimatedUiOpacity=>popupTransform&&drawingSettings?popupOpacity:1f;
         private void Place(RectTransform t,Rect r)
         {
             var anchor=new Vector2(0,1);
@@ -95,6 +96,7 @@ namespace NestPop.Presentation
         }
         private void Fill(Rect r,Color color,Texture texture,bool softMesh=false,Rect? atlasUv=null)
         {
+            color.a*=AnimatedUiOpacity;
             var g=Pool(images,ref imageCursor);if(!softMesh&&g.TryGetComponent<GeroSoftMesh>(out var soft)&&soft.enabled)soft.enabled=false;if(g.rectTransform.localRotation!=Quaternion.identity)g.rectTransform.localRotation=Quaternion.identity;Place(g.rectTransform,r);if(g.texture!=texture)g.texture=texture;var uv=atlasUv??new Rect(0,0,1,1);if(g.uvRect!=uv)g.uvRect=uv;if(g.color!=color)g.color=color;
         }
         private void FillParticle(Vector2 center,float size,Color color,Texture texture,float angle)
@@ -201,7 +203,7 @@ namespace NestPop.Presentation
             if(g.textWrappingMode!=TextWrappingModes.NoWrap)g.textWrappingMode=TextWrappingModes.NoWrap;
             if(g.overflowMode!=TextOverflowModes.Overflow)g.overflowMode=TextOverflowModes.Overflow;
             if(g.richText)g.richText=false;if(g.raycastTarget)g.raycastTarget=false;
-            var color=style.color;color.a*=alpha;
+            var color=style.color;color.a*=alpha*AnimatedUiOpacity;
             if(g.enableVertexGradient)g.enableVertexGradient=false;
             if(g.color!=(rainbow?Color.white:color))g.color=rainbow?Color.white:color;
             if(!sdfRainbow.TryGetValue(g,out var state))
@@ -258,7 +260,7 @@ namespace NestPop.Presentation
 
             int minSize=Mathf.CeilToInt(8*density);
             if(g.resizeTextMinSize!=minSize)g.resizeTextMinSize=minSize;if(g.resizeTextMaxSize!=physicalSize)g.resizeTextMaxSize=physicalSize;
-            var color=style.color;color.a*=alpha;if(g.color!=color)g.color=color;
+            var color=style.color;color.a*=alpha*AnimatedUiOpacity;if(g.color!=color)g.color=color;
         }
         private readonly TextGenerator iconLabelMeasure=new TextGenerator();
         // Center the icon and the actual text together, not in separate columns.
@@ -313,6 +315,7 @@ namespace NestPop.Presentation
         private void Rounded(Rect r,Color color,float cornerScale=1f,Relief relief=Relief.Flat)
         {
             if(r.width<=0||r.height<=0)return;
+            color.a*=AnimatedUiOpacity;
             var g=Pool(panels,ref panelCursor);Place(g.rectTransform,r);
             var sprite=relief==Relief.Raised?raisedSprite:relief==Relief.Recessed?recessedSprite:roundedSprite;
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
