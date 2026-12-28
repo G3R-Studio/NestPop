@@ -335,8 +335,9 @@ namespace NestPop.Presentation
             }
         }
         // Piece colors encode layer size and never change with a theme.
+        private Texture2D gameplayGradient;
         private static readonly GameplayPalette[] GameplayPalettes={
-            new GameplayPalette(0x806052,0x392824,0x543D35,0xFFE0AE), // Lagoon
+            new GameplayPalette(0x65577F,0x40344F,0x594B6B,0xF5DDAE), // Lagoon
             new GameplayPalette(0x397B76,0x153F40,0x265554,0xB9F5D0), // Jade
             new GameplayPalette(0x73548E,0x36274D,0x4C3964,0xE4C4FF), // Orchid
             new GameplayPalette(0x986047,0x4A2C2B,0x65403A,0xFFD59B), // Sunset
@@ -719,7 +720,7 @@ namespace NestPop.Presentation
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
             Rounded(new Rect(7+shake,168,346,344),new Color(.06f,.04f,.08f,.26f),1f);
             Rounded(new Rect(8+shake,162,344,344),Color.Lerp(themeCurrent.board,Color.white,.28f),1f);
-            Rounded(new Rect(11+shake,165,338,338),Color.Lerp(themeCurrent.board,Color.black,.29f),1f,Relief.Recessed);
+            Rounded(new Rect(11+shake,165,338,338),Color.Lerp(themeCurrent.board,Color.black,.12f),1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);r.x+=shake;

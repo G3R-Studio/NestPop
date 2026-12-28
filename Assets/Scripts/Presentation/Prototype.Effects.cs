@@ -140,7 +140,7 @@ namespace NestPop.Presentation
                 Fill(Around(r.center,BoardCell*1.35f),flash,glow);
             }
             float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
-            Color halo=Colors[completed.Outer];halo.a=.27f*(1-burst);
+            Color halo=new Color(1f,.86f,.49f);halo.a=.12f*(1-burst);
             if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
             DrawFxRing(r.center,(18+48*p)*power,new Color(1f,.86f,.49f),.95f*(1-burst),32);
             DrawShapeBurst(completed.Shape,r.center,burst,power);

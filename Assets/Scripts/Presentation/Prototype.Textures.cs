@@ -199,14 +199,22 @@ namespace NestPop.Presentation
                     // Broad directional inner shadow, not a narrow metallic outline.
                     float edge=Mathf.Exp(-Mathf.Max(0,distance)/3.2f);
                     if(relief<0)
-                        value=.90f-edge*(.10f+.36f*Mathf.Max(0,light))+
-                            edge*.13f*Mathf.Max(0,-light)-.18f*Mathf.Exp(-Mathf.Max(0,32-py)/8f)+.05f*(1-(py+32)/64f);
+                        value=.94f-edge*(.07f+.22f*Mathf.Max(0,light))+
+                            edge*.10f*Mathf.Max(0,-light)-.10f*Mathf.Exp(-Mathf.Max(0,32-py)/8f)+.04f*(1-(py+32)/64f);
                     else
-                        value=.86f+.14f*(py+32)/64f+edge*(.10f*light-.025f);
+                        value=.96f+edge*(.035f*light-.015f);
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
             t.SetPixels(pixels); t.Apply(false,!keepBakePixels); return t;
+        }
+        private static Texture2D MakeGameplayGradient()
+        {
+            var tex=new Texture2D(1,128,TextureFormat.RGBA32,false);
+            tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;
+            var pixels=new Color[128];
+            for(int y=0;y<128;y++){float v=Mathf.Lerp(.78f,1f,Mathf.SmoothStep(0f,1f,y/127f));pixels[y]=new Color(v,v,v,1f);}
+            tex.SetPixels(pixels);tex.Apply(false,true);return tex;
         }
         private static Texture2D MakeGlow()
         {

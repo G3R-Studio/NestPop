@@ -47,7 +47,8 @@ namespace NestPop.Presentation
         {
             if(backgroundImage==null)return;
             bool menu=page!=Page.Play;
-            Texture texture=menu?menuGradient:Texture2D.whiteTexture;
+            if(!menu&&gameplayGradient==null)gameplayGradient=MakeGameplayGradient();
+            Texture texture=menu?menuGradient:gameplayGradient;
             Color color=menu?Color.white:themeCurrent.background;
             if(backgroundImage.texture!=texture)backgroundImage.texture=texture;
             if(backgroundImage.color!=color)backgroundImage.color=color;
