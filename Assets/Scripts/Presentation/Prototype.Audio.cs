@@ -5,6 +5,8 @@ namespace NestPop.Presentation
     public sealed partial class Prototype
     {
         private AudioClip geroClip, placeAltClip;
+        private AudioSource clearAudioSource;
+        private float lastButtonTime = -10f;
         private float lastClearTime = -10f;
         private const string SoundRoot="Audio/NestPopUI/";
         private static AudioClip LoadSound(string path)
@@ -25,8 +27,11 @@ namespace NestPop.Presentation
             audioSource.playOnAwake=false;
             audioSource.spatialBlend=0;
             audioSource.pitch=1f;
+            clearAudioSource=gameObject.AddComponent<AudioSource>();
+            clearAudioSource.playOnAwake=false;
+            clearAudioSource.spatialBlend=0;
             var lowPass=gameObject.AddComponent<AudioLowPassFilter>();
-            lowPass.cutoffFrequency=6500f;
+            lowPass.cutoffFrequency=5800f;
             lowPass.lowpassResonanceQ=1f;
             pickClip=LoadSound("pick");yield return null;
             placeClip=LoadSound("place");yield return null;
@@ -40,9 +45,19 @@ namespace NestPop.Presentation
         private void Play(AudioClip clip)
         {
             if(!sound||appPaused||audioSource==null||clip==null)return;
-            if(clip==clearClip){if(Time.unscaledTime-lastClearTime<.08f)return;lastClearTime=Time.unscaledTime;}
+            float now=Time.unscaledTime;
+            if(clip==clearClip){if(now-lastClearTime<.10f)return;lastClearTime=now;}
+            if(clip==buttonClip){if(now-lastButtonTime<.075f)return;lastButtonTime=now;}
             if(clip==placeClip&&placeAltClip!=null&&Random.value<.5f)clip=placeAltClip;
-            float volume=clip==buttonClip?.18f:clip==pickClip?.16f:clip==returnClip?.16f:clip==clearClip?.30f:clip==mergeClip?.27f:.24f;
+            float volume=clip==buttonClip?.14f:clip==pickClip?.13f:clip==returnClip?.14f:clip==clearClip?.34f:clip==mergeClip?.26f:.22f;
+            if(clip==clearClip && clearAudioSource!=null)
+            {
+                int tier=page==Page.Play?Mathf.Clamp(clearCombo-1,0,8):0;
+                clearAudioSource.Stop();
+                clearAudioSource.pitch=1f+tier*.012f;
+                clearAudioSource.PlayOneShot(clip,volume+tier*.008f);
+                return;
+            }
             audioSource.PlayOneShot(clip,volume);
         }
     }
