@@ -15,7 +15,7 @@ namespace NestPop.Presentation
             var pixels=new Color[8*256];
             for(int y=0;y<256;y++)
             {
-                Color col=Color.Lerp(new Color32(77,42,55,255),new Color32(184,115,85,255),Mathf.SmoothStep(0,1,y/255f));
+                Color col=Color.Lerp(new Color32(48,34,65,255),new Color32(92,78,115,255),Mathf.SmoothStep(0,1,y/255f));
                 for(int x=0;x<8;x++)pixels[y*8+x]=col;
             }
             t.SetPixels(pixels);t.Apply(false,!keepBakePixels);return t;
@@ -117,9 +117,9 @@ namespace NestPop.Presentation
             patternLayer.enabled=visible&&!play;
             var patternColor=new Color(1,1,1,.045f*strength);if(patternLayer.color!=patternColor)patternLayer.color=patternColor;
             float t=reducedEffects?0f:now;
-            Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(1f,.77f,.52f);
-            Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.83f,.47f,.48f);
-            warm.a=.25f*strength;cool.a=.17f*strength;
+            Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(.72f,.67f,1f);
+            Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.53f,.43f,.78f);
+            warm.a=(play?.20f:.15f)*strength;cool.a=(play?.13f:.10f)*strength;
             if(lightWarm.color!=warm)lightWarm.color=warm;if(lightCool.color!=cool)lightCool.color=cool;
             float diameter=Mathf.Max(w,h)*1.12f;
             var lightSize=new Vector2(diameter,diameter);
@@ -196,9 +196,13 @@ namespace NestPop.Presentation
                     if(dx>0||dy>0)
                         light=Vector2.Dot(new Vector2(dx*Mathf.Sign(px),dy*Mathf.Sign(py)).normalized,new Vector2(-.35f,.94f));
                     else light=0;
-                    float edge=Mathf.Clamp01(1-distance/5f);
-                    value=.96f+edge*(relief*light*.38f-.09f);
-                    if(relief>0)value-=.18f*Mathf.Clamp01((4-distance)/4f)*Mathf.Clamp01(-light);
+                    // Broad directional inner shadow, not a narrow metallic outline.
+                    float edge=Mathf.Exp(-Mathf.Max(0,distance)/3.2f);
+                    if(relief<0)
+                        value=.91f-edge*(.16f+.48f*Mathf.Max(0,light))+
+                            edge*.09f*Mathf.Max(0,-light);
+                    else
+                        value=.97f+edge*(.09f*light-.035f);
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }
@@ -296,10 +300,10 @@ namespace NestPop.Presentation
                 float bevel=Mathf.Clamp01(d/Mathf.Max(.035f,half*.8f));
                 float gloss=Mathf.Exp(-Mathf.Pow((d-.014f)/.009f,2))*Mathf.Clamp01(.35f+.65f*light);
                 float vertical=Mathf.Clamp01((y/(float)n-.5f)/radius+.5f);
-                Color col=baseColor*(.65f+.27f*bevel+.23f*vertical);
-                col=Color.Lerp(col,new Color(.10f,.13f,.26f),edge*Mathf.Max(0,-light)*.62f);
+                Color col=baseColor*(.76f+.21f*bevel+.18f*vertical);
+                col=Color.Lerp(col,new Color(.10f,.13f,.26f),edge*Mathf.Max(0,-light)*.42f);
                 float sheen=Mathf.Exp(-Mathf.Pow((vertical-.77f)/.22f,2))*.17f*bevel;
-                col=Color.Lerp(col,Color.white,Mathf.Clamp01(sheen+gloss*.57f+edge*Mathf.Max(0,light)*.56f));
+                col=Color.Lerp(col,Color.white,Mathf.Clamp01(sheen+gloss*.22f+edge*Mathf.Max(0,light)*.30f));
                 col.a=alpha;pixels[i]=col;
             }
             t.SetPixels32(pixels);t.Apply(true,!keepBakePixels);return t;

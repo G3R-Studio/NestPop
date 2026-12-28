@@ -318,7 +318,7 @@ namespace NestPop.Presentation
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
         private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Accent=new Color32(113,235,174,255);
-        private static readonly Color ButtonColor=new Color32(112,75,64,255);
+        private static readonly Color ButtonColor=new Color32(91,78,119,255);
         private struct GameplayPalette
         {
             public Color background,board,cell,accent;
@@ -726,15 +726,15 @@ namespace NestPop.Presentation
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
-            Rounded(new Rect(7+shake,166,346,344),new Color(.06f,.04f,.08f,.30f),1f);
-            Rounded(new Rect(8+shake,162,344,344),Color.Lerp(themeCurrent.board,Color.white,.20f),1f,Relief.Raised);
-            Rounded(new Rect(10+shake,164,340,340),Color.Lerp(themeCurrent.board,Color.black,.13f),1f,Relief.Recessed);
+            Rounded(new Rect(7+shake,168,346,344),new Color(.06f,.04f,.08f,.26f),1f);
+            Rounded(new Rect(8+shake,162,344,344),Color.Lerp(themeCurrent.board,Color.white,.28f),1f);
+            Rounded(new Rect(11+shake,165,338,338),Color.Lerp(themeCurrent.board,Color.black,.29f),1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);r.x+=shake;
                 bool legalHover=hover==i&&Legal(i);
-                Color well=Color.Lerp(themeCurrent.cell,Color.black,.15f);
-                Rounded(r,legalHover?Color.Lerp(well,themeCurrent.accent,.40f):well,2f,Relief.Recessed);
+                Color well=Color.Lerp(themeCurrent.cell,Color.white,.07f);
+                Rounded(r,legalHover?Color.Lerp(well,themeCurrent.accent,.40f):well,1.15f,Relief.Recessed);
                 var p=game.Board(i);
                 if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover)

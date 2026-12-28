@@ -136,15 +136,15 @@ namespace NestPop.Presentation
             float p=Ease(burst);
             if(!reducedEffects&&elapsed<.16f)
             {
-                Color flash=Color.white;flash.a=.65f*(1-Mathf.Clamp01(elapsed/.16f));
-                Fill(Around(r.center,BoardCell*1.65f),flash,glow);
+                Color flash=Color.white;flash.a=.90f*(1-Mathf.Clamp01(elapsed/.16f));
+                Fill(Around(r.center,BoardCell*2.05f),flash,glow);
             }
             float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
-            Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
+            Color halo=Colors[completed.Outer];halo.a=.48f*(1-burst);
             if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
-            DrawFxFragments(r.center,Colors[completed.Outer],burst,clearCombo>=5?12+Mathf.Min(clearCombo,15):8,65*power,4,clearCombo>=5);
+            DrawFxFragments(r.center,Colors[completed.Outer],burst,clearCombo>=5?16+Mathf.Min(clearCombo,15):14,78*power,5,clearCombo>=5);
             AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
@@ -184,8 +184,8 @@ namespace NestPop.Presentation
             {
                 float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
                 Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
-                Color tint=rainbow?Colors[j%4]:color;tint.a=fade;
-                FillParticle(pos,fragmentSize,tint,Texture2D.whiteTexture,j*37+t*150);
+                Color tint=Color.Lerp(rainbow?Colors[j%4]:color,Color.white,j%3==0?.78f:.35f);tint.a=fade;
+                FillParticle(pos,fragmentSize*(.65f+.22f*(j%4)),tint,Texture2D.whiteTexture,j*37+t*150);
             }
         }
         private void DrawRecordFeedback(float now)
