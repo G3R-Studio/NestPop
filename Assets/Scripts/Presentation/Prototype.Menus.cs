@@ -105,14 +105,13 @@ namespace NestPop.Presentation
                         if(layer==outer||n%2==0)Fill(piece,Color.white,sprites[(int)shape,layer]);
                 }
             }
-            Label(new Rect(145,y+10,180,31),sprint?T("Sprint","Спринт")+" "+sprintLevel:T("Puzzles","Головоломки"),
+            Label(new Rect(145,y+(sprint?10:17),180,31),sprint?T("Sprint","Спринт")+" "+sprintLevel:T("Puzzles","Головоломки"),
                 TextStyle(sprint?25:22,Ink,FontWeight.Black));
-            Label(new Rect(145,y+43,180,21),sprint?T("Speed and focus","Скорость и азарт"):T("Logic and strategy","Логика и стратегия"),
+            Label(new Rect(145,y+(sprint?43:50),180,21),sprint?T("Speed and focus","Скорость и азарт"):T("Logic and strategy","Логика и стратегия"),
                 TextStyle(13,accent,FontWeight.Bold));
-            Label(new Rect(145,y+66,180,20),sprint?Number(SprintGoal)+T(" pts"," очков"):T("Completed: ","Пройдено: ")+Number(dailyWins),
+            Label(new Rect(145,y+(sprint?66:76),180,20),sprint?Number(SprintGoal)+T(" pts"," очков"):T("Completed: ","Пройдено: ")+Number(dailyWins),
                 TextStyle(13,Ink,FontWeight.Medium));
-            Label(new Rect(145,y+88,180,19),sprint?SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"):T("Clear the board","Очисти поле"),caption);
-            if(!sprint)Label(new Rect(145,y+107,180,19),T("Fixed pieces","Фиксированные фигуры"),TextStyle(12,Muted));
+            Label(new Rect(145,y+(sprint?88:98),180,19),sprint?SprintDuration+T(" sec"," сек")+" · "+SprintLimit+T(" pieces"," фигур"):T("Clear the board","Очисти поле"),caption);
             // The whole card remains the existing invisible button; arrow is only a visual cue.
             Fill(new Rect(310,y+112,15,15),accent,AchievementNextArrowIcon());
         }
@@ -385,8 +384,6 @@ namespace NestPop.Presentation
                 var sprintCard=new Rect(24,391,312,144);
                 DrawModeCard(sprintCard,true);
                 if(Action(sprintCard,"",invisible:true)){StartChallenge(Mode.Sprint);return;}
-                Label(new Rect(24,549,312,28),T("Two modes. Two styles.","Два режима. Два характера."),
-                    TextStyle(16,Muted,FontWeight.Medium));
                 if(BackButton())Navigate(Page.Home);
             }
             else if(page==Page.Achievements)
