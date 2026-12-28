@@ -8,8 +8,8 @@ namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
-        private void FlushSave(){PlayerPrefs.Save();saveDue=-1;}
-        private void QueueSave(){if(saveDue<0)saveDue=Time.unscaledTime+1f;}
+        private void FlushSave()=>saves.Flush();
+        private void QueueSave()=>saves.Queue();
         private void Persist(bool immediate=true)
         {
             if(!bootReady||game==null||InLesson)return;

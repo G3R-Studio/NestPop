@@ -140,7 +140,8 @@ namespace NestPop.Presentation
         private PlayerStatistics stats;
         
         private float checkpoint;
-        private float saveDue=-1;
+        private readonly SaveManager saves=new SaveManager();
+        private float saveDue=>saves.Due;
         private bool bootReady;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
@@ -210,16 +211,13 @@ namespace NestPop.Presentation
         private Vector2 returnStart;
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
-        private AudioSource audioSource;
-        private AudioClip pickClip, placeClip, clearClip, returnClip, buttonClip;
-        private AudioClip mergeClip;
         private bool appPaused;
         private bool lifecycleSuspended;
         private bool AppInactive=>appPaused||!Application.isFocused;
         private bool GameplayActive=>bootReady&&!AppInactive&&!settingsOpen&&page==Page.Play&&!over&&!InLesson;
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
-        private bool sound = true, vibration = true;
+        private bool vibration = true;
         private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames }
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
