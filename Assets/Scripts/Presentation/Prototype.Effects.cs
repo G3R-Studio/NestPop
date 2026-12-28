@@ -189,7 +189,7 @@ namespace NestPop.Presentation
             float fragmentSize=Mathf.Max(1,size*(1-.48f*t));
             for(int j=0;j<count;j++)
             {
-                float angle=j*2.399963f+.42f*Mathf.Sin(j*12.9898f),dist=reach*(.30f+.65f*(.5f+.5f*Mathf.Sin(j*78.233f+1.7f)))*p;
+                float angle=j*2.399963f+.65f*Mathf.Sin(j*12.9898f),dist=reach*(.18f+.82f*(.5f+.5f*Mathf.Sin(j*78.233f+1.7f)))*p;
                 Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
                 Color tint=Color.Lerp(rainbow?Colors[j%4]:color,Color.white,j%3==0?.78f:.35f);tint.a=fade;
                 float spark=fragmentSize*(.85f+.25f*(j%4));

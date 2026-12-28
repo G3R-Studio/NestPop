@@ -335,9 +335,14 @@ namespace NestPop.Presentation
             int bucket=Mathf.Clamp(Mathf.RoundToInt(2*r.width/Mathf.Max(1,r.height)),1,16);
             Fill(r,color,GetSmoothButtonFace(bucket));
         }
+        private int pressedVisualButton=-1,pressedVisualRevision=-1;
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,IconRegion icon=null,bool silent=false,bool invisible=false,IconRegion flatIcon=null)
         {
             if(icon==null&&flatIcon==null&&(label=="Back"||label=="Назад"))flatIcon=BackArrowIcon();
+            Rect hitRect=r;
+            int visualId=buttonCursor;
+            bool held=!reducedEffects&&visualId<uiButtons.Count&&uiButtons[visualId].interactable&&uiButtons[visualId].gameObject.activeSelf&&uiButtons[visualId].GetComponent<EventTrigger>()!=null&&pressedVisualButton==visualId&&pressedVisualRevision==pageRevision;
+            if(held)r.y+=2f;
             Color buttonFace=face??(primary?Accent:ButtonColor);
             // One raised button style across every page, including compact icon buttons.
             if(!invisible)
@@ -368,13 +373,20 @@ namespace NestPop.Presentation
                 button.navigation=new Navigation{mode=Navigation.Mode.None};
                 int captured=id;
                 button.onClick.AddListener(()=>{if((page==Page.End&&endInputLocked)||(settingsOpen&&captured<settingsFirstButton))return;clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
+                var trigger=obj.AddComponent<EventTrigger>();
+                var down=new EventTrigger.Entry{eventID=EventTriggerType.PointerDown};
+                down.callback.AddListener(_=>{if(button.interactable){pressedVisualButton=captured;pressedVisualRevision=pageRevision;redraw=true;}});
+                trigger.triggers.Add(down);
+                var up=new EventTrigger.Entry{eventID=EventTriggerType.PointerUp};
+                up.callback.AddListener(_=>{pressedVisualButton=-1;redraw=true;});
+                trigger.triggers.Add(up);
                 uiButtons.Add(button);
             }
             else button=uiButtons[id];
             if(!button.gameObject.activeSelf)button.gameObject.SetActive(true);
             bool interactable=(!settingsOpen||drawingSettings)&&(page!=Page.End||!endInputLocked);
             if(button.interactable!=interactable)button.interactable=interactable;
-            Place((RectTransform)button.transform,r);
+            Place((RectTransform)button.transform,hitRect);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);
             drawOrder++;
             if(button.interactable&&clickedButton==id&&clickedPage==page&&clickedRevision==pageRevision){clickedButton=-1;if(!silent)Play(buttonClip);return true;}

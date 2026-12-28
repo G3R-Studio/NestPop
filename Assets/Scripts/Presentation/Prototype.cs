@@ -512,7 +512,8 @@ namespace NestPop.Presentation
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
-            if(AppInactive)return;
+            if(AppInactive){pressedVisualButton=-1;return;}
+            if(pressedVisualButton>=0&&Input.touchCount==0&&!Input.GetMouseButton(0)){pressedVisualButton=-1;redraw=true;}
             if(BackPressed()){HandleBack();return;}
             if(GameplayActive&&mode!=Mode.Classic)
                 challengeSummary.seconds+=mode==Mode.Sprint?Mathf.Min(sprintSeconds,Time.unscaledDeltaTime):Time.unscaledDeltaTime;
@@ -684,7 +685,8 @@ namespace NestPop.Presentation
             redraw=clicked;wasAnimating=animating;
             imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
             ResetLayer(scoreLayer);ResetLayer(motionLayer);
-            if(pageGroup.alpha!=1f)pageGroup.alpha=1f;
+            float menuAlpha=!reducedEffects&&page!=Page.Play&&page!=Page.Studio&&page!=Page.Splash?Mathf.Lerp(.72f,1f,Ease((now-pageEntered)/.18f)):1f;
+            if(pageGroup.alpha!=menuAlpha)pageGroup.alpha=menuAlpha;
             if(page==Page.Play && InLesson && !settingsOpen && moveTarget>=0 && Time.unscaledTime-moveTime>=.95f)
             {if(lesson==4)EndTutorial(true);else LoadLesson(lesson+1);}
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
