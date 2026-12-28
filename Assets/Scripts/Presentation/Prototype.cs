@@ -108,7 +108,8 @@ namespace NestPop.Presentation
         private string SprintClock { get {int s=Mathf.CeilToInt(Mathf.Max(0,sprintSeconds));if(s!=cachedSprintSecond){cachedSprintSecond=s;cachedSprintClock=(s/60).ToString("00")+":"+(s%60).ToString("00");}return cachedSprintClock;} }
         private bool sprintSession;
         private int dailyWins,sprintWins;
-        private bool reducedEffects;
+        private readonly SettingsManager settings=new SettingsManager();
+        private bool reducedEffects {get=>settings.ReducedEffects;set=>settings.ReducedEffects=value;}
         private int themeResetSets;
         private string ThemeKey=>mode==Mode.Classic?"nestpop.theme.classic":mode==Mode.Daily?"nestpop.theme.puzzle":"nestpop.theme.sprint";
         private int MatchSets=>game==null?0:game.CompletedTraySets;
@@ -211,19 +212,20 @@ namespace NestPop.Presentation
         private Vector2 returnStart;
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
-        private bool appPaused;
-        private bool lifecycleSuspended;
-        private bool AppInactive=>appPaused||!Application.isFocused;
+        private readonly GameStateController lifecycle=new GameStateController();
+        private bool appPaused {get=>lifecycle.Paused;set=>lifecycle.Paused=value;}
+        private bool AppInactive=>lifecycle.Inactive;
         private bool GameplayActive=>bootReady&&!AppInactive&&!settingsOpen&&page==Page.Play&&!over&&!InLesson;
         private float lastRenderActivity;
         private const float IdleRenderDelay=2f;
-        private bool vibration = true;
+        private bool vibration {get=>settings.Vibration;set=>settings.Vibration=value;}
         private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames }
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
         private bool confirmNewOpen,confirmFromSettings;
         private int settingsFirstButton=int.MaxValue;
-        private bool russian, hasSession;
+        private bool russian {get=>settings.Russian;set=>settings.Russian=value;}
+        private bool hasSession;
         private bool tutorialDone;
         private int lesson=-1;
         private Game regularGame;

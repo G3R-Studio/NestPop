@@ -12,8 +12,8 @@ namespace NestPop.Presentation
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
         private void SyncLifecycle(bool inactive)
         {
-            if(lifecycleSuspended==inactive)return;
-            lifecycleSuspended=inactive;redraw=true;
+            if(!lifecycle.Transition(inactive))return;
+            redraw=true;
             if(inactive)
             {
                 SuspendMusic();StopEffects();
