@@ -461,6 +461,9 @@ namespace NestPop.Presentation
             if(sound)yield return StartCoroutine(PrepareAudio());
 #endif
             yield return StartCoroutine(BuildAtmospherePattern());
+            gameplayGradient=MakeGameplayGradient();
+            PrepareButtonFaces();
+            yield return null;
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
                 if(sprites[s,n]!=null)continue;
@@ -762,8 +765,9 @@ namespace NestPop.Presentation
                 float appear=reducedEffects?1f:Mathf.Clamp01((now-trayTime-i*.06f)/TrayEnterDuration);
                 if(source!=i&&!ReturningAt(i))
                 {
-                    Vector2 center=r.center+new Vector2(0,20*(1-Ease(appear)));
-                    DrawPiece(game.Tray(i),Around(center,77*(.60f+.40f*Bounce(appear))),Ease(appear),trayShadow:true);
+                    Vector2 center=r.center+new Vector2(0,13*(1-Ease(appear)));
+                    float settle=1-Mathf.Pow(1-appear,3)+.12f*Mathf.Sin(appear*Mathf.PI*2f)*(1-appear);
+                    DrawPiece(game.Tray(i),Around(center,77*(.72f+.28f*settle)),Ease(appear),trayShadow:true);
                 }
             }
             if(InLesson)Label(new Rect(8,620+extraHeight*.30f,344,30),LessonHint(),caption);

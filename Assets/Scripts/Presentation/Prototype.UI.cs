@@ -307,6 +307,34 @@ namespace NestPop.Presentation
             if(g.sprite!=sprite)g.sprite=sprite;if(g.type!=Image.Type.Sliced)g.type=Image.Type.Sliced;
             if(g.pixelsPerUnitMultiplier!=cornerScale)g.pixelsPerUnitMultiplier=cornerScale;if(g.color!=color)g.color=color;
         }
+        private readonly Dictionary<int,Texture2D> smoothButtonFaces=new Dictionary<int,Texture2D>();
+        private void PrepareButtonFaces()
+        {
+            for(int i=1;i<=16;i++)GetSmoothButtonFace(i);
+        }
+        private Texture2D GetSmoothButtonFace(int bucket)
+        {
+            if(smoothButtonFaces.TryGetValue(bucket,out var tex))return tex;
+            const int h=48;int w=24*bucket;
+            tex=new Texture2D(w,h,TextureFormat.RGBA32,false);
+            tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;
+            var pixels=new Color[w*h];
+            const float radius=10f;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                float dx=Mathf.Max(Mathf.Abs(x+.5f-w*.5f)-(w*.5f-radius),0);
+                float dy=Mathf.Max(Mathf.Abs(y+.5f-h*.5f)-(h*.5f-radius),0);
+                float a=Mathf.Clamp01(radius+.5f-Mathf.Sqrt(dx*dx+dy*dy));
+                float v=Mathf.Lerp(.82f,1f,Mathf.SmoothStep(0,1,y/(float)(h-1)));
+                pixels[y*w+x]=new Color(v,v,v,a);
+            }
+            tex.SetPixels(pixels);tex.Apply(false,true);smoothButtonFaces[bucket]=tex;return tex;
+        }
+        private void DrawSmoothButtonFace(Rect r,Color color)
+        {
+            int bucket=Mathf.Clamp(Mathf.RoundToInt(2*r.width/Mathf.Max(1,r.height)),1,16);
+            Fill(r,color,GetSmoothButtonFace(bucket));
+        }
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,IconRegion icon=null,bool silent=false,bool invisible=false,IconRegion flatIcon=null)
         {
             if(icon==null&&flatIcon==null&&(label=="Back"||label=="Назад"))flatIcon=BackArrowIcon();
@@ -320,7 +348,7 @@ namespace NestPop.Presentation
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),shadow,.65f);
             Color side=Color.Lerp(buttonFace,Color.black,.23f);side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth*.55f,r.width,r.height-depth),side,.65f);
-            Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.65f,Relief.Raised);
+            DrawSmoothButtonFace(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace);
             if(icon!=null)
             {
                 bool compactSettingIcon=icon==soundOnIcon||icon==soundOffIcon||icon==vibrationOnIcon||icon==vibrationOffIcon||icon==musicOnIcon||icon==musicOffIcon;

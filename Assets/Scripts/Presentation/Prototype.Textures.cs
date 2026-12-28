@@ -210,10 +210,18 @@ namespace NestPop.Presentation
         }
         private static Texture2D MakeGameplayGradient()
         {
-            var tex=new Texture2D(1,128,TextureFormat.RGBA32,false);
+            const int w=96,h=160;
+            var tex=new Texture2D(w,h,TextureFormat.RGBA32,false);
             tex.wrapMode=TextureWrapMode.Clamp;tex.filterMode=FilterMode.Bilinear;
-            var pixels=new Color[128];
-            for(int y=0;y<128;y++){float v=Mathf.Lerp(.78f,1f,Mathf.SmoothStep(0f,1f,y/127f));pixels[y]=new Color(v,v,v,1f);}
+            var pixels=new Color[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                float dx=(x/(float)(w-1)-.5f)*1.65f;
+                float dy=(y/(float)(h-1)-.61f)*1.45f;
+                float light=Mathf.Exp(-2.2f*(dx*dx+dy*dy));
+                float v=.76f+.24f*light;
+                pixels[y*w+x]=new Color(v,v,v,1f);
+            }
             tex.SetPixels(pixels);tex.Apply(false,true);return tex;
         }
         private static Texture2D MakeGlow()

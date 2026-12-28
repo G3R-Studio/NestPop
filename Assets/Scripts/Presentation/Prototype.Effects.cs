@@ -19,6 +19,11 @@ namespace NestPop.Presentation
             float offset=p.Shape==Shape.Triangle?outer*.25f:
                 p.Shape==Shape.Star?outer*(1f-Mathf.Cos(Mathf.PI/5f))*.5f:0f;
             var rect=new Rect(r.center.x-side/2,r.center.y-side/2+offset*side/2f,side,side);
+            if(trayShadow&&!reducedEffects&&glow!=null)
+            {
+                float width=side*outer*.88f;
+                Fill(new Rect(r.center.x-width*.5f,r.center.y+side*outer*.39f,width,width*.20f),new Color(.06f,.04f,.12f,.30f*alpha),glow);
+            }
             for(int n=p.Outer;n>=p.Inner;n--)
             {
                 var shadow=rect;shadow.x+=trayShadow?2f:0f;shadow.y+=trayShadow?4f:2.5f;
@@ -181,13 +186,22 @@ namespace NestPop.Presentation
         {
             if(reducedEffects||t>=1f)return;
             float p=Ease(t),fade=(1-t)*(1-t)*.95f;
-            float fragmentSize=Mathf.Max(1,size*(1-.65f*t));
+            float fragmentSize=Mathf.Max(1,size*(1-.48f*t));
             for(int j=0;j<count;j++)
             {
                 float angle=j*2.399963f,dist=reach*(.45f+(j%7)*.09f)*p;
                 Vector2 pos=center+new Vector2(Mathf.Cos(angle)*dist,Mathf.Sin(angle)*dist+12*t*t);
                 Color tint=Color.Lerp(rainbow?Colors[j%4]:color,Color.white,j%3==0?.78f:.35f);tint.a=fade;
-                FillParticle(pos,fragmentSize*(.65f+.22f*(j%4)),tint,Texture2D.whiteTexture,j*37+t*150);
+                float spark=fragmentSize*(.85f+.25f*(j%4));
+                FillParticle(pos,spark,tint,Texture2D.whiteTexture,j*37+t*150);
+                if(size>=5&&j%3==0)
+                {
+                    Color trail=tint;trail.a*=.30f;
+                    Vector2 back=pos-new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*spark*1.6f;
+                    FillParticle(back,spark*.65f,trail,glow,0);
+                    Color shine=Color.Lerp(tint,Color.white,.65f);shine.a=fade;
+                    FillParticle(pos,spark*.48f,shine,Texture2D.whiteTexture,45);
+                }
             }
         }
         private void DrawRecordFeedback(float now)
