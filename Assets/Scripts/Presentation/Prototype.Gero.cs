@@ -229,7 +229,9 @@ namespace NestPop.Presentation
                 if (i == 0 && !reducedEffects)
                 {
                     // Separate the two eyes using the existing transparent eye atlas.
-                    float wink = greeting ? Mathf.Sin(Mathf.PI*Mathf.Clamp01((greetingAge-.78f)/.32f)) : 0f;
+                    float winkAge = greetingAge-.78f;
+                    float wink = greeting ? Mathf.SmoothStep(0f,1f,Mathf.Clamp01(winkAge/.055f)) *
+                        (1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((winkAge-.255f)/.065f))) : 0f;
                     Rect left = rect; left.width *= .5f;
                     Rect right = left; right.x += left.width;
                     float pivot = right.y + right.height*(120f/256f);
