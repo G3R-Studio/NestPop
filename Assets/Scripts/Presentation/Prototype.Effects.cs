@@ -22,7 +22,8 @@ namespace NestPop.Presentation
             for(int n=p.Outer;n>=p.Inner;n--)
             {
                 var shadow=rect;shadow.x+=trayShadow?2f:0f;shadow.y+=trayShadow?4f:2.5f;
-                Fill(shadow,new Color(.10f,.15f,.25f,.40f*alpha),sprites[(int)p.Shape,n]);
+                Fill(shadow,new Color(.10f,.15f,.25f,.25f*alpha),sprites[(int)p.Shape,n]);
+                if(!reducedEffects){shadow.y+=1.5f;Fill(shadow,new Color(.10f,.15f,.25f,.12f*alpha),sprites[(int)p.Shape,n]);}
             }
             for(int n=p.Outer;n>=p.Inner;n--)
                 Fill(rect,new Color(1,1,1,alpha),sprites[(int)p.Shape,n]);
@@ -109,7 +110,7 @@ namespace NestPop.Presentation
                 if(elapsed<.20f && moving!=null)
                 {
                     float t=elapsed/.20f;
-                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+(gain>0?.23f:.09f)*Mathf.Sin(t*Mathf.PI)*(1-t))));
+                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+(reducedEffects?0f:gain>0?.26f:.16f)*Mathf.Sin(t*Mathf.PI*2f)*(1-t))));
                 }
                 if(!reducedEffects&&elapsed<.32f&&moving!=null)
                 {
@@ -133,12 +134,17 @@ namespace NestPop.Presentation
                 DrawPiece(completed,Around(r.center,BoardCell*(1+.10f*Mathf.Sin(t*Mathf.PI))*(1-Ease(t))),1-t*.35f);
             }
             float p=Ease(burst);
+            if(!reducedEffects&&elapsed<.16f)
+            {
+                Color flash=Color.white;flash.a=.65f*(1-Mathf.Clamp01(elapsed/.16f));
+                Fill(Around(r.center,BoardCell*1.65f),flash,glow);
+            }
             float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
             Color halo=Colors[completed.Outer];halo.a=.25f*(1-burst);
             if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
             DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
-            if(clearCombo>=5)DrawFxFragments(r.center,Colors[completed.Outer],burst,12+Mathf.Min(clearCombo,15),65*power,4,true);
+            DrawFxFragments(r.center,Colors[completed.Outer],burst,clearCombo>=5?12+Mathf.Min(clearCombo,15):8,65*power,4,clearCombo>=5);
             AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
