@@ -234,11 +234,16 @@ namespace NestPop.Presentation
                         (1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((winkAge-.255f)/.065f))) : 0f;
                     Rect left = rect; left.width *= .5f;
                     Rect right = left; right.x += left.width;
+                    Rect closedEye = right;
                     float pivot = right.y + right.height*(120f/256f);
-                    right.height *= 1f-.92f*wink;
+                    right.height *= 1f-.55f*wink;
                     right.y = pivot-right.height*(120f/256f);
                     Fill(left,Color.white,texture,false,new Rect(0,0,.5f,1));
-                    Fill(right,Color.white,texture,false,new Rect(.5f,0,.5f,1));
+                    // Fade the open eye (including its highlight) into the existing closed eyelid artwork.
+                    float lid = Mathf.SmoothStep(0f,1f,Mathf.Clamp01(wink/.85f));
+                    Fill(right,new Color(1f,1f,1f,1f-lid),texture,false,new Rect(.5f,0,.5f,1));
+                    if (greeting && geroFaces[2] != null)
+                        Fill(closedEye,new Color(1f,1f,1f,lid),geroFaces[2],false,new Rect(.5f,0,.5f,1));
                 }
                 else Fill(rect, Color.white, texture);
             }
