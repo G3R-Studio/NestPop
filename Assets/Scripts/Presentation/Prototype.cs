@@ -423,15 +423,10 @@ namespace NestPop.Presentation
         private System.Collections.IEnumerator InitializeGame()
         {
             const float minimumStageSeconds=1f;
-            const float minimumStudioSeconds=2.5f; // Full GERO greeting plus a short resting pose.
             // The greeting owns this stage: no game asset preparation while GERO waves.
             yield return null;
-            float greetingElapsed=0f;
-            while(greetingElapsed<minimumStudioSeconds)
-            {
-                if(!AppInactive)greetingElapsed+=Time.unscaledDeltaTime;
+            while(AppInactive||!GeroGreetingFinished(Time.unscaledTime))
                 yield return null;
-            }
             Navigate(Page.Splash);
             float splashStarted=Time.realtimeSinceStartup;
             yield return new WaitForEndOfFrame();

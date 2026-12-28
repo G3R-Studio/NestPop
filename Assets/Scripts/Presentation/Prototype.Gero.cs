@@ -35,7 +35,10 @@ namespace NestPop.Presentation
             SetGeroMood(GeroMood.Happy, GeroTapReactionDuration);
             return true;
         }
+        private const float GeroGreetingDuration = 1.2f;
         private float geroGreetingAt = -100f;
+        private float GeroGreetingAge(float now) => now - Mathf.Max(pageEntered, geroGreetingAt);
+        private bool GeroGreetingFinished(float now) => GeroGreetingAge(now) >= GeroGreetingDuration;
         private float geroBlinkAt = -100f;
         private float geroIdleAt = -100f;
         private float geroNextIdleReaction=-1f;
@@ -115,8 +118,8 @@ namespace NestPop.Presentation
             bounds.y -= breath * sizeScale * seatAnchor;
             {
                 float motion = reducedEffects && tap >= 1f ? 0f : 1f;
-                float greetingAge = now - Mathf.Max(pageEntered, geroGreetingAt);
-                float wave = greetingAge >= 0f && greetingAge < 1.2f ? Mathf.Sin(greetingAge * Mathf.PI / 1.2f) * (35f + 22f * Mathf.Sin(greetingAge * 19f)) : 0f;
+                float greetingAge = GeroGreetingAge(now);
+                float wave = greetingAge >= 0f && greetingAge < GeroGreetingDuration ? Mathf.Sin(greetingAge * Mathf.PI / GeroGreetingDuration) * (35f + 22f * Mathf.Sin(greetingAge * 19f)) : 0f;
                 float pulse = Mathf.Sin(flight * Mathf.PI);
                 float anticipation = age < .10f ? Mathf.Sin(age / .10f * Mathf.PI) : 0f;
                 float landing = age >= .40f && age < .53f ? Mathf.Sin((age-.40f)/.13f*Mathf.PI) : 0f;
