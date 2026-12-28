@@ -4,8 +4,9 @@ namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
-        private AudioClip geroClip;
-        private const string SoundRoot="Audio/Softpop/wav/";
+        private AudioClip geroClip, placeAltClip;
+        private float lastClearTime = -10f;
+        private const string SoundRoot="Audio/NestPopUI/";
         private static AudioClip LoadSound(string path)
         {
             var clip=Resources.Load<AudioClip>(SoundRoot+path);
@@ -23,23 +24,25 @@ namespace NestPop.Presentation
             audioSource=gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake=false;
             audioSource.spatialBlend=0;
-            audioSource.pitch=.94f;
+            audioSource.pitch=1f;
             var lowPass=gameObject.AddComponent<AudioLowPassFilter>();
-            lowPass.cutoffFrequency=4800f;
+            lowPass.cutoffFrequency=6500f;
             lowPass.lowpassResonanceQ=1f;
-            pickClip=LoadSound("hover/hover_01");yield return null;
-            placeClip=LoadSound("drop/drop_01");yield return null;
-            returnClip=LoadSound("cancel/cancel_01");yield return null;
-            buttonClip=LoadSound("tap/tap_01");yield return null;
-            clearClip=LoadSound("pop/pop_02");yield return null;
-            mergeClip=LoadSound("pop/pop_01");
+            pickClip=LoadSound("pick");yield return null;
+            placeClip=LoadSound("place");yield return null;
+            returnClip=LoadSound("return");yield return null;
+            buttonClip=LoadSound("button");yield return null;
+            clearClip=LoadSound("clear");yield return null;
+            mergeClip=LoadSound("merge");
             mergeThirdClip=mergeClip;yield return null;
-            geroClip=LoadSound("confirm/confirm_02");yield return null;
+            placeAltClip=LoadSound("place_alt");yield return null;
         }
         private void Play(AudioClip clip)
         {
             if(!sound||appPaused||audioSource==null||clip==null)return;
-            float volume=clip==buttonClip?.20f:clip==pickClip?.23f:clip==returnClip?.21f:clip==clearClip?.42f:clip==mergeClip?.36f:clip==geroClip?.28f:.32f;
+            if(clip==clearClip){if(Time.unscaledTime-lastClearTime<.08f)return;lastClearTime=Time.unscaledTime;}
+            if(clip==placeClip&&placeAltClip!=null&&Random.value<.5f)clip=placeAltClip;
+            float volume=clip==buttonClip?.18f:clip==pickClip?.16f:clip==returnClip?.16f:clip==clearClip?.30f:clip==mergeClip?.27f:.24f;
             audioSource.PlayOneShot(clip,volume);
         }
     }
