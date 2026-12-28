@@ -242,8 +242,10 @@ namespace NestPop.Presentation
                     // Fade the open eye (including its highlight) into the existing closed eyelid artwork.
                     float lid = Mathf.SmoothStep(0f,1f,Mathf.Clamp01(wink/.85f));
                     Fill(right,new Color(1f,1f,1f,1f-lid),texture,false,new Rect(.5f,0,.5f,1));
-                    if (greeting && geroFaces[2] != null)
-                        Fill(closedEye,new Color(1f,1f,1f,lid),geroFaces[2],false,new Rect(.5f,0,.5f,1));
+                    // Keep the pooled image count fixed during mascot-only redraws.
+                    // Otherwise the extra eyelid image can overwrite the next board cell.
+                    Fill(closedEye,new Color(1f,1f,1f,greeting && geroFaces[2] != null ? lid : 0f),
+                        geroFaces[2] != null ? geroFaces[2] : texture,false,new Rect(.5f,0,.5f,1));
                 }
                 else Fill(rect, Color.white, texture);
             }
