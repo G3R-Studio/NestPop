@@ -119,7 +119,17 @@ namespace NestPop.Presentation
             {
                 float motion = reducedEffects && tap >= 1f ? 0f : 1f;
                 float greetingAge = GeroGreetingAge(now);
-                float wave = greetingAge >= 0f && greetingAge < GeroGreetingDuration ? Mathf.Sin(greetingAge * Mathf.PI / GeroGreetingDuration) * (35f + 22f * Mathf.Sin(greetingAge * 19f)) : 0f;
+                // Raise the arm once, wave gently around the raised pose, then lower it.
+                float wave = 0f;
+                if (greetingAge >= 0f && greetingAge < GeroGreetingDuration)
+                {
+                    float t = greetingAge / GeroGreetingDuration;
+                    float lift = Mathf.SmoothStep(0f,1f,Mathf.Clamp01(t/.24f));
+                    float lower = 1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((t-.76f)/.24f));
+                    float w = Mathf.Clamp01((t-.24f)/.52f);
+                    float gesture = Mathf.Sin(w*Mathf.PI*4f)*Mathf.Sin(w*Mathf.PI);
+                    wave = lift*lower*(60f+10f*gesture);
+                }
                 float pulse = Mathf.Sin(flight * Mathf.PI);
                 float anticipation = age < .10f ? Mathf.Sin(age / .10f * Mathf.PI) : 0f;
                 float landing = age >= .40f && age < .53f ? Mathf.Sin((age-.40f)/.13f*Mathf.PI) : 0f;
