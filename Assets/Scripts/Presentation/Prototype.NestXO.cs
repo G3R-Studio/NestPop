@@ -9,79 +9,21 @@ namespace NestPop.Presentation
     public sealed partial class Prototype
     {
         // Independent, session-only endless tic-tac-toe Easter egg.
-        private readonly int[] xoBoard=new int[9];
-        private static readonly int[,] XoLines={{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
-        private int xoWins,xoLosses,xoWinner;
-        private readonly List<int> xoPlayer=new List<int>(3),xoBot=new List<int>(3);
-        private readonly int[] xoDestroyed={-1,-1};
-        private readonly float[] xoDestroyedAt={-10f,-10f};
-        private const float XoBurstDuration=.55f;
-        private float xoBotDelay;
-        private readonly System.Random xoRandom=new System.Random();
-        private bool xoBotPending;
-        private void ResetNestXO()
-        {
-            System.Array.Clear(xoBoard,0,9);xoPlayer.Clear();xoBot.Clear();
-            for(int i=0;i<2;i++){xoDestroyed[i]=-1;xoDestroyedAt[i]=-10f;}
-            xoWinner=0;xoBotPending=false;xoBotDelay=0;redraw=true;
-        }
-        private static bool XoWon(int[] board,int side)
-        {
-            for(int i=0;i<8;i++)
-                if(board[XoLines[i,0]]==side&&board[XoLines[i,1]]==side&&board[XoLines[i,2]]==side)return true;
-            return false;
-        }
-        private void XoMove(int cell,int side)
-        {
-            if(xoBoard[cell]!=0||xoWinner!=0)return;
-            var order=side==1?xoPlayer:xoBot;
-            if(order.Count==3)
-            {
-                int old=order[0];order.RemoveAt(0);xoBoard[old]=0;
-                xoDestroyed[side-1]=old;xoDestroyedAt[side-1]=Time.unscaledTime;Play(clearClip);
-            }
-            xoBoard[cell]=side;order.Add(cell);
-            if(XoWon(xoBoard,side)){xoWinner=side;if(side==1)xoWins++;else xoLosses++;}
-            redraw=true;
-        }
-        private int XoChoose()
-        {
-            // Casual opponent: sometimes misses tactics instead of playing perfectly.
-            var free=new List<int>();
-            for(int i=0;i<9;i++)if(xoBoard[i]==0)free.Add(i);
-            if(free.Count==0)return -1;
-            double decision=xoRandom.NextDouble();
-            if(decision<.35f)return free[xoRandom.Next(free.Count)];
-            bool defend=decision>=.55f;
-            int bestValue=int.MinValue;var choices=new List<int>();
-            for(int i=0;i<9;i++)
-            {
-                if(xoBoard[i]!=0)continue;
-                var board=(int[])xoBoard.Clone();
-                if(xoBot.Count==3)board[xoBot[0]]=0;
-                board[i]=2;
-                int value=i==4?3:i%2==0?2:1;
-                if(XoWon(board,2))value+=1000;
-                else if(defend)for(int j=0;j<9;j++)
-                {
-                    if(board[j]!=0)continue;
-                    var reply=(int[])board.Clone();
-                    if(xoPlayer.Count==3)reply[xoPlayer[0]]=0;
-                    reply[j]=1;
-                    if(XoWon(reply,1))value-=100;
-                }
-                if(value>bestValue){choices.Clear();bestValue=value;}
-                if(value==bestValue)choices.Add(i);
-            }
-            return choices.Count==0?-1:choices[xoRandom.Next(choices.Count)];
-        }
-        private void TickNestXO()
-        {
-            if(!xoBotPending)return;
-            xoBotDelay-=Time.unscaledDeltaTime;
-            if(xoBotDelay>0)return;
-            xoBotPending=false;int cell=XoChoose();if(cell>=0)XoMove(cell,2);redraw=true;
-        }
+        private readonly NestXOController xo=new NestXOController();
+        private int[] xoBoard=>xo.xoBoard;
+        private int xoWins=>xo.xoWins;
+        private int xoLosses=>xo.xoLosses;
+        private int xoWinner=>xo.xoWinner;
+        private List<int> xoPlayer=>xo.xoPlayer;
+        private List<int> xoBot=>xo.xoBot;
+        private int[] xoDestroyed=>xo.xoDestroyed;
+        private float[] xoDestroyedAt=>xo.xoDestroyedAt;
+        private const float XoBurstDuration=NestXOController.XoBurstDuration;
+        private bool xoBotPending {get=>xo.xoBotPending;set=>xo.xoBotPending=value;}
+        private float xoBotDelay {get=>xo.xoBotDelay;set=>xo.xoBotDelay=value;}
+        private void ResetNestXO(){xo.ResetNestXO();redraw=true;}
+        private void XoMove(int cell,int side){xo.XoMove(cell,side,Time.unscaledTime,()=>Play(clearClip));redraw=true;}
+        private void TickNestXO(){if(xo.TickNestXO(Time.unscaledDeltaTime,Time.unscaledTime,()=>Play(clearClip)))redraw=true;}
         private void DrawXoShapeBurst(Vector2 center,string glyph,float t)
         {
             if(reducedEffects)return;
