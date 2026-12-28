@@ -198,13 +198,11 @@ namespace NestPop.Editor
         private static void QueuePending()
         {
             if(SessionState.GetInt(PendingKey,0)==0)return;
-            EditorApplication.update-=ResumeBuild;
-            EditorApplication.update+=ResumeBuild;
+            NestPopBuildCommon.Queue(ResumeBuild);
         }
         private static void ResumeBuild()
         {
-            if(EditorApplication.isCompiling||EditorApplication.isUpdating||BuildPipeline.isBuildingPlayer)return;
-            EditorApplication.update-=ResumeBuild;
+            if(!NestPopBuildCommon.TryResume(ResumeBuild))return;
             int pending=SessionState.GetInt(PendingKey,0);
             SessionState.EraseInt(PendingKey);
             if(pending==0)return;

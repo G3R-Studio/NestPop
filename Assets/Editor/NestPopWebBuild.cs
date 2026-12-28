@@ -39,13 +39,11 @@ namespace NestPop.Editor
         private static void QueuePending()
         {
             if(!SessionState.GetBool(PendingKey,false))return;
-            EditorApplication.update-=ResumeBuild;
-            EditorApplication.update+=ResumeBuild;
+            NestPopBuildCommon.Queue(ResumeBuild);
         }
         private static void ResumeBuild()
         {
-            if(EditorApplication.isCompiling||EditorApplication.isUpdating||BuildPipeline.isBuildingPlayer)return;
-            EditorApplication.update-=ResumeBuild;
+            if(!NestPopBuildCommon.TryResume(ResumeBuild))return;
             if(!SessionState.GetBool(PendingKey,false))return;
             SessionState.EraseBool(PendingKey);
             var profile=AssetDatabase.LoadAssetAtPath<BuildProfile>(ProfilePath);
