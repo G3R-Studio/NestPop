@@ -139,6 +139,12 @@ namespace NestPop.Presentation
         private static readonly string[] IconNames={"settings","volume_on","volume_off","notification_on","notifications_off","cup","stopwatch","hint","leaderboards","star","achievements","target","play","home","refresh","gift","share","close"};
         private IconRegion LoadIcon(string name)
         {
+            if(name=="music_on"||name=="music_off")
+            {
+                var texture=Resources.Load<Texture2D>("UI/Icons/"+name);
+                if(texture==null){Debug.LogError("Nest Pop missing music icon: "+name);return null;}
+                return new IconRegion{texture=texture,uv=new Rect(0,0,1,1)};
+            }
             if(iconAtlas==null)iconAtlas=Resources.Load<Texture2D>("UI/IconsAtlas");
             int i=System.Array.IndexOf(IconNames,name);
             if(iconAtlas==null||i<0){Debug.LogError("Nest Pop missing UI atlas icon: "+name);return null;}

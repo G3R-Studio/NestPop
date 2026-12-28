@@ -308,7 +308,7 @@ namespace NestPop.Presentation
         private IconRegion gear, closeIcon;
         private Texture2D atmosphereGrain, atmospherePattern;
         private RawImage grainLayer, patternLayer, lightWarm, lightCool;
-        private IconRegion soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon,playIcon,homeIcon,refreshIcon,giftIcon,shareIcon;
+        private IconRegion soundOnIcon,soundOffIcon,vibrationOnIcon,vibrationOffIcon,musicOnIcon,musicOffIcon,trophyIcon,boltIcon,puzzleIcon,crownIcon,sparkleIcon,medalIcon,statisticsIcon,playIcon,homeIcon,refreshIcon,giftIcon,shareIcon;
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
@@ -426,6 +426,7 @@ namespace NestPop.Presentation
             soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
             yield return null;
             vibrationOnIcon=LoadIcon("notification_on");vibrationOffIcon=LoadIcon("notifications_off");
+            musicOnIcon=LoadIcon("music_on");musicOffIcon=LoadIcon("music_off");
             yield return null;
             trophyIcon=LoadIcon("cup");boltIcon=LoadIcon("stopwatch");
             yield return null;
