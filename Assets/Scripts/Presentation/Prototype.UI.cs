@@ -77,6 +77,8 @@ namespace NestPop.Presentation
         {
             var anchor=new Vector2(0,1);
             if(t.anchorMin!=anchor)t.anchorMin=anchor;if(t.anchorMax!=anchor)t.anchorMax=anchor;if(t.pivot!=anchor)t.pivot=anchor;
+            r.y+=cardOffset;
+            if(popupTransform&&drawingSettings){r.x=180+(r.x-180)*popupScale;r.y=popupCenterY+(r.y-popupCenterY)*popupScale;r.width*=popupScale;r.height*=popupScale;}
             var pos=new Vector2(r.x,-VisualY(r.y));var size=new Vector2(r.width,r.height);
             if(t.anchoredPosition!=pos)t.anchoredPosition=pos;if(t.sizeDelta!=size)t.sizeDelta=size;
         }
@@ -395,7 +397,7 @@ namespace NestPop.Presentation
             }
             else button=uiButtons[id];
             if(!button.gameObject.activeSelf)button.gameObject.SetActive(true);
-            bool interactable=(!settingsOpen||drawingSettings)&&(page!=Page.End||!endInputLocked);
+            bool interactable=(!drawingSettings||settingsOpen)&&(!settingsOpen||drawingSettings)&&(page!=Page.End||!endInputLocked);
             if(button.interactable!=interactable)button.interactable=interactable;
             Place((RectTransform)button.transform,hitRect);
             if(button.transform.GetSiblingIndex()!=drawOrder)button.transform.SetSiblingIndex(drawOrder);

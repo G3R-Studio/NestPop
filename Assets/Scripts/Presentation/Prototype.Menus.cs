@@ -243,7 +243,8 @@ namespace NestPop.Presentation
         {
             float width=Screen.width/canvasScale,height=Screen.height/canvasScale;
             var rect=new Rect(-root.anchoredPosition.x/canvasScale,root.anchoredPosition.y/canvasScale-extraHeight*(page==Page.Play?.20f:.5f),width,height);
-            Fill(rect,new Color(0,0,0,.93f),Texture2D.whiteTexture);
+            float opacity=PopupClosing?1-Mathf.Clamp01((Time.unscaledTime-popupClosedAt)/.18f):1f;
+            Fill(rect,new Color(0,0,0,.93f*opacity),Texture2D.whiteTexture);
         }
         private void DrawNewPopup()
         {
@@ -276,6 +277,9 @@ namespace NestPop.Presentation
             bool canRestart=paused&&mode!=Mode.Classic&&!InLesson;
             float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
+            float t=Mathf.Clamp01((Time.unscaledTime-popupOpenedAt)/.26f);
+            popupScale=reducedEffects?1f:PopupClosing?Mathf.Lerp(1f,.88f,Ease((Time.unscaledTime-popupClosedAt)/.18f)):1f-.10f*Mathf.Pow(1-t,2)+.035f*Mathf.Sin(t*Mathf.PI*2)*(1-t);
+            popupCenterY=top+height*.5f;popupTransform=true;
             Color popupFace=Surface;
             Color popupShadow=new Color32(30,23,43,255);
             Color popupButton=ButtonColor;
@@ -396,6 +400,7 @@ namespace NestPop.Presentation
                 for(int slot=0;slot<perPage;slot++)
                 {
                     int i=achievementPage*perPage+slot;if(i>=targets.Length)break;
+                    cardOffset=reducedEffects?0:12*(1-Ease(Mathf.Clamp01((Time.unscaledTime-pageEntered-slot*.035f)/.22f)));
                     int y=174+slot*84;bool achieved=(achievementMask&(1<<i))!=0||progress[i]>=targets[i];
                     Card(new Rect(24,y,312,77),Surface);
                     if(achieved)Fill(new Rect(39,y+21,26,26),Accent,AchievementCheckIcon());
@@ -406,6 +411,7 @@ namespace NestPop.Presentation
                     float ratio=achieved?1f:Mathf.Clamp01((float)progress[i]/targets[i]);
                     if(ratio>0)Rounded(new Rect(82,y+59,236*ratio,6),Accent,2f);
                 }
+                cardOffset=0;
                 if(achievementPage>0&&Action(new Rect(24,527,72,42),"",icon:BackArrowIcon())){achievementPage--;redraw=true;}
                 Label(new Rect(100,527,160,42),(achievementPage+1)+" / "+pages,caption);
                 if(achievementPage+1<pages&&Action(new Rect(264,527,72,42),"",icon:AchievementNextArrowIcon())){achievementPage++;redraw=true;}
@@ -417,18 +423,21 @@ namespace NestPop.Presentation
                 long matches=(long)stats.completed+stats.abandoned;
                 string[] labels={T("Finished / quit","Завершено / выход"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed+" / "+stats.abandoned,matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),Clears.ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
+                cardOffset=reducedEffects?0:12*(1-Ease(Mathf.Clamp01((Time.unscaledTime-pageEntered)/.22f)));
                 Card(new Rect(24,151,312,100),Surface);
                 
                 Label(new Rect(24,157,312,23),T("Personal best","Личный рекорд"),smallCaps);
                 IconLabel(new Rect(36,181,288,60),Number(best),scoreStyle,trophyIcon,39,9);
                 for(int i=0;i<labels.Length;i++)
                 {
+                    cardOffset=reducedEffects?0:12*(1-Ease(Mathf.Clamp01((Time.unscaledTime-pageEntered-(1+i/2)*.04f)/.22f)));
                     int x=24+i%2*160,y=260+i/2*105;
                     int width=i==4?312:152;
                     Card(new Rect(x,y,width,94),Surface);
                     Label(new Rect(x+3,y+10,width-6,25),labels[i],smallCaps);
                     Label(new Rect(x+3,y+38,width-6,44),values[i],metric);
                 }
+                cardOffset=0;
                 if(BackButton())Navigate(statsReturn);
             }
             else if(page==Page.End)

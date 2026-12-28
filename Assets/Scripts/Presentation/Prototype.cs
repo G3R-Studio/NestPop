@@ -225,6 +225,11 @@ namespace NestPop.Presentation
         private enum Page { Home, Play, End, Statistics, Modes, Achievements, Studio, Splash, NestXO, OtherGames }
         private Page page=Page.Home;
         private bool settingsOpen, drawingSettings;
+        private float popupOpenedAt=-100f,popupClosedAt=-100f;
+        private bool PopupClosing=>!reducedEffects&&!settingsOpen&&Time.unscaledTime-popupClosedAt<.18f;
+        private float popupScale=1f,popupCenterY;
+        private bool popupTransform;
+        private float cardOffset;
         private bool confirmNewOpen,confirmFromSettings;
         private int settingsFirstButton=int.MaxValue;
         private bool russian {get=>settings.Russian;set=>settings.Russian=value;}
@@ -626,7 +631,7 @@ namespace NestPop.Presentation
         }
         private void Navigate(Page next)
         {
-            settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;
+            settingsOpen=false;drawingSettings=false;settingsFirstButton=int.MaxValue;popupClosedAt=-100f;
             confirmNewOpen=confirmFromSettings=false;
             geroDrawStart=-1;
             if(page==Page.Play||next==Page.Play){geroMood=GeroMood.Neutral;geroMoodUntil=0;geroTapAt=-100f;}
@@ -662,7 +667,7 @@ namespace NestPop.Presentation
             }
             UpdateDragOverlay();
             bool themeAnimating=TickTheme(now);
-            bool animating=(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
+            bool animating=PopupClosing||(!reducedEffects&&settingsOpen&&now-popupOpenedAt<.26f)||(!reducedEffects&&(page==Page.Statistics||page==Page.Achievements)&&now-pageEntered<.35f)||(page==Page.NestXO&&!reducedEffects&&(now-xoDestroyedAt[0]<XoBurstDuration||now-xoDestroyedAt[1]<XoBurstDuration))||((page==Page.Play||page==Page.Home||page==Page.End)&&(activeAchievement>=0||achievementQueue.Count>0))||now-shareNoticeAt<2f||themeAnimating||now-pageEntered<.18f||page==Page.Studio||page==Page.Splash||(page==Page.End&&now-pageEntered<1.0f)||
                 (page==Page.Play&&(ReturningNow()||now-moveTime<1f||now-trayTime<TrayEnterDuration+.12f||now-scoreTime<1.05f||now-comboCelebrateAt<1.15f||now-recordCelebrateAt<1.15f||source>=0||(InLesson&&!reducedEffects)));
             bool geroTapActive=page==Page.Home&&!settingsOpen&&GeroTapProgress(now)<1f;
             bool geroFrame=(page==Page.Home||ShowPlayGero)&&!settingsOpen&&!reducedEffects;
@@ -684,6 +689,7 @@ namespace NestPop.Presentation
             }
             geroDrawStart=-1;
             redraw=clicked;wasAnimating=animating;
+            popupTransform=false;cardOffset=0;
             imageCursor=panelCursor=textCursor=sdfCursor=buttonCursor=drawOrder=0;
             ResetLayer(scoreLayer);ResetLayer(motionLayer);
             float menuAlpha=!reducedEffects&&page!=Page.Play&&page!=Page.Studio&&page!=Page.Splash?Mathf.Lerp(.72f,1f,Ease((now-pageEntered)/.18f)):1f;
@@ -693,7 +699,7 @@ namespace NestPop.Presentation
             if(page==Page.Play && !InLesson && over && Time.unscaledTime-moveTime>=.85f)Navigate(Page.End);
             if(page!=Page.Play)
             {
-                DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen)DrawSettingsPopup();FinishFrame();return;
+                DrawMenu();if(page==Page.End||page==Page.Home)DrawAchievementToast(now);if(settingsOpen||PopupClosing)DrawSettingsPopup();FinishFrame();return;
             }
             if(!InLesson)Fill(Around(new Vector2(319,31),26),new Color32(222,222,222,255),gear);
             if(Action(new Rect(298,12,42,38),InLesson?"X":"",false,ButtonColor,17,null,invisible:!InLesson)){if(InLesson){EndTutorial(false);FinishFrame();return;}else if(!over)Settings();}
@@ -787,7 +793,7 @@ namespace NestPop.Presentation
             }
             DrawAchievementToast(now);
             // Drag is rendered independently above the board.
-            if(settingsOpen)DrawSettingsPopup();
+            if(settingsOpen||PopupClosing)DrawSettingsPopup();
             FinishFrame();
         }
         private void OnDestroy()

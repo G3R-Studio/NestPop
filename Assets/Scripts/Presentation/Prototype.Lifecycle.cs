@@ -35,11 +35,13 @@ namespace NestPop.Presentation
         {
             if(settingsOpen)return;
             if(page==Page.Play){source=hover=activeFinger=-1;returning=null;Persist();}
+            popupOpenedAt=Time.unscaledTime;popupClosedAt=-100f;
             settingsOpen=true;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
             foreach(var button in uiButtons)button.interactable=false;
         }
         private void CloseSettings()
         {
+            popupClosedAt=settingsOpen&&!confirmNewOpen?Time.unscaledTime:-100f;
             settingsOpen=false;settingsFirstButton=int.MaxValue;pageRevision++;clickedButton=-1;redraw=true;
             
             foreach(var button in uiButtons)button.interactable=false;
