@@ -1483,7 +1483,11 @@ namespace NestPop.Presentation
             side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
             Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Flat);
-            if(icon!=null)Fill(Around(r.center,Mathf.Min(r.width,r.height)*.68f),primary?new Color32(22,58,56,255):Ink,icon);
+            if(icon!=null)
+            {
+                bool compactSettingIcon=icon==soundOnIcon||icon==soundOffIcon||icon==vibrationOnIcon||icon==vibrationOffIcon||icon==musicOnIcon||icon==musicOffIcon;
+                Fill(Around(r.center,Mathf.Min(r.width,r.height)*(compactSettingIcon?.50f:.68f)),primary?new Color32(22,58,56,255):Ink,icon);
+            }
             else if(flatIcon!=null)IconLabel(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true),flatIcon,fontSize*.92f,6,true);
             else Label(new Rect(r.x+6,r.y+2,r.width-12,r.height-4),label,TextStyle(fontSize,primary?new Color32(22,58,56,255):Ink,true));
             }
