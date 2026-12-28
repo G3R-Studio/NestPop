@@ -384,7 +384,7 @@ namespace NestPop.Presentation
             menuGradient=LoadBaked("gradient",MakeMenuGradient);
             atmosphereGrain=LoadBaked("grain",MakeAtmosphereGrain);
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
-            BuildCanvas();Navigate(Page.Studio);
+            BuildCanvas();LoadGero();Navigate(Page.Studio);
             StartCoroutine(InitializeGame());
         }
         private void ConfigureFramePacing()
@@ -424,8 +424,17 @@ namespace NestPop.Presentation
         {
             const float minimumStageSeconds=1f;
             const float minimumStudioSeconds=2.5f; // Full GERO greeting plus a short resting pose.
-            float studioStarted=Time.realtimeSinceStartup;
-            // Present the studio first, then prepare assets in small frame-sized batches.
+            // The greeting owns this stage: no game asset preparation while GERO waves.
+            yield return null;
+            float greetingElapsed=0f;
+            while(greetingElapsed<minimumStudioSeconds)
+            {
+                if(!AppInactive)greetingElapsed+=Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Navigate(Page.Splash);
+            float splashStarted=Time.realtimeSinceStartup;
+            yield return new WaitForEndOfFrame();
             yield return null;
             gear=LoadIcon("settings");closeIcon=LoadIcon("close");
             soundOnIcon=LoadIcon("volume_on");soundOffIcon=LoadIcon("volume_off");
@@ -447,14 +456,6 @@ namespace NestPop.Presentation
                 sprites[(int)Shape.Square,n]=LoadBaked("shape_"+(int)Shape.Square+"_"+n,()=>MakeShape(Shape.Square,n));
                 yield return null;
             }
-            int prepared=0;
-            for(int s=0;s<6;s++)for(int n=0;n<4;n++)
-            {
-                if(s==(int)Shape.Square||prepared>=8)continue;
-                sprites[s,n]=LoadBaked("shape_"+s+"_"+n,()=>MakeShape((Shape)s,n));
-                prepared++;
-                yield return null;
-            }
             sound=PlayerPrefs.GetInt("nestpop.sound",1)!=0;
             music=PlayerPrefs.GetInt("nestpop.music",1)!=0;
             vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
@@ -462,11 +463,6 @@ namespace NestPop.Presentation
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(sound)yield return StartCoroutine(PrepareAudio());
 #endif
-            if(logUiDiagnostics&&(Application.isEditor||Debug.isDebugBuild))Debug.Log($"NestPop boot: studio work elapsed {Time.realtimeSinceStartup-studioStarted:F3}s");
-            while(Time.unscaledTime-pageEntered<minimumStudioSeconds||appPaused)yield return null;
-            Navigate(Page.Splash);
-            float splashStarted=Time.realtimeSinceStartup;
-            yield return null;
             yield return StartCoroutine(BuildAtmospherePattern());
             for(int s=0;s<6;s++)for(int n=0;n<4;n++)
             {
@@ -496,9 +492,9 @@ namespace NestPop.Presentation
             // Prewarm on demand: achievements are optional and should not delay the first menu.
             if(hasSession)yield return StartCoroutine(PrewarmAchievements());
             if(logUiDiagnostics&&(Application.isEditor||Debug.isDebugBuild))Debug.Log($"NestPop boot: splash work elapsed {Time.realtimeSinceStartup-splashStarted:F3}s");
-            bootReady=true;
             yield return null;
-            while(Time.unscaledTime-pageEntered<minimumStageSeconds||appPaused)yield return null;
+            while(Time.unscaledTime-pageEntered<minimumStageSeconds||AppInactive)yield return null;
+            bootReady=true;
             Navigate(Page.Home);
             yield return new WaitForEndOfFrame();
 #if UNITY_WEBGL && !UNITY_EDITOR

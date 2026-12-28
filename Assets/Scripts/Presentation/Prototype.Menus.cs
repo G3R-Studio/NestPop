@@ -320,7 +320,9 @@ namespace NestPop.Presentation
                 float turn=Mathf.Floor(turns)*90+90*Ease(Mathf.Clamp01(phase/.68f));
                 float spread=8*Mathf.Sin(Mathf.PI*Mathf.Clamp01(phase/.68f));
                 var center=new Vector2(180,350-7*Mathf.Sin(phase*Mathf.PI));
-                DrawNestedMark(center,122,turn,spread);
+                if(sprites[(int)Shape.Square,0]!=null&&sprites[(int)Shape.Square,1]!=null&&sprites[(int)Shape.Square,2]!=null&&sprites[(int)Shape.Square,3]!=null)
+                    DrawNestedMark(center,122,turn,spread);
+                else Label(new Rect(30,320,300,60),T("Loading…","Загрузка…"),TextStyle(22,Ink,true));
                 return;
             }
             if(page==Page.Home)
