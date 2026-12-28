@@ -35,7 +35,9 @@ namespace NestPop.Presentation
             SetGeroMood(GeroMood.Happy, GeroTapReactionDuration);
             return true;
         }
-        private const float GeroGreetingDuration = 1.2f;
+        private const float GeroGreetingLeadIn = .35f;
+        private const float GeroGreetingMotionDuration = 1.55f;
+        private const float GeroGreetingDuration = GeroGreetingLeadIn + GeroGreetingMotionDuration;
         private float geroGreetingAt = -100f;
         private float GeroGreetingAge(float now) => now - Mathf.Max(pageEntered, geroGreetingAt);
         private bool GeroGreetingFinished(float now) => GeroGreetingAge(now) >= GeroGreetingDuration;
@@ -106,9 +108,9 @@ namespace NestPop.Presentation
             float age = tap * GeroTapMotionDuration;
             float flight = Mathf.Clamp01((age - .10f) / .30f);
             float bounce = 40f * flight * (1f - flight);
-            float greetingAge = GeroGreetingAge(now);
+            float greetingAge = GeroGreetingAge(now)-GeroGreetingLeadIn;
             float greetingJump = 0f, greetingSquash = 0f;
-            if (!reducedEffects && greetingAge >= 0f && greetingAge < GeroGreetingDuration)
+            if (!reducedEffects && greetingAge >= 0f && greetingAge < GeroGreetingMotionDuration)
             {
                 float j = Mathf.Clamp01((greetingAge-.12f)/.38f);
                 greetingJump = Mathf.Sin(j*Mathf.PI);
@@ -130,9 +132,9 @@ namespace NestPop.Presentation
                 float motion = reducedEffects && tap >= 1f ? 0f : 1f;
                 // Raise the arm once, wave gently around the raised pose, then lower it.
                 float wave = 0f;
-                if (greetingAge >= 0f && greetingAge < GeroGreetingDuration)
+                if (greetingAge >= 0f && greetingAge < GeroGreetingMotionDuration)
                 {
-                    float t = greetingAge / GeroGreetingDuration;
+                    float t = Mathf.Clamp01((greetingAge-.40f)/(GeroGreetingMotionDuration-.40f));
                     float lift = Mathf.SmoothStep(0f,1f,Mathf.Clamp01(t/.24f));
                     float lower = 1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((t-.76f)/.24f));
                     float w = Mathf.Clamp01((t-.24f)/.52f);
@@ -186,7 +188,8 @@ namespace NestPop.Presentation
             {
                 var rect = bounds;
                 // Eye texture has common canvas bounds; collapse around eye center.
-                if (i == 0 && !reducedEffects)
+                bool greeting = greetingAge >= 0f && greetingAge < GeroGreetingMotionDuration;
+                if (i == 0 && !reducedEffects && !greeting)
                 {
                     float phase = now - geroBlinkAt < .16f ? now - geroBlinkAt : Mathf.Repeat(now, 4.7f);
                     float blink = phase < .16f ? Mathf.Max(.08f, Mathf.Abs(phase - .08f) / .08f) : 1f;
@@ -221,8 +224,21 @@ namespace NestPop.Presentation
                     else if (geroMood == GeroMood.Surprise) face = 5;
                     else if (geroMood == GeroMood.Sleep) face = 6;
                 }
-                if (face >= 0 && geroFaces[face] != null) texture = geroFaces[face];
-                Fill(rect, Color.white, texture);
+                if (greeting && i == 1 && geroFaces[3] != null) texture = geroFaces[3];
+                else if (face >= 0 && geroFaces[face] != null) texture = geroFaces[face];
+                if (i == 0 && !reducedEffects)
+                {
+                    // Separate the two eyes using the existing transparent eye atlas.
+                    float wink = greeting ? Mathf.Sin(Mathf.PI*Mathf.Clamp01((greetingAge-.78f)/.32f)) : 0f;
+                    Rect left = rect; left.width *= .5f;
+                    Rect right = left; right.x += left.width;
+                    float pivot = right.y + right.height*(120f/256f);
+                    right.height *= 1f-.92f*wink;
+                    right.y = pivot-right.height*(120f/256f);
+                    Fill(left,Color.white,texture,false,new Rect(0,0,.5f,1));
+                    Fill(right,Color.white,texture,false,new Rect(.5f,0,.5f,1));
+                }
+                else Fill(rect, Color.white, texture);
             }
         }
         private void GeroSoftPart(Rect bounds, Texture2D texture, float x, float y,
