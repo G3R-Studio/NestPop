@@ -152,7 +152,7 @@ namespace NestPop.Presentation
             DrawFxRing(r.center,(18+48*p)*power,new Color(1f,.86f,.49f),.95f*(1-burst),32);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
             DrawFxFragments(r.center,Colors[completed.Outer],burst,clearCombo>=5?16+Mathf.Min(clearCombo,15):14,78*power,5,clearCombo>=5);
-            AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,TextStyle(23,new Color(1f,.88f,.55f),true),1-burst);
+            AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,TextStyle(Mathf.RoundToInt(23+4*Mathf.Sin(Mathf.PI*Mathf.Clamp01(burst/.35f))),new Color(1f,.88f,.55f),true),1-burst);
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
         {
@@ -177,9 +177,12 @@ namespace NestPop.Presentation
             color.a=Mathf.Clamp01(alpha);
             for(int j=0;j<count;j++)
             {
-                float a=j*Mathf.PI*2/count;
-                Vector2 pos=center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius;
-                Rounded(Around(pos,3),color);
+                if(j%3==0)continue;
+                float a=j*Mathf.PI*2/count+.18f*Mathf.Sin(j*7.31f);
+                float distance=radius*(.68f+.32f*Mathf.Sin(j*13.7f+2f));
+                Vector2 pos=center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*distance;
+                Color spark=color;spark.a*=.45f+.55f*(j%5)/4f;
+                Rounded(Around(pos,2f+(j%4)*.65f),spark);
             }
         }
         private void DrawFxFragments(Vector2 center,Color color,float t,int count,float reach,float size,bool rainbow)

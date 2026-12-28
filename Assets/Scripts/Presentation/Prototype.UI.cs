@@ -336,13 +336,24 @@ namespace NestPop.Presentation
             Fill(r,color,GetSmoothButtonFace(bucket));
         }
         private int pressedVisualButton=-1,pressedVisualRevision=-1;
+        private float pressVisualAmount;
+        private bool pressVisualHeld;
+        private void ReleaseVisualButton(){pressVisualHeld=false;redraw=true;}
+        private void TickVisualButton()
+        {
+            if(pressedVisualButton<0)return;
+            if(reducedEffects||pressedVisualRevision!=pageRevision){pressedVisualButton=-1;pressVisualAmount=0;pressVisualHeld=false;redraw=true;return;}
+            pressVisualAmount=Mathf.MoveTowards(pressVisualAmount,pressVisualHeld?1f:0f,Time.unscaledDeltaTime/(pressVisualHeld?.08f:.16f));
+            redraw=true;
+            if(!pressVisualHeld&&pressVisualAmount<=0)pressedVisualButton=-1;
+        }
         private bool Action(Rect r,string label,bool primary=false,Color? face=null,int fontSize=17,IconRegion icon=null,bool silent=false,bool invisible=false,IconRegion flatIcon=null)
         {
             if(icon==null&&flatIcon==null&&(label=="Back"||label=="Назад"))flatIcon=BackArrowIcon();
             Rect hitRect=r;
             int visualId=buttonCursor;
             bool held=!reducedEffects&&visualId<uiButtons.Count&&uiButtons[visualId].interactable&&uiButtons[visualId].gameObject.activeSelf&&uiButtons[visualId].GetComponent<EventTrigger>()!=null&&pressedVisualButton==visualId&&pressedVisualRevision==pageRevision;
-            if(held)r.y+=2f;
+            if(held)r.y+=2f*Ease(pressVisualAmount);
             Color buttonFace=face??(primary?Accent:ButtonColor);
             // One raised button style across every page, including compact icon buttons.
             if(!invisible)
@@ -375,10 +386,10 @@ namespace NestPop.Presentation
                 button.onClick.AddListener(()=>{if((page==Page.End&&endInputLocked)||(settingsOpen&&captured<settingsFirstButton))return;clickedButton=captured;clickedPage=page;clickedRevision=pageRevision;});
                 var trigger=obj.AddComponent<EventTrigger>();
                 var down=new EventTrigger.Entry{eventID=EventTriggerType.PointerDown};
-                down.callback.AddListener(_=>{if(button.interactable){pressedVisualButton=captured;pressedVisualRevision=pageRevision;redraw=true;}});
+                down.callback.AddListener(_=>{if(button.interactable){pressedVisualButton=captured;pressedVisualRevision=pageRevision;pressVisualAmount=0;pressVisualHeld=true;redraw=true;}});
                 trigger.triggers.Add(down);
                 var up=new EventTrigger.Entry{eventID=EventTriggerType.PointerUp};
-                up.callback.AddListener(_=>{pressedVisualButton=-1;redraw=true;});
+                up.callback.AddListener(_=>ReleaseVisualButton());
                 trigger.triggers.Add(up);
                 uiButtons.Add(button);
             }

@@ -512,8 +512,9 @@ namespace NestPop.Presentation
             if(page==Page.Studio||page==Page.Splash)return;
             if(page==Page.End&&endInputLocked&&Time.unscaledTime-pageEntered>=EndInputDelay&&Input.touchCount==0&&!Input.GetMouseButton(0))
             {endInputLocked=false;redraw=true;}
-            if(AppInactive){pressedVisualButton=-1;return;}
-            if(pressedVisualButton>=0&&Input.touchCount==0&&!Input.GetMouseButton(0)){pressedVisualButton=-1;redraw=true;}
+            if(AppInactive){pressedVisualButton=-1;pressVisualHeld=false;pressVisualAmount=0;return;}
+            if(pressVisualHeld&&Input.touchCount==0&&!Input.GetMouseButton(0))ReleaseVisualButton();
+            TickVisualButton();
             if(BackPressed()){HandleBack();return;}
             if(GameplayActive&&mode!=Mode.Classic)
                 challengeSummary.seconds+=mode==Mode.Sprint?Mathf.Min(sprintSeconds,Time.unscaledDeltaTime):Time.unscaledDeltaTime;
