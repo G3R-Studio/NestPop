@@ -10,6 +10,7 @@ namespace NestPop.Presentation
     {
         private void Card(Rect r,Color color)
         {
+            Rounded(new Rect(r.x,r.y+2,r.width,r.height),new Color(.08f,.05f,.13f,.24f),1.1f);
             Rounded(r,color,1.1f,Relief.Raised);
         }
         private void DrawNestedMark(Vector2 center,float size,float angle=0,float spread=0)
@@ -251,7 +252,7 @@ namespace NestPop.Presentation
             bool paused=page==Page.Play;
             const float height=218;float top=(660-height)*.5f+(paused?extraHeight*.30f:0);
             Color face=Surface;
-            Color shadow=new Color32(47,30,27,255);
+            Color shadow=new Color32(30,23,43,255);
             Color button=ButtonColor;
             Rounded(new Rect(24,top+5,312,height),shadow,1f);Card(new Rect(24,top,312,height),face);
             Label(new Rect(42,top+12,248,42),T("Start over?","Начать заново?"),TextStyle(25,Ink,true));
@@ -276,7 +277,7 @@ namespace NestPop.Presentation
             float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
             Color popupFace=Surface;
-            Color popupShadow=new Color32(47,30,27,255);
+            Color popupShadow=new Color32(30,23,43,255);
             Color popupButton=ButtonColor;
             Rounded(new Rect(24,top+5,312,height),popupShadow,1f);
             Card(new Rect(24,top,312,height),popupFace);

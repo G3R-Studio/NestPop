@@ -314,13 +314,13 @@ namespace NestPop.Presentation
             // One raised button style across every page, including compact icon buttons.
             if(!invisible)
             {
-            float depth=Mathf.Clamp(r.height*.045f,1.5f,2.5f);
-            if(drawingSettings&&!primary)buttonFace=Color.Lerp(buttonFace,Color.white,.06f);
-            Color shadow=new Color(.09f,.05f,.15f,.23f*buttonFace.a);
+            float depth=Mathf.Clamp(r.height*.065f,2f,3.5f);
+            if(drawingSettings&&!primary)buttonFace=Color.Lerp(buttonFace,Color.white,.04f);
+            Color shadow=new Color(.09f,.05f,.15f,.32f*buttonFace.a);
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),shadow,.65f);
-            Color rim=Color.Lerp(buttonFace,Color.white,.14f);rim.a=buttonFace.a;
-            Rounded(new Rect(r.x,r.y,r.width,r.height-depth),rim,.65f);
-            Rounded(new Rect(r.x+1,r.y+1,r.width-2,r.height-depth-2),buttonFace,.65f,Relief.Raised);
+            Color side=Color.Lerp(buttonFace,Color.black,.23f);side.a=buttonFace.a;
+            Rounded(new Rect(r.x,r.y+depth*.55f,r.width,r.height-depth),side,.65f);
+            Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.65f,Relief.Raised);
             if(icon!=null)
             {
                 bool compactSettingIcon=icon==soundOnIcon||icon==soundOffIcon||icon==vibrationOnIcon||icon==vibrationOffIcon||icon==musicOnIcon||icon==musicOffIcon;

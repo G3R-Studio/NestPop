@@ -317,8 +317,8 @@ namespace NestPop.Presentation
         private TypeStyle smallCaps;
         private struct TypeStyle { public int size; public Color color; public FontWeight weight; }
         private TypeStyle heading, scoreStyle, caption, metric, menuTitle;
-        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(89,60,54,255), Accent=new Color32(113,235,174,255);
-        private static readonly Color ButtonColor=new Color32(91,78,119,255);
+        private static readonly Color Ink=new Color32(255,255,255,255), Muted=new Color32(244,224,208,255), Surface=new Color32(57,48,77,255), Accent=new Color32(113,235,174,255);
+        private static readonly Color ButtonColor=new Color32(112,99,140,255);
         private struct GameplayPalette
         {
             public Color background,board,cell,accent;
@@ -734,7 +734,7 @@ namespace NestPop.Presentation
                 Rect r=BoardRect(i);r.x+=shake;
                 bool legalHover=hover==i&&Legal(i);
                 Color well=Color.Lerp(themeCurrent.cell,Color.white,.07f);
-                Rounded(r,legalHover?Color.Lerp(well,themeCurrent.accent,.40f):well,1.15f,Relief.Recessed);
+                Fill(r,legalHover?Color.Lerp(well,themeCurrent.accent,.40f):well,recessedTexture);
                 var p=game.Board(i);
                 if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover)

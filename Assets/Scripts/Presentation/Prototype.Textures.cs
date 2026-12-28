@@ -112,10 +112,10 @@ namespace NestPop.Presentation
             var patternUV=new Rect(.08f,.12f,w/tile,h/tile);
             if(grainLayer.uvRect!=grainUV)grainLayer.uvRect=grainUV;
             if(patternLayer.uvRect!=patternUV)patternLayer.uvRect=patternUV;
-            var grainColor=new Color(1,1,1,.028f*strength);if(grainLayer.color!=grainColor)grainLayer.color=grainColor;
+            var grainColor=new Color(1,1,1,.008f*strength);if(grainLayer.color!=grainColor)grainLayer.color=grainColor;
             // Keep the playfield free of decorative shapes; retain grain and ambient lighting.
             patternLayer.enabled=visible&&!play;
-            var patternColor=new Color(1,1,1,.045f*strength);if(patternLayer.color!=patternColor)patternLayer.color=patternColor;
+            var patternColor=new Color(1,1,1,.020f*strength);if(patternLayer.color!=patternColor)patternLayer.color=patternColor;
             float t=reducedEffects?0f:now;
             Color warm=play?Color.Lerp(themeCurrent.accent,Color.white,.20f):new Color(.72f,.67f,1f);
             Color cool=play?Color.Lerp(themeCurrent.background,Color.white,.36f):new Color(.53f,.43f,.78f);
@@ -199,10 +199,10 @@ namespace NestPop.Presentation
                     // Broad directional inner shadow, not a narrow metallic outline.
                     float edge=Mathf.Exp(-Mathf.Max(0,distance)/3.2f);
                     if(relief<0)
-                        value=.91f-edge*(.16f+.48f*Mathf.Max(0,light))+
-                            edge*.09f*Mathf.Max(0,-light);
+                        value=.90f-edge*(.10f+.36f*Mathf.Max(0,light))+
+                            edge*.13f*Mathf.Max(0,-light)-.18f*Mathf.Exp(-Mathf.Max(0,32-py)/8f)+.05f*(1-(py+32)/64f);
                     else
-                        value=.97f+edge*(.09f*light-.035f);
+                        value=.86f+.14f*(py+32)/64f+edge*(.10f*light-.025f);
                 }
                 pixels[y*n+x]=new Color(value,value,value,alpha);
             }

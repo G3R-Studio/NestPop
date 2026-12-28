@@ -136,16 +136,16 @@ namespace NestPop.Presentation
             float p=Ease(burst);
             if(!reducedEffects&&elapsed<.16f)
             {
-                Color flash=Color.white;flash.a=.90f*(1-Mathf.Clamp01(elapsed/.16f));
-                Fill(Around(r.center,BoardCell*2.05f),flash,glow);
+                Color flash=Color.white;flash.a=.48f*(1-Mathf.Clamp01(elapsed/.16f));
+                Fill(Around(r.center,BoardCell*1.35f),flash,glow);
             }
             float power=1+Mathf.Min(5,Mathf.Max(0,clearCombo-1))*.13f;
-            Color halo=Colors[completed.Outer];halo.a=.48f*(1-burst);
+            Color halo=Colors[completed.Outer];halo.a=.27f*(1-burst);
             if(!reducedEffects)Fill(Around(r.center,(65+65*p)*power),halo,glow);
-            DrawFxRing(r.center,(18+48*p)*power,Colors[completed.Outer],.8f*(1-burst),20);
+            DrawFxRing(r.center,(18+48*p)*power,new Color(1f,.86f,.49f),.95f*(1-burst),32);
             DrawShapeBurst(completed.Shape,r.center,burst,power);
             DrawFxFragments(r.center,Colors[completed.Outer],burst,clearCombo>=5?16+Mathf.Min(clearCombo,15):14,78*power,5,clearCombo>=5);
-            AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,heading,1-burst);
+            AnimatedLabel(new Rect(r.x-12,r.y+20-34*p,r.width+24,40),"+"+gain,TextStyle(23,new Color(1f,.88f,.55f),true),1-burst);
         }
         private void DrawShapeBurst(Shape shape,Vector2 center,float t,float power)
         {
@@ -159,7 +159,7 @@ namespace NestPop.Presentation
                 float reach=(29+40*travel)*power*(.82f+.18f*(j%3));
                 Vector2 pos=center+dir*reach+Vector2.down*(-14*t*t);
                 Color tint=Color.white;tint.a=fade*.9f;
-                float size=(24+4*(j%3))*(1-.65f*t);
+                float size=(14+3*(j%3))*(1-.65f*t);
                 FillParticle(pos,size,tint,sprites[(int)shape,j%4],j*31+(j%2==0?1:-1)*t*100);
             }
         }
