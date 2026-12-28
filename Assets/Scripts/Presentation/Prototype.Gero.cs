@@ -5,8 +5,6 @@ namespace NestPop.Presentation
 {
     public sealed partial class Prototype
     {
-        private Texture2D[] geroLayers;
-        private bool geroLoaded;
         private int geroDrawStart=-1,geroDrawOrder;
         private void RefreshGeroOnly()
         {
@@ -20,8 +18,6 @@ namespace NestPop.Presentation
         private enum GeroMood { Neutral, Happy, Sad, Surprise, Celebrate, Sleep }
         private GeroMood geroMood;
         private float geroMoodUntil;
-        private Texture2D[] geroFaces;
-        private Texture2D[] geroRig;
         private void SetGeroMood(GeroMood mood, float duration)
         {
             geroMood = mood;
@@ -68,27 +64,11 @@ namespace NestPop.Presentation
             geroNextIdleReaction=now+duration+(12f+10f*(float)geroRandom.NextDouble());
         }
 
-        private static readonly string[] GeroLayerNames = { "eyes", "mouth" };
-
-        private bool LoadGero()
-        {
-            if (!geroLoaded)
-            {
-                geroLoaded = true;
-
-                geroLayers = new Texture2D[GeroLayerNames.Length];
-                for (int i = 0; i < geroLayers.Length; i++)
-                    geroLayers[i] = Resources.Load<Texture2D>("GERO/" + GeroLayerNames[i]);
-                string[] rig = { "rig_body", "arm_left", "arm_right", "foot_left", "foot_right", "crest" };
-                geroRig = new Texture2D[rig.Length];
-                for (int i = 0; i < rig.Length; i++) geroRig[i] = Resources.Load<Texture2D>("GERO/" + rig[i]);
-                string[] faces = { "eyes_happy", "eyes_sad", "eyes_sleep", "mouth_happy", "mouth_sad", "mouth_surprise", "mouth_sleep" };
-                geroFaces = new Texture2D[faces.Length];
-                for (int i = 0; i < faces.Length; i++) geroFaces[i] = Resources.Load<Texture2D>("GERO/" + faces[i]);
-            }
-            return System.Array.TrueForAll(geroRig, texture => texture != null)
-                && System.Array.TrueForAll(geroLayers, texture => texture != null);
-        }
+        private readonly GeroController gero=new GeroController();
+        private Texture2D[] geroLayers=>gero.geroLayers;
+        private Texture2D[] geroFaces=>gero.geroFaces;
+        private Texture2D[] geroRig=>gero.geroRig;
+        private bool LoadGero()=>gero.LoadGero();
 
         // Uses the pooled UI renderer at the active home display cadence.
         private void DrawStudioGero(float time)
