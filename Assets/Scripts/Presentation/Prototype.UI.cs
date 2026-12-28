@@ -73,12 +73,18 @@ namespace NestPop.Presentation
             // Gameplay coordinates, including the tray, remain shared with hit testing.
             return y+extraHeight*(page==Page.Play?.20f:.5f);
         }
+        private Rect AnimatedUiRect(Rect r)
+        {
+            r.y+=cardOffset;
+            if(popupTransform&&drawingSettings){r.x=180+(r.x-180)*popupScale;r.y=popupCenterY+(r.y-popupCenterY)*popupScale;r.width*=popupScale;r.height*=popupScale;}
+            return r;
+        }
+        private float AnimatedUiScale=>popupTransform&&drawingSettings?popupScale:1f;
         private void Place(RectTransform t,Rect r)
         {
             var anchor=new Vector2(0,1);
             if(t.anchorMin!=anchor)t.anchorMin=anchor;if(t.anchorMax!=anchor)t.anchorMax=anchor;if(t.pivot!=anchor)t.pivot=anchor;
-            r.y+=cardOffset;
-            if(popupTransform&&drawingSettings){r.x=180+(r.x-180)*popupScale;r.y=popupCenterY+(r.y-popupCenterY)*popupScale;r.width*=popupScale;r.height*=popupScale;}
+            r=AnimatedUiRect(r);
             var pos=new Vector2(r.x,-VisualY(r.y));var size=new Vector2(r.width,r.height);
             if(t.anchoredPosition!=pos)t.anchoredPosition=pos;if(t.sizeDelta!=size)t.sizeDelta=size;
         }
@@ -189,7 +195,8 @@ namespace NestPop.Presentation
             const float baseSize=52f;
             if(g.fontSize!=baseSize)g.fontSize=baseSize;
             if(g.enableAutoSizing)g.enableAutoSizing=false;
-            float glyphScale=fontSize/baseSize;
+            r=AnimatedUiRect(r);
+            float glyphScale=fontSize/baseSize*AnimatedUiScale;
             if(g.alignment!=TextAlignmentOptions.Center)g.alignment=TextAlignmentOptions.Center;
             if(g.textWrappingMode!=TextWrappingModes.NoWrap)g.textWrappingMode=TextWrappingModes.NoWrap;
             if(g.overflowMode!=TextOverflowModes.Overflow)g.overflowMode=TextOverflowModes.Overflow;
@@ -218,6 +225,8 @@ namespace NestPop.Presentation
         private void Label(Rect r,string value,TypeStyle style,float alpha=1,bool logo=false,bool rainbow=false,float rainbowDepth=1f)
         {
             if(!logo&&SdfLabel(r,value,style,alpha,rainbow:rainbow,brightness:rainbowDepth))return;
+            r=AnimatedUiRect(r);
+            float animationScale=AnimatedUiScale;
             var g=Pool(texts,ref textCursor);
             g.TryGetComponent<ScoreRainbow>(out var gradient);
             if(rainbow&&gradient==null)gradient=g.gameObject.AddComponent<ScoreRainbow>();
@@ -237,9 +246,9 @@ namespace NestPop.Presentation
             float density=Mathf.Max(1,canvasScale)*(logo?3f:largeGlyph?2.5f:1.5f);
             density=Mathf.Min(density,(logo||largeGlyph?512f:384f)/Mathf.Max(1,style.size));
             int physicalSize=Mathf.CeilToInt(style.size*density);
-            var textScale=new Vector3(1/density,1/density,1);
+            var textScale=new Vector3(animationScale/density,animationScale/density,1);
             if(g.rectTransform.localScale!=textScale)g.rectTransform.localScale=textScale;
-            var textSize=new Vector2(r.width*density,r.height*density);
+            var textSize=new Vector2(r.width*density/animationScale,r.height*density/animationScale);
             if(g.rectTransform.sizeDelta!=textSize)g.rectTransform.sizeDelta=textSize;
             if(g.fontSize!=physicalSize)g.fontSize=physicalSize;
             var fontStyle=ResolveFontStyle(font,style);if(g.fontStyle!=fontStyle)g.fontStyle=fontStyle;

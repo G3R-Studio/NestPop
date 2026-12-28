@@ -81,7 +81,7 @@ namespace NestPop.Presentation
                 for(int n=0;n<3;n++)
                 {
                     float shift=reducedEffects?0:Mathf.Repeat(time*18+n*9,18)-9;
-                    Rounded(new Rect(46+shift,y+30+n*15,23+n*3,2),
+                    Rounded(new Rect(46+shift,y+44+n*12,23+n*3,2),
                         new Color(accent.r,accent.g,accent.b,.18f+n*.08f),2);
                 }
                 Fill(new Rect(59,y+28+drift,58,58),accent,boltIcon);
