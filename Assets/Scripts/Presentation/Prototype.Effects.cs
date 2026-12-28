@@ -107,10 +107,12 @@ namespace NestPop.Presentation
             float elapsed=age-MoveDuration;
             if(completed==null)
             {
-                if(elapsed<.20f && moving!=null)
+                if(elapsed<PlacementSettleDuration && moving!=null)
                 {
-                    float t=elapsed/.20f;
-                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+(reducedEffects?0f:gain>0?.26f:.16f)*Mathf.Sin(t*Mathf.PI*2f)*(1-t))));
+                    float t=Mathf.Clamp01(elapsed/PlacementSettleDuration);
+                    float envelope=(1-t)*(1-t);
+                    float spring=reducedEffects?0f:(gain>0?.23f:.13f)*Mathf.Sin(t*Mathf.PI*3f)*envelope;
+                    DrawPiece(game.Board(moveTarget),Around(r.center,BoardCell*(1+spring)));
                 }
                 if(!reducedEffects&&elapsed<.32f&&moving!=null)
                 {

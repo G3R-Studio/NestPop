@@ -214,6 +214,7 @@ namespace NestPop.Presentation
         private Vector2 returnStart;
         private long scoreFrom,scoreTo;
         private const float MoveDuration=.23f, ReturnDuration=.24f, ClearDuration=.85f, TrayEnterDuration=.52f;
+        private float PlacementSettleDuration=>reducedEffects?.20f:gain>0?.48f:.30f;
         private readonly GameStateController lifecycle=new GameStateController();
         private bool appPaused {get=>lifecycle.Paused;set=>lifecycle.Paused=value;}
         private bool AppInactive=>lifecycle.Inactive;
@@ -728,7 +729,7 @@ namespace NestPop.Presentation
                 Color well=Color.Lerp(themeCurrent.cell,Color.white,.07f);
                 Fill(r,legalHover?Color.Lerp(well,themeCurrent.accent,.40f):well,recessedTexture);
                 var p=game.Board(i);
-                if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
+                if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+(completed==null?PlacementSettleDuration:.20f))) DrawPiece(p,r);
                 if(legalHover)
                 {
                     var ghost=p!=null?Piece.Join(Held(),p):Held();
