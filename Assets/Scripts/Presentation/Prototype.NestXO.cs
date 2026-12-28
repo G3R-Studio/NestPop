@@ -16,13 +16,14 @@ namespace NestPop.Presentation
         private readonly int[] xoDestroyed={-1,-1};
         private readonly float[] xoDestroyedAt={-10f,-10f};
         private const float XoBurstDuration=.55f;
-        private float xoBotAt=-1;
+        private float xoBotDelay;
+        private readonly System.Random xoRandom=new System.Random();
         private bool xoBotPending;
         private void ResetNestXO()
         {
             System.Array.Clear(xoBoard,0,9);xoPlayer.Clear();xoBot.Clear();
             for(int i=0;i<2;i++){xoDestroyed[i]=-1;xoDestroyedAt[i]=-10f;}
-            xoWinner=0;xoBotPending=false;xoBotAt=-1;redraw=true;
+            xoWinner=0;xoBotPending=false;xoBotDelay=0;redraw=true;
         }
         private static bool XoWon(int[] board,int side)
         {
@@ -49,8 +50,8 @@ namespace NestPop.Presentation
             var free=new List<int>();
             for(int i=0;i<9;i++)if(xoBoard[i]==0)free.Add(i);
             if(free.Count==0)return -1;
-            float decision=UnityEngine.Random.value;
-            if(decision<.35f)return free[UnityEngine.Random.Range(0,free.Count)];
+            double decision=xoRandom.NextDouble();
+            if(decision<.35f)return free[xoRandom.Next(free.Count)];
             bool defend=decision>=.55f;
             int bestValue=int.MinValue;var choices=new List<int>();
             for(int i=0;i<9;i++)
@@ -72,11 +73,13 @@ namespace NestPop.Presentation
                 if(value>bestValue){choices.Clear();bestValue=value;}
                 if(value==bestValue)choices.Add(i);
             }
-            return choices.Count==0?-1:choices[UnityEngine.Random.Range(0,choices.Count)];
+            return choices.Count==0?-1:choices[xoRandom.Next(choices.Count)];
         }
         private void TickNestXO()
         {
-            if(!xoBotPending||Time.unscaledTime<xoBotAt)return;
+            if(!xoBotPending)return;
+            xoBotDelay-=Time.unscaledDeltaTime;
+            if(xoBotDelay>0)return;
             xoBotPending=false;int cell=XoChoose();if(cell>=0)XoMove(cell,2);redraw=true;
         }
         private void DrawXoShapeBurst(Vector2 center,string glyph,float t)
@@ -130,7 +133,7 @@ namespace NestPop.Presentation
                 if(Action(r,"",silent:true,invisible:true)&&mark==0&&!xoBotPending&&xoWinner==0)
                 {
                     XoMove(i,1);Play(placeClip);
-                    if(xoWinner==0){xoBotPending=true;xoBotAt=Time.unscaledTime+.32f;}
+                    if(xoWinner==0){xoBotPending=true;xoBotDelay=.32f;}
                     // Stop drawing after a state change; the following frame refreshes all cells.
                     return;
                 }

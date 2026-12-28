@@ -481,7 +481,7 @@ namespace NestPop.Presentation
             else{game=null;hasSession=false;}
             if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
             if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
-            stats.Save();PlayerPrefs.Save();
+            stats.Save();FlushSave();
             yield return null;
             dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("nestpop.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("nestpop.sprint.wins",0);
             sprintLevel=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.sprint.level",1),1,1000000);
@@ -656,14 +656,14 @@ namespace NestPop.Presentation
             // Manual reset never hides or respawns an existing tray.
             if(trayTime>Time.unscaledTime)trayTime=Time.unscaledTime-TrayEnterDuration-.12f;
             SaveThemeProgress();
-            PlayerPrefs.Save();
+            FlushSave();
             CloseSettings();
             TickTheme(Time.unscaledTime);
         }
         private void SaveComfort()
         {
             PlayerPrefs.SetInt("nestpop.fx.reduced",reducedEffects?1:0);
-            PlayerPrefs.Save();SnapTheme();
+            FlushSave();SnapTheme();
         }
 
         private static readonly string[] LessonBoards={
@@ -701,7 +701,7 @@ namespace NestPop.Presentation
             game=regularGame;over=regularOver;hasSession=regularSession;lesson=-1;
             regularGame=null;source=hover=flash=moveTarget=-1;moveTime=-10;
             moving=completed=destinationBefore=null;
-            if(finished){tutorialDone=true;PlayerPrefs.SetInt("nestpop.tutorial.v1",1);PlayerPrefs.Save();}
+            if(finished){tutorialDone=true;PlayerPrefs.SetInt("nestpop.tutorial.v1",1);FlushSave();}
             if(finished&&lessonReturn==Page.Home&&!hasSession){Restart();return;}
             Navigate(lessonReturn);
         }

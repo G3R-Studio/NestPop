@@ -49,6 +49,7 @@ namespace NestPop.Presentation
             GeroMood.Happy, GeroMood.Surprise, GeroMood.Sleep,
             GeroMood.Happy, GeroMood.Celebrate
         };
+        private readonly System.Random geroRandom=new System.Random();
         private void UpdateGeroIdleReaction(float now)
         {
             if(reducedEffects||settingsOpen||now-pageEntered<2f||GeroTapProgress(now)<1f)
@@ -64,7 +65,7 @@ namespace NestPop.Presentation
             var mood=GeroIdleReactions[geroIdleReactionIndex++%GeroIdleReactions.Length];
             float duration=mood==GeroMood.Sleep?3.5f:mood==GeroMood.Celebrate?1.2f:1.6f;
             SetGeroMood(mood,duration);
-            geroNextIdleReaction=now+duration+Random.Range(12f,22f);
+            geroNextIdleReaction=now+duration+(12f+10f*(float)geroRandom.NextDouble());
         }
 
         private static readonly string[] GeroLayerNames = { "eyes", "mouth" };

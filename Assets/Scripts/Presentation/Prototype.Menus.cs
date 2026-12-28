@@ -285,11 +285,11 @@ namespace NestPop.Presentation
             if(Action(new Rect(44,top+72,56,56),"",sound,null,icon:sound?soundOnIcon:soundOffIcon,silent:true))
             {ToggleSound();}
             if(Action(new Rect(116,top+72,56,56),"",vibration,null,icon:vibration?vibrationOnIcon:vibrationOffIcon))
-            {vibration=!vibration;PlayerPrefs.SetInt("nestpop.vibration",vibration?1:0);PlayerPrefs.Save();if(vibration)ShortHaptic(true);}
+            {vibration=!vibration;PlayerPrefs.SetInt("nestpop.vibration",vibration?1:0);FlushSave();if(vibration)ShortHaptic(true);}
             if(Action(new Rect(188,top+72,56,56),"",music,null,icon:music?musicOnIcon:musicOffIcon,silent:true))
             {ToggleMusic();}
             if(Action(new Rect(260,top+72,56,56),russian?"Ru":"En",false,popupButton,22))
-            {russian=!russian;PlayerPrefs.SetInt("nestpop.ru",russian?1:0);PlayerPrefs.Save();}
+            {russian=!russian;PlayerPrefs.SetInt("nestpop.ru",russian?1:0);FlushSave();}
             Label(new Rect(36,top+132,72,23),T("Sound","Звук"),caption);
             Label(new Rect(108,top+132,72,23),T("Vibration","Вибрация"),caption);
             Label(new Rect(180,top+132,72,23),T("Music","Музыка"),caption);

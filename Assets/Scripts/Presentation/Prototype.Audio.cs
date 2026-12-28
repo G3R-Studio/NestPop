@@ -5,6 +5,7 @@ namespace NestPop.Presentation
     public sealed partial class Prototype
     {
         private AudioClip placeAltClip;
+        private readonly System.Random audioRandom=new System.Random();
         private AudioSource clearAudioSource, musicSource;
         private bool music=true, musicStarted, musicSuspended;
         private const float MusicVolume=.035f;
@@ -93,7 +94,7 @@ namespace NestPop.Presentation
             float now=Time.unscaledTime;
             if(clip==clearClip){if(now-lastClearTime<.10f)return;lastClearTime=now;}
             if(clip==buttonClip){if(now-lastButtonTime<.075f)return;lastButtonTime=now;}
-            if(clip==placeClip&&placeAltClip!=null&&Random.value<.5f)clip=placeAltClip;
+            if(clip==placeClip&&placeAltClip!=null&&audioRandom.NextDouble()<.5)clip=placeAltClip;
             float volume=clip==buttonClip?.14f:clip==pickClip?.13f:clip==returnClip?.14f:clip==clearClip?.34f:clip==mergeClip?.26f:.22f;
             if(clip==clearClip && clearAudioSource!=null)
             {
