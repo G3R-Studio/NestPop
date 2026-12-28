@@ -320,7 +320,7 @@ namespace NestPop.Presentation
             Color side=Color.Lerp(buttonFace,Color.black,drawingSettings?.48f:.23f);
             side.a=buttonFace.a;
             Rounded(new Rect(r.x,r.y+depth,r.width,r.height-depth),side,.85f);
-            Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Flat);
+            Rounded(new Rect(r.x,r.y,r.width,r.height-depth),buttonFace,.85f,Relief.Raised);
             if(icon!=null)
             {
                 bool compactSettingIcon=icon==soundOnIcon||icon==soundOffIcon||icon==vibrationOnIcon||icon==vibrationOffIcon||icon==musicOnIcon||icon==musicOffIcon;

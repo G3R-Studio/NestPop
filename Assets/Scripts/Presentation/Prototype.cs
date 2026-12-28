@@ -19,6 +19,8 @@ namespace NestPop.Presentation
         private readonly HashSet<Texture2D> borrowedTextures=new HashSet<Texture2D>();
         private Texture2D LoadBaked(string name,System.Func<Texture2D> fallback)
         {
+            // Experimental art is generated once at startup so old baked textures cannot mask it.
+            if(name.StartsWith("shape_")||name=="raised"||name=="recessed"||name=="gradient")return fallback();
             var texture=Resources.Load<Texture2D>(BakedFolder+name);
             if(texture!=null){borrowedTextures.Add(texture);return texture;}
             return fallback();
@@ -724,12 +726,15 @@ namespace NestPop.Presentation
             }
             float shakeAge=now-moveTime-MoveDuration;
             float shake=!reducedEffects&&completed!=null&&clearCombo>=4&&shakeAge>=0&&shakeAge<.22f?Mathf.Sin(shakeAge*105)*Mathf.Min(3,clearCombo*.48f)*(1-shakeAge/.22f):0;
-            Rounded(new Rect(10+shake,164,340,340),themeCurrent.board,1f,Relief.Recessed);
+            Rounded(new Rect(7+shake,166,346,344),new Color(.06f,.04f,.08f,.30f),1f);
+            Rounded(new Rect(8+shake,162,344,344),Color.Lerp(themeCurrent.board,Color.white,.20f),1f,Relief.Raised);
+            Rounded(new Rect(10+shake,164,340,340),Color.Lerp(themeCurrent.board,Color.black,.13f),1f,Relief.Recessed);
             for(int i=0;i<Game.BoardSize;i++)
             {
                 Rect r=BoardRect(i);r.x+=shake;
                 bool legalHover=hover==i&&Legal(i);
-                Rounded(r,legalHover?Color.Lerp(themeCurrent.cell,themeCurrent.accent,.35f):themeCurrent.cell,2f,Relief.Recessed);
+                Color well=Color.Lerp(themeCurrent.cell,Color.black,.15f);
+                Rounded(r,legalHover?Color.Lerp(well,themeCurrent.accent,.40f):well,2f,Relief.Recessed);
                 var p=game.Board(i);
                 if(p!=null && (i!=moveTarget||Time.unscaledTime-moveTime>=MoveDuration+.20f)) DrawPiece(p,r);
                 if(legalHover)
