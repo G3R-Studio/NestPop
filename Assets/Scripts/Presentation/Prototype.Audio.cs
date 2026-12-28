@@ -7,7 +7,7 @@ namespace NestPop.Presentation
         private AudioClip geroClip, placeAltClip;
         private AudioSource clearAudioSource, musicSource;
         private bool music=true, musicStarted, musicSuspended;
-        private const float MusicVolume=.13f;
+        private const float MusicVolume=.035f;
         private void TickMusic()
         {
             if(!bootReady||appPaused||!Application.isFocused)return;
