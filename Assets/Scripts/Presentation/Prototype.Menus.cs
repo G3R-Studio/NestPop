@@ -66,10 +66,11 @@ namespace NestPop.Presentation
         private void DrawModeCard(Rect card,bool sprint)
         {
             Color accent=sprint?new Color32(255,195,126,255):new Color32(183,218,255,255);
-            Color face=sprint?new Color32(105,65,58,255):new Color32(65,79,105,255);
-            Color well=sprint?new Color32(77,44,43,255):new Color32(44,55,80,255);
+            Color face=sprint?new Color32(100,82,117,255):new Color32(82,88,124,255);
+            Color well=sprint?new Color32(61,46,76,255):new Color32(46,51,80,255);
             float y=card.y;
-            Card(card,face);
+            Rounded(new Rect(card.x,card.y+3,card.width,card.height),new Color(.12f,.09f,.20f,.30f),.85f);
+            Rounded(card,face,.85f,Relief.Raised);
             // Compact illustrated side panel, in the same raised/recessed language as the game.
             Rounded(new Rect(36,y+12,104,120),well,.85f,Relief.Recessed);
             if(glow!=null)
