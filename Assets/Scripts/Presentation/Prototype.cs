@@ -450,6 +450,7 @@ namespace NestPop.Presentation
                 yield return null;
             }
             sound=PlayerPrefs.GetInt("nestpop.sound",1)!=0;
+            music=PlayerPrefs.GetInt("nestpop.music",1)!=0;
             vibration=PlayerPrefs.GetInt("nestpop.vibration",1)!=0;
             reducedEffects=PlayerPrefs.GetInt("nestpop.fx.reduced",0)!=0;
 #if !UNITY_WEBGL || UNITY_EDITOR
@@ -500,6 +501,7 @@ namespace NestPop.Presentation
         }
         private void Update()
         {
+            TickMusic();
             #if UNITY_WEBGL && !UNITY_EDITOR
             UpdateWebResolution();
             if(bootReady && sound && audioSource==null && (Input.GetMouseButtonDown(0) || Input.touchCount>0 || Input.anyKeyDown)) BuildAudio();
@@ -1724,7 +1726,7 @@ namespace NestPop.Presentation
             if(audioSource!=null)audioSource.Stop();
         }
         private void OnApplicationQuit(){Persist();if(saveDue>=0)FlushSave();}
-        private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
-        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(!paused){ConfigureFramePacing();nextAtmosphereFrame=0;}if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
+        private void OnApplicationFocus(bool focus){redraw=true;if(focus)ConfigureFramePacing();if(!focus){SuspendMusic();source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();}}
+        private void OnApplicationPause(bool paused){redraw=true;appPaused=paused;if(paused)SuspendMusic();if(!paused){ConfigureFramePacing();nextAtmosphereFrame=0;}if(paused&&audioSource!=null)audioSource.Stop();if(paused){source=hover=activeFinger=-1;returning=null;clickedButton=-1;Persist();if(saveDue>=0)FlushSave();if(page==Page.Play&&!over&&!InLesson)Settings();}}
     }
 }

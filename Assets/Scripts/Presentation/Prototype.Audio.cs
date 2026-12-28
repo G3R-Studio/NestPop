@@ -5,7 +5,40 @@ namespace NestPop.Presentation
     public sealed partial class Prototype
     {
         private AudioClip geroClip, placeAltClip;
-        private AudioSource clearAudioSource;
+        private AudioSource clearAudioSource, musicSource;
+        private bool music=true, musicStarted, musicSuspended;
+        private const float MusicVolume=.13f;
+        private void TickMusic()
+        {
+            if(!bootReady||appPaused||!Application.isFocused)return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(musicSource==null && !(Input.GetMouseButtonDown(0)||Input.touchCount>0||Input.anyKeyDown))return;
+#endif
+            if(!music)return;
+            if(musicSource==null)
+            {
+                var clip=Resources.Load<AudioClip>("Audio/JoyfulCountryside");
+                if(clip==null){Debug.LogWarning("Nest Pop: missing background music");music=false;return;}
+                var host=new GameObject("Background Music");host.transform.SetParent(transform,false);
+                musicSource=host.AddComponent<AudioSource>();
+                musicSource.playOnAwake=false;musicSource.spatialBlend=0;musicSource.loop=true;
+                musicSource.clip=clip;musicSource.volume=0;
+            }
+            if(!musicStarted){musicSource.Play();musicStarted=true;}
+            else if(musicSuspended){musicSource.UnPause();musicSuspended=false;}
+            musicSource.volume=Mathf.MoveTowards(musicSource.volume,MusicVolume,MusicVolume*Time.unscaledDeltaTime/2f);
+        }
+        private void SuspendMusic()
+        {
+            if(musicSource==null||!musicStarted||musicSuspended)return;
+            musicSource.Pause();musicSuspended=true;musicSource.volume=0;
+        }
+        private void ToggleMusic()
+        {
+            music=!music;
+            if(!music)SuspendMusic();else TickMusic();
+            PlayerPrefs.SetInt("nestpop.music",music?1:0);PlayerPrefs.Save();
+        }
         private float lastButtonTime = -10f;
         private float lastClearTime = -10f;
         private const string SoundRoot="Audio/NestPopUI/";

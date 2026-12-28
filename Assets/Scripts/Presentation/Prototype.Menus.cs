@@ -273,7 +273,7 @@ namespace NestPop.Presentation
             DrawPopupBackdrop();
             bool paused=page==Page.Play;
             bool canRestart=paused&&mode!=Mode.Classic&&!InLesson;
-            float height=paused?(canRestart?386:333):227,top=(660-height)*.5f;
+            float height=paused?(canRestart?439:386):280,top=(660-height)*.5f;
             if(paused)top+=extraHeight*.30f;
             Color popupFace=Surface;
             Color popupShadow=new Color32(47,30,27,255);
@@ -293,11 +293,13 @@ namespace NestPop.Presentation
             Label(new Rect(46,top+132,88,23),T("Sound","Звук"),caption);
             Label(new Rect(136,top+132,88,23),T("Vibration","Вибрация"),caption);
             Label(new Rect(226,top+132,88,23),T("Language","Язык"),caption);
-            if(Action(new Rect(55,top+166,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные")),flatIcon:sparkleIcon))
+            if(Action(new Rect(55,top+166,250,42),T("Music: ","Музыка: ")+(music?T("On","Вкл."):T("Off","Выкл.")),silent:true))
+            {ToggleMusic();}
+            if(Action(new Rect(55,top+219,250,42),T("Effects: ","Эффекты: ")+(reducedEffects?T("Reduced","Меньше"):T("Full","Полные")),flatIcon:sparkleIcon))
             {reducedEffects=!reducedEffects;SaveComfort();}
-            if(paused&&Action(new Rect(55,top+219,250,42),T("Reset theme","Сбросить тему"),silent:true,flatIcon:refreshIcon)) {ResetCurrentTheme();drawingSettings=false;return;}
-            if(canRestart&&Action(new Rect(55,top+272,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
-            if(paused&&Action(new Rect(55,top+(canRestart?325:272),250,42),T("Main menu","Главное меню"),flatIcon:homeIcon)) {ExitToHome();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+272,250,42),T("Reset theme","Сбросить тему"),silent:true,flatIcon:refreshIcon)) {ResetCurrentTheme();drawingSettings=false;return;}
+            if(canRestart&&Action(new Rect(55,top+325,250,42),T("Restart","Начать заново"))) {NewRequest();drawingSettings=false;return;}
+            if(paused&&Action(new Rect(55,top+(canRestart?378:325),250,42),T("Main menu","Главное меню"),flatIcon:homeIcon)) {ExitToHome();drawingSettings=false;return;}
             drawingSettings=false;
         }
         private void DrawMenu()
