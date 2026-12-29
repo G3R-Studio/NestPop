@@ -115,18 +115,18 @@ public class CoreTests
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
         b[0]="0:3:2";b[1]="0:1:0";
-        Assert.IsTrue(Game.TryLoad("11;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("10;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;-;0",out var g));
         Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(false,0,1));Assert.AreEqual(before,g.Save());
     }
     [Test] public void FullBoardWithoutMergeIsOver()
     {
         var b=new string[16];for(int i=0;i<16;i++)b[i]="1:3:3";
-        Assert.IsTrue(Game.TryLoad("11;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("10;42;0;0;"+string.Join(",",b)+";2:0:0,2:0:0,2:0:0;0;0;-;0",out var g));
         Assert.IsTrue(g.IsOver);string before=g.Save();Assert.IsFalse(g.Move(true,0,0));Assert.AreEqual(before,g.Save());
     }
     [Test] public void ScoreSaturatesInsteadOfOverflowing()
     {
-        Assert.IsTrue(Game.TryLoad("11;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("10;42;9223372036854775800;2147483647;0:3:1,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(long.MaxValue,g.Score);Assert.AreEqual(int.MaxValue,g.Combo);
     }
     [Test] public void SnapshotIsIndependentOfCulture()
@@ -238,7 +238,7 @@ public class CoreTests
 
     [Test] public void PartialMergesRewardProgressAndRearrangementIsForbidden()
     {
-        Assert.IsTrue(Game.TryLoad("11;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("10;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(10,g.Score);
         Assert.IsFalse(g.Move(false,0,1));Assert.AreEqual(10,g.Score);
         Assert.IsTrue(g.Move(true,1,0));Assert.AreEqual(30,g.Score);
@@ -264,7 +264,7 @@ public class CoreTests
     {
         var board=new string[16];for(int i=0;i<board.Length;i++)board[i]="-";
         board[0]="0:3:1";board[1]="1:3:1";
-        Assert.IsTrue(Game.TryLoad("11;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0;0;-;0",out var g));
+        Assert.IsTrue(Game.TryLoad("10;42;0;0;"+string.Join(",",board)+";0:0:0,1:0:0,2:0:0;0;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(100,g.Score);
         Assert.IsTrue(g.Move(true,1,1));Assert.AreEqual(300,g.Score);Assert.AreEqual(2,g.Combo);
         Assert.IsTrue(g.Move(true,2,2));Assert.AreEqual(0,g.Combo);
@@ -746,6 +746,17 @@ public class StrategicGeneratorTests
         CollectionAssert.AreEqual(new[]{random,constructor,combo,tactical,prep,challenge,rescue},actual);
     }
 
+    [TestCase(0,0)]
+    [TestCase(11,0)]
+    [TestCase(12,1)]
+    [TestCase(28,2)]
+    [TestCase(50,3)]
+    [TestCase(int.MaxValue,3)]
+    public void SessionPressureGrowsWithCompletedTrays(int count,int expected)
+    {
+        Assert.AreEqual(expected,SmartGenerator.SessionPressure(count));
+    }
+
     [Test] public void PackedClassicDoesNotAutomaticallyAwardTripleClear()
     {
         var board=new Piece[Game.BoardSize];
@@ -842,7 +853,7 @@ public class StrategicGeneratorTests
         var board=new Piece[Game.BoardSize];
         board[0]=new Piece(Shape.Circle,1,1);
         var a=SmartGenerator.GenerateStrategic(board,Rng(123),0,0,0,null,out var first);
-        var b=SmartGenerator.GenerateStrategic(board,Rng(123),0,0,100,null,out var later);
+        var b=SmartGenerator.GenerateStrategic(board,Rng(123),0,0,100,null,out var later,8,15,5);
         Assert.AreEqual(SmartGenerator.TraySignature(a),SmartGenerator.TraySignature(b));
         Assert.AreEqual(0,first.Pressure);
         Assert.AreEqual(0,later.Pressure);
@@ -928,13 +939,13 @@ public class StrategicGeneratorTests
         }
     }
 
-    [Test] public void HistoryIsOrderIndependentAndSurvivesSave()
+    [Test] public void HistoryIsOrderIndependentAndSurvivesLegacySaveUpgrade()
     {
         var a=new[]{new Piece(Shape.Circle,0,0),new Piece(Shape.Square,1,1),new Piece(Shape.Circle,2,2)};
         var b=new[]{a[2],a[0],a[1]};
         Assert.AreEqual(SmartGenerator.TraySignature(a),SmartGenerator.TraySignature(b));
-        var g=new Game(42);
-        Assert.IsFalse(Game.TryLoad(g.Save().Replace("11;","10;"),out _));
+        const string legacy="10;42;0;0;-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:0:0,1:1:1,2:2:2;1;0;-;0";
+        Assert.IsTrue(Game.TryLoad(legacy,out var g));Assert.AreEqual(legacy,g.Save());
         for(int i=0;i<3;i++)Assert.IsTrue(g.Move(true,i,i));
         StringAssert.Contains(";h:",g.Save());
         Assert.IsTrue(Game.TryLoad(g.Save(),out var copy));
@@ -951,7 +962,7 @@ public class ClassicScoreBalanceTests
 {
     [Test] public void ClassicRewardsPlacementAndMerges()
     {
-        Assert.IsTrue(Game.TryLoad("11;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;1;0;-;0;h:-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1",out var g));
+        Assert.IsTrue(Game.TryLoad("10;42;0;0;0:3:3,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-;0:2:2,0:1:1,0:0:0;1;0;-;0",out var g));
         Assert.IsTrue(g.Move(true,0,0));Assert.AreEqual(150,g.Score);
         Assert.IsTrue(g.Move(true,1,0));Assert.AreEqual(400,g.Score);
         Assert.IsTrue(g.Move(true,2,0));Assert.AreEqual(1400,g.Score);

@@ -15,7 +15,7 @@ namespace NestPop.Presentation
     [Serializable]
     public sealed class PlayerStatistics
     {
-        private const string Key="nestpop.stats.v2";
+        private const string Key="nestpop.stats.v1";
         public int completed, maxCombo, totalClears;
         public double totalScore, totalSeconds;
         

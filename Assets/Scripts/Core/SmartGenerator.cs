@@ -158,7 +158,7 @@ namespace NestPop.Core
         }
 
         public static Piece[] GenerateStrategic(Piece[] board,Func<uint> next,long score,int combo,
-            int refillCount,int[] history,out GenerationReport report)
+            int refillCount,int[] history,out GenerationReport report,int crowdedTrays=0,int previousOccupied=0,int previousMode=-1)
         {
             // V3.1: fixed proposal probabilities, no pressure or occupancy target.
             int shapes=AvailableShapes(score);
@@ -379,6 +379,7 @@ namespace NestPop.Core
             return Math.Max(20,weight+forecast/3-Math.Min(80,HistoryPenalty(signature,history)));
         }
 
+        public static int SessionPressure(int refillCount)=>refillCount<12?0:refillCount<28?1:refillCount<50?2:3;
 
         public static Piece[] GenerateForMode(Piece[] board,Func<uint> next,int shapes,TrayMode mode,
             TrayDifficulty target,int combo,int[] history,out GenerationReport report)

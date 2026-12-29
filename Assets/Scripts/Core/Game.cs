@@ -46,6 +46,9 @@ namespace NestPop.Core
         private uint rng;
         private Piece[] dailySupply;
         private int dailyCursor;
+        // Legacy v10 snapshot metadata. All placed pieces are immovable;
+        // retain the original mask for byte-compatible saved puzzles.
+        private uint fixedRoots;
         public bool IsFixed(int i)=>IsDailyPuzzle&&i>=0&&i<BoardSize&&board[i]!=null;
         public bool IsDailyPuzzle=>dailySupply!=null;
         public int DailyRemaining=>dailySupply==null?0:dailySupply.Length-dailyCursor+CountPieces(tray);
@@ -59,6 +62,7 @@ namespace NestPop.Core
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount;
         private int[] trayHistory;
+        private int crowdedTrays, previousOccupied, previousMode=-1;
         public SmartGenerator.GenerationReport LastGeneration { get; private set; }
         public int RefillCount=>refillCount;
         // Initial deal is not a completed set; daily supply has its own persisted cursor.
@@ -89,6 +93,7 @@ namespace NestPop.Core
                 int outer=1+(int)(g.Next()%3u),inner=outer-1;
                 if(g.Next()%100u<(uint)singleChance)inner=outer;
                 g.board[slots[i]]=Piece.Cached(shape,outer,inner);
+                g.fixedRoots|=1u<<slots[i];
                 var layers=new List<Piece>();
                 for(int n=inner-1;n>=0;n--)layers.Add(Piece.Cached(shape,n,n));
                 for(int n=outer+1;n<=3;n++)layers.Add(Piece.Cached(shape,n,n));
@@ -109,10 +114,13 @@ namespace NestPop.Core
         // Versioned, deterministic snapshot; no Unity dependencies.
         public string Save()
         {
-            string snapshot=string.Join(";", new[]{"11",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            string snapshot=string.Join(";", new[]{"10",rng.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Score.ToString(System.Globalization.CultureInfo.InvariantCulture),Combo.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 string.Join(",",board.Select(Encode)),string.Join(",",tray.Select(Encode)),AdaptiveDifficulty?"1":"0",refillCount.ToString(CultureInfo.InvariantCulture),dailySupply==null?"-":string.Join(",",dailySupply.Select(Encode)),dailyCursor.ToString(CultureInfo.InvariantCulture)});
-            if(AdaptiveDifficulty)snapshot+=";h:"+string.Join(",",trayHistory.Select(n=>n.ToString(CultureInfo.InvariantCulture)));
+            if(IsDailyPuzzle)return snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture);
+            // Optional v10 extension. Old snapshots without history still load.
+            if(trayHistory!=null)snapshot+=";h:"+string.Join(",",trayHistory.Select(n=>n.ToString(CultureInfo.InvariantCulture)));
+            if(AdaptiveDifficulty&&trayHistory!=null)snapshot+=";v2:"+crowdedTrays+","+previousOccupied+","+previousMode;
             return snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
@@ -134,7 +142,7 @@ namespace NestPop.Core
             try
             {
                 var f=snapshot.Split(';');
-                if((f.Length!=10&&f.Length!=11)||f[0]!="11"||(f[6]!="0"&&f[6]!="1"))return false;
+                if((f.Length!=10&&f.Length!=11&&f.Length!=12)||f[0]!="10"||(f[6]!="0"&&f[6]!="1"))return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
                 restored.AdaptiveDifficulty=f[6]=="1";
                 restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
@@ -151,7 +159,10 @@ namespace NestPop.Core
                 }
                 if(f[8]!="-")
                 {
-                    if(f.Length!=10||restored.AdaptiveDifficulty)return false;
+                    if(f.Length!=11)return false;
+                    restored.fixedRoots=uint.Parse(f[10],CultureInfo.InvariantCulture);
+                    if(restored.fixedRoots>=(1u<<BoardSize))return false;
+                    for(int i=0;i<BoardSize;i++)if((restored.fixedRoots&(1u<<i))!=0&&restored.board[i]==null)return false;
                     restored.dailySupply=f[8].Split(',').Select(Decode).ToArray();
                     restored.dailyCursor=int.Parse(f[9],CultureInfo.InvariantCulture);
                     if(restored.dailySupply.Length>BoardSize*3||restored.dailySupply.Any(p=>p==null||p.Inner!=p.Outer)||restored.dailyCursor<0||restored.dailyCursor>restored.dailySupply.Length)return false;
@@ -160,12 +171,13 @@ namespace NestPop.Core
                 else
                 {
                     if(f[9]!="0"||restored.tray.All(p=>p==null))return false;
-                    if(restored.AdaptiveDifficulty)
+                    if(f.Length>=11)
                     {
-                        if(f.Length!=11||!f[10].StartsWith("h:",StringComparison.Ordinal))return false;
+                        if(!restored.AdaptiveDifficulty||!f[10].StartsWith("h:",StringComparison.Ordinal))return false;
                         var h=f[10].Substring(2).Split(',');
-                        if(h.Length!=SmartGenerator.HistorySize)return false;
+                        if(h.Length!=6&&h.Length!=SmartGenerator.HistorySize)return false;
                         restored.trayHistory=new int[SmartGenerator.HistorySize];
+                        for(int i=0;i<restored.trayHistory.Length;i++)restored.trayHistory[i]=-1;
                         for(int i=0;i<h.Length;i++)
                         {
                             int n=int.Parse(h[i],CultureInfo.InvariantCulture);
@@ -174,7 +186,15 @@ namespace NestPop.Core
                         }
                     }
                 }
-                if(!restored.AdaptiveDifficulty&&f.Length!=10)return false;
+                if(f.Length==12)
+                {
+                    if(restored.IsDailyPuzzle||!restored.AdaptiveDifficulty||!f[11].StartsWith("v2:",StringComparison.Ordinal))return false;
+                    var m=f[11].Substring(3).Split(',');if(m.Length!=3)return false;
+                    restored.crowdedTrays=int.Parse(m[0],CultureInfo.InvariantCulture);
+                    restored.previousOccupied=int.Parse(m[1],CultureInfo.InvariantCulture);
+                    restored.previousMode=int.Parse(m[2],CultureInfo.InvariantCulture);
+                    if(restored.crowdedTrays<0||restored.crowdedTrays>100||restored.previousOccupied<0||restored.previousOccupied>BoardSize||restored.previousMode< -1||restored.previousMode>6)return false;
+                }
                 game=restored;return true;
             }
             catch(FormatException){return false;}
@@ -196,7 +216,9 @@ namespace NestPop.Core
             Piece[] next;
             if(AdaptiveDifficulty)
             {
-                next=SmartGenerator.GenerateStrategic(board,Next,Score/10,Combo,refillCount,trayHistory,out var report);
+                crowdedTrays=Occupied>=12?System.Math.Min(100,crowdedTrays+1):0;
+                next=SmartGenerator.GenerateStrategic(board,Next,Score/10,Combo,refillCount,trayHistory,out var report,crowdedTrays,previousOccupied,previousMode);
+                previousOccupied=Occupied;previousMode=(int)report.Mode;
                 LastGeneration=report;
                 if(trayHistory==null)
                 {
@@ -222,6 +244,7 @@ namespace NestPop.Core
             var result = !joining ? tray[source] : Piece.Join(tray[source], board[target]);
             tray[source] = null;
             board[target] = result.Complete ? null : result;
+            if(result.Complete)fixedRoots&=~(1u<<target);
             if (result.Complete)
             {
                 if (Combo < int.MaxValue) Combo++;

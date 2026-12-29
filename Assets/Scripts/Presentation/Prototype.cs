@@ -199,7 +199,7 @@ namespace NestPop.Presentation
         private float flashTime;
         private Vector2 pointer;
         private long best;
-        private const string SaveKey = "nestpop.session.v4";
+        private const string SaveKey = "nestpop.session.v3";
         private float moveTime = -10, trayTime = -10;
         private int moveTarget = -1;
         private Piece moving, completed, destinationBefore;
