@@ -74,7 +74,7 @@ namespace NestPop.Presentation
                 }
                 if(!InLesson)
                 {
-                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score,false);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;if(ShowPlayGero)SetGeroMood(GeroMood.Celebrate,1.5f);}best=System.Math.Max(best,game.Score);}
+                    if(mode==Mode.Classic){stats.Move(game.Score,game.Combo,completed!=null);if(over)stats.Finish(game.Score);if(game.Score>best&&!recordCelebrated){recordCelebrateAt=moveTime;recordCelebrated=true;if(ShowPlayGero)SetGeroMood(GeroMood.Celebrate,1.5f);}best=System.Math.Max(best,game.Score);}
                     else if(mode==Mode.Daily)
                     {
                         if(game.DailySolved&&dailyWins==puzzleLevel-1&&dailyWins<int.MaxValue-1)dailyWins++;

@@ -17,7 +17,6 @@ namespace NestPop.Presentation
         private void Restart()
         {
             if(mode!=Mode.Classic){StartChallenge(mode,true);return;}
-            if(stats.active && game!=null)stats.Finish(game.Score,true);
             stats.Start();checkpoint=0;LoadThemeProgress(true);
             game = new Game(NewSessionSeed());
 #if UNITY_EDITOR

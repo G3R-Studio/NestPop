@@ -9,15 +9,14 @@ namespace NestPop.Presentation
         public long score;
         public int combo, clears, moves;
         public float seconds;
-        public bool abandoned;
         public string date;
     }
 
     [Serializable]
     public sealed class PlayerStatistics
     {
-        private const string Key="nestpop.stats.v1";
-        public int completed, abandoned, maxCombo, totalClears;
+        private const string Key="nestpop.stats.v2";
+        public int completed, maxCombo, totalClears;
         public double totalScore, totalSeconds;
         
         public MatchRecord current=new MatchRecord();
@@ -46,7 +45,7 @@ namespace NestPop.Presentation
         }
         private void Normalize()
         {
-            completed=Math.Max(0,completed);abandoned=Math.Max(0,abandoned);
+            completed=Math.Max(0,completed);
             maxCombo=Math.Max(0,maxCombo);totalClears=Math.Max(0,totalClears);
             totalScore=NonnegativeFinite(totalScore);totalSeconds=NonnegativeFinite(totalSeconds);
             NormalizeRecord(current);NormalizeRecord(lastFinished);
@@ -62,14 +61,13 @@ namespace NestPop.Presentation
             current.combo=Math.Max(current.combo,combo);
             if(clear)current.clears=AddCount(current.clears,1);
         }
-        public void Finish(long score,bool quit)
+        public void Finish(long score)
         {
             if(!active)return;
             active=false;
-            if(quit && current.moves==0 && score==0)return;
-            current.score=score;current.abandoned=quit;
+            current.score=score;
             current.date=DateTime.UtcNow.ToString("yyyy-MM-dd");
-            if(quit)abandoned=AddCount(abandoned,1);else completed=AddCount(completed,1);
+            completed=AddCount(completed,1);
             totalScore+=score;totalSeconds+=current.seconds;
             totalClears=AddCount(totalClears,current.clears);maxCombo=Math.Max(maxCombo,current.combo);
             lastFinished=current;

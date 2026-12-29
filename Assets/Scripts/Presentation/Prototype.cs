@@ -199,7 +199,7 @@ namespace NestPop.Presentation
         private float flashTime;
         private Vector2 pointer;
         private long best;
-        private const string SaveKey = "nestpop.session.v3";
+        private const string SaveKey = "nestpop.session.v4";
         private float moveTime = -10, trayTime = -10;
         private int moveTarget = -1;
         private Piece moving, completed, destinationBefore;
@@ -485,7 +485,7 @@ namespace NestPop.Presentation
             {over=game.IsOver;best=System.Math.Max(best,game.Score);hasSession=!over;recordCelebrated=PlayerPrefs.GetInt("nestpop.session.record",0)!=0&&game.Score>0&&game.Score==best;}
             else{game=null;hasSession=false;}
             if(hasSession&&!stats.active){stats.Start();stats.current.score=game.Score;}
-            if(!hasSession&&stats.active){if(game!=null)stats.Finish(game.Score,!over);else stats.active=false;}
+            if(!hasSession&&stats.active){if(game!=null&&over)stats.Finish(game.Score);else stats.active=false;}
             stats.Save();FlushSave();
             yield return null;
             dailyWins=Mathf.Clamp(PlayerPrefs.GetInt("nestpop.puzzle.completed",0),0,int.MaxValue-1);puzzleLevel=dailyWins+1;puzzleSession=PlayerPrefs.GetInt("nestpop.puzzle.active",0)==1;sprintWins=PlayerPrefs.GetInt("nestpop.sprint.wins",0);

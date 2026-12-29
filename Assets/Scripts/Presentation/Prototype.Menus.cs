@@ -418,7 +418,7 @@ namespace NestPop.Presentation
             else if(page==Page.Statistics)
             {
                 IconLabel(new Rect(16,105,328,40),T("Statistics","Статистика"),menuTitle,statisticsIcon,29);
-                long matches=(long)stats.completed+stats.abandoned;
+                long matches=stats.completed;
                 string[] labels={T("Finished","Завершено"),T("Average points","В среднем очков"),T("Max combo","Макс. комбо"),T("Cleared stacks","Собрано конструкций"),T("Play time (min)","Время игры (мин)")};
                 string[] values={stats.completed.ToString(),matches==0?"-":Number(stats.totalScore/matches,0),System.Math.Max(stats.maxCombo,stats.active?stats.current.combo:0).ToString(),Clears.ToString(),Number((stats.totalSeconds+(stats.active?stats.current.seconds:0))/60,1)};
                 cardOffset=reducedEffects?0:12*(1-Ease(Mathf.Clamp01((Time.unscaledTime-pageEntered)/.22f)));
