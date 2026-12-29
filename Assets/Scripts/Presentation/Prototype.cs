@@ -182,14 +182,16 @@ namespace NestPop.Presentation
         {
             float bottom=BoardRect(Game.BoardSize-1).center.y;
             float initial=Mathf.Max(0,dragGrabY-bottom);
-            // Increase lift as the pointer moves upward: at the board bottom
-            // the held piece reaches the second row from the top.
+            // Preserve the existing minimum and maximum lift, but distribute
+            // the increase over the entire distance from the tray to the board top.
             float boardBottom=BoardRect(Game.BoardSize-1).yMax+10f;
             float secondRow=BoardRect(Game.BoardWidth).center.y;
-            float span=Mathf.Max(1f,dragGrabY-boardBottom);
-            float extra=Mathf.Max(0,boardBottom-secondRow-initial);
+            float boardTop=BoardRect(0).yMin;
+            float minimum=Mathf.Max(0,initial-BoardPitch*.55f);
+            float maximum=Mathf.Max(minimum,boardBottom-secondRow-BoardPitch*.55f);
+            float span=Mathf.Max(1f,dragGrabY-boardTop);
             float progress=Mathf.Clamp01((dragGrabY-pos.y)/span);
-            float lift=Mathf.Max(0,initial+extra*progress-BoardPitch*.55f);
+            float lift=Mathf.Lerp(minimum,maximum,progress);
             return new Vector2(0,-lift*(reducedEffects?1f:Ease((Time.unscaledTime-grabTime)/.18f)));
         }
         
