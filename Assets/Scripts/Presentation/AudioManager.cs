@@ -11,7 +11,7 @@ namespace NestPop.Presentation
         private readonly System.Random audioRandom=new System.Random();
         private AudioSource clearAudioSource, musicSource;
         private bool musicStarted, musicSuspended;
-        private const float MusicVolume=.035f;
+        private const float MusicVolume=.5f;
         internal void TickMusic(Transform transform, bool bootReady, bool inactive)
         {
             if(!bootReady||inactive)return;
