@@ -129,12 +129,11 @@ namespace NestPop.Presentation
                 if(t>=0&&LessonSource(t)&&game.Tray(t)!=null){source=t;}
                 else return;
                 if(ReturningAt(source))returning=null;
-                activeFinger=touch?Input.GetTouch(0).fingerId:-1;dragGrabPosition=pos;grabTime=Time.unscaledTime;Play(pickClip);
+                activeFinger=touch?Input.GetTouch(0).fingerId:-1;dragGrabY=pos.y;grabTime=Time.unscaledTime;Play(pickClip);
             }
             if(source<0)return;
             int previousHover=hover;
-            pointer=pos+DragLiftOffset(pos);
-            hover=(pos-dragGrabPosition).sqrMagnitude>=DragMoveThreshold*DragMoveThreshold?Hit(pointer,false):-1;
+            pointer=pos+DragLiftOffset(pos);hover=Hit(pointer,false);
             if(previousHover!=hover||dragVisual!=Held()||up||!held)redraw=true;
             if(up){if(Legal(hover))Drop(hover);else BeginReturn();source=hover=activeFinger=-1;}
             else if(!held){BeginReturn();source=hover=activeFinger=-1;}
