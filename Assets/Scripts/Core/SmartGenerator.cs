@@ -164,24 +164,25 @@ namespace NestPop.Core
             var target=ChooseDifficulty(occupied,next());
             int ready=CountReady(board,shapes);
             int pressure=SessionPressure(refillCount);
-            int phase=Math.Max(0,refillCount)%8;
+            int phase=ScenarioPhase(refillCount);
             uint wave=next()%100u;
-            // Difficulty grows slowly with completed sets. No score-driven
-            // rubber banding, no guaranteed relief at the end of a wave.
-            if(occupied>=5&&occupied<=12)
-            {
-                if((phase==5||phase==6)&&wave<25&&mode==TrayMode.Random)mode=TrayMode.Challenge;
-                if(pressure>0&&wave<(uint)(pressure*8)&&
-                    (mode==TrayMode.Constructor||mode==TrayMode.Preparation))mode=TrayMode.Challenge;
-                if(pressure>0&&wave<(uint)(pressure*12)&&target!=TrayDifficulty.Critical)
-                    target=(TrayDifficulty)((int)target+1);
-            }
-            // Replan from actual board after every tray; never reserve pieces blindly.
+            // Deterministic variable-length waves survive save/load without extra RNG state.
             uint scenario=next()%100u;
-            if(combo>0&&ready>0&&scenario<(combo>=3?85u:65u))mode=TrayMode.Combo;
-            else if(occupied>=12&&crowdedTrays>=2&&scenario<75u)mode=ready>0?TrayMode.Rescue:TrayMode.Preparation;
-            else if(previousOccupied-occupied>=2&&scenario<65u)mode=TrayMode.Constructor;
-            else if(previousMode==(int)TrayMode.Preparation&&ready>0&&scenario<70u)mode=TrayMode.Combo;
+            if(phase==1||phase==2)
+            {
+                if(wave<(uint)(phase==2?70+pressure*5:35+pressure*8))
+                    mode=TrayMode.Challenge;
+                if(target<TrayDifficulty.Hard&&wave<65u)target=TrayDifficulty.Hard;
+                if(phase==2&&pressure>=2&&wave<35u)target=TrayDifficulty.Critical;
+            }
+            else if(phase==3&&occupied>=10&&scenario<55u)
+                mode=ready>0?TrayMode.Rescue:TrayMode.Preparation;
+            else if(phase==4&&ready>=2&&scenario<55u)mode=TrayMode.Combo;
+            if(combo>0&&ready>0&&scenario<(combo>=3?45u:30u)&&phase!=2)
+                mode=TrayMode.Combo;
+            else if(phase==0&&previousMode==(int)TrayMode.Preparation&&ready>0&&scenario<35u)
+                mode=TrayMode.Combo;
+            if(mode==TrayMode.Rescue&&phase!=3)mode=TrayMode.Tactical;
             // Combo intent needs something the player has already assembled.
             // If not, leave the draw random rather than manufacture a reward.
             if(mode==TrayMode.Combo&&ready<2&&!(combo>0&&ready>0))mode=TrayMode.Random;
@@ -191,6 +192,24 @@ namespace NestPop.Core
             var tray=GenerateForMode(board,next,shapes,mode,target,combo,history,out report);
             report.Pressure=pressure;
             return tray;
+        }
+
+        // 3–6 development, 4–8 buildup, 2–5 challenge, 1–3 recovery, 1–3 combo.
+        // Fixed-size pairs of waves with variable boundaries, no replay loop.
+        public static int ScenarioPhase(int refillCount)
+        {
+            int n=Math.Max(0,refillCount);
+            int cycle=n/19,slot=n%19;
+            uint h=unchecked((uint)cycle*2654435761u+2246822519u);
+            h^=h>>16;
+            int develop=3+(int)(h%4u),build=4+(int)((h>>4)%5u);
+            int challenge=Math.Min(5,Math.Max(2,15-develop-build));
+            int recovery=Math.Min(3,19-develop-build-challenge-1);
+            if(slot<develop)return 0;slot-=develop;
+            if(slot<build)return 1;slot-=build;
+            if(slot<challenge)return 2;slot-=challenge;
+            if(slot<recovery)return 3;
+            return 4;
         }
 
         public static int SessionPressure(int refillCount)=>refillCount<12?0:refillCount<28?1:refillCount<50?2:3;
@@ -255,11 +274,11 @@ namespace NestPop.Core
                 }
                 // Stop at a good-enough witness instead of seeking maximum help.
                 // Random draws stay genuinely random, even if a lucky combo exists.
-                if(mode==TrayMode.Random&&penalty<20&&(free>=8||p.BestFreeCells>=free&&p.MaxJoins>=2))break;
+                if(mode==TrayMode.Random&&penalty<20&&(free>=3||p.Complete&&p.Difficulty==target))break;
                 if(mode==TrayMode.Combo&&p.Complete&&p.MaxChain==3&&penalty<20)break;
                 if(p.Complete&&penalty<20&&mode!=TrayMode.Combo&&mode!=TrayMode.Random&&
                     mode!=TrayMode.Rescue&&MeetsIntent(mode,p,free,combo)&&
-                    (free>=8||p.BestFreeCells>=free&&p.MaxJoins>=2))break;
+                    (mode==TrayMode.Challenge?p.Difficulty==target:free>=3||p.Difficulty==target))break;
             }
             if(!found)
             {
@@ -312,9 +331,9 @@ namespace NestPop.Core
             int rank=(p.Complete?30:0)-distance*(free<3?22:5);
             int spread=(p.UsefulPieces-p.MinUsefulPieces)*8+(p.MaxClears-p.MinClears)*6;
             // Reward useful moves on crowded boards without guaranteeing clears.
-            if(free<=7)rank+=p.MaxClears*32+p.MaxJoins*14+Math.Max(0,p.BestFreeCells-free)*30;
-            rank+=Math.Min(4,p.FutureReady)*12;
-            if(combo>0&&p.ContinuationPaths>0)rank+=80+p.ContinuedClears*35;
+            if(free<=7&&mode!=TrayMode.Challenge)rank+=p.MaxClears*8+p.MaxJoins*4;
+            if(mode==TrayMode.Preparation||mode==TrayMode.Constructor)rank+=Math.Min(3,p.FutureReady)*8;
+            if(mode==TrayMode.Combo&&combo>0&&p.ContinuationPaths>0)rank+=50+p.ContinuedClears*15;
             switch(mode)
             {
                 case TrayMode.Random:return rank;
@@ -328,7 +347,7 @@ namespace NestPop.Core
                     Math.Min(2,p.UsefulPieces)*10;
                 case TrayMode.Challenge:return rank+difficulty*25+spread+
                     (p.DeadPaths>0?28:0)-p.MaxClears*22-p.MaxChain*12-
-                    (free>=8?p.MaxJoins*10:0);
+                    p.MaxJoins*8;
                 case TrayMode.Rescue:return rank+Math.Max(0,p.BestFreeCells-free)*65+p.MaxClears*20;
                 default:return rank;
             }
@@ -375,7 +394,7 @@ namespace NestPop.Core
                     for(int s=0;s<shapes;s++)
                     for(int layer=0;layer<4;layer++)
                     {
-                        int w=CountOccupied(work)>=9?2:mode==TrayMode.Challenge?14:mode==TrayMode.Tactical?10:8;
+                        int w=mode==TrayMode.Challenge?14:mode==TrayMode.Rescue?2:mode==TrayMode.Tactical?10:8;
                         w+=Math.Min(1,shapeCounts[s]);
                         parts[count]=Piece.Cached((Shape)s,layer,layer);destinations[count]=empty;
                         weights[count++]=w;total+=w;
@@ -396,7 +415,7 @@ namespace NestPop.Core
                         int w;
                         switch(mode)
                         {
-                            case TrayMode.Constructor:w=clear?18:prepare?35:25;break;
+                            case TrayMode.Constructor:w=clear?10:prepare?25:18;break;
                             case TrayMode.Combo:w=clear?80:prepare?44:12;break;
                             case TrayMode.Tactical:w=clear?6:prepare?15:10;break;
                             case TrayMode.Preparation:w=clear?2:prepare?38:14;break;
