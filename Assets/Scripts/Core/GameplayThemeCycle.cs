@@ -5,7 +5,7 @@ namespace NestPop.Core
     {
         public const int Count=24;
         private const int BagSize=Count-1;
-        public const long ScoreInterval=5000;
+        public const long ScoreInterval=10000;
         public static long Stage(long score)=>System.Math.Max(0,score)/ScoreInterval;
         public static int Index(long score,bool automatic,uint seed=1)
         {

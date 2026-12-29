@@ -62,6 +62,7 @@ namespace NestPop.Core
         public bool DailySolved=>IsDailyPuzzle&&DailyRemaining==0&&Occupied==0;
         private int refillCount;
         private int[] trayHistory;
+        private int crowdedTrays, previousOccupied, previousMode=-1;
         public SmartGenerator.GenerationReport LastGeneration { get; private set; }
         public int RefillCount=>refillCount;
         // Initial deal is not a completed set; daily supply has its own persisted cursor.
@@ -119,6 +120,7 @@ namespace NestPop.Core
             if(IsDailyPuzzle)return snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture);
             // Optional v10 extension. Old snapshots without history still load.
             if(trayHistory!=null)snapshot+=";h:"+string.Join(",",trayHistory.Select(n=>n.ToString(CultureInfo.InvariantCulture)));
+            if(AdaptiveDifficulty)snapshot+=";v2:"+crowdedTrays+","+previousOccupied+","+previousMode;
             return snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();
@@ -140,7 +142,7 @@ namespace NestPop.Core
             try
             {
                 var f=snapshot.Split(';');
-                if((f.Length!=10&&f.Length!=11)||f[0]!="10"||(f[6]!="0"&&f[6]!="1"))return false;
+                if((f.Length!=10&&f.Length!=11&&f.Length!=12)||f[0]!="10"||(f[6]!="0"&&f[6]!="1"))return false;
                 var restored=new Game{rng=uint.Parse(f[1],CultureInfo.InvariantCulture),Score=long.Parse(f[2],CultureInfo.InvariantCulture),Combo=int.Parse(f[3],CultureInfo.InvariantCulture)};
                 restored.AdaptiveDifficulty=f[6]=="1";
                 restored.refillCount=int.Parse(f[7],CultureInfo.InvariantCulture);
@@ -169,12 +171,13 @@ namespace NestPop.Core
                 else
                 {
                     if(f[9]!="0"||restored.tray.All(p=>p==null))return false;
-                    if(f.Length==11)
+                    if(f.Length>=11)
                     {
                         if(!restored.AdaptiveDifficulty||!f[10].StartsWith("h:",StringComparison.Ordinal))return false;
                         var h=f[10].Substring(2).Split(',');
-                        if(h.Length!=SmartGenerator.HistorySize)return false;
-                        restored.trayHistory=new int[h.Length];
+                        if(h.Length!=6&&h.Length!=SmartGenerator.HistorySize)return false;
+                        restored.trayHistory=new int[SmartGenerator.HistorySize];
+                        for(int i=0;i<restored.trayHistory.Length;i++)restored.trayHistory[i]=-1;
                         for(int i=0;i<h.Length;i++)
                         {
                             int n=int.Parse(h[i],CultureInfo.InvariantCulture);
@@ -182,6 +185,15 @@ namespace NestPop.Core
                             restored.trayHistory[i]=n;
                         }
                     }
+                }
+                if(f.Length==12)
+                {
+                    if(restored.IsDailyPuzzle||!restored.AdaptiveDifficulty||!f[11].StartsWith("v2:",StringComparison.Ordinal))return false;
+                    var m=f[11].Substring(3).Split(',');if(m.Length!=3)return false;
+                    restored.crowdedTrays=int.Parse(m[0],CultureInfo.InvariantCulture);
+                    restored.previousOccupied=int.Parse(m[1],CultureInfo.InvariantCulture);
+                    restored.previousMode=int.Parse(m[2],CultureInfo.InvariantCulture);
+                    if(restored.crowdedTrays<0||restored.crowdedTrays>100||restored.previousOccupied<0||restored.previousOccupied>BoardSize||restored.previousMode< -1||restored.previousMode>6)return false;
                 }
                 game=restored;return true;
             }
@@ -204,7 +216,9 @@ namespace NestPop.Core
             Piece[] next;
             if(AdaptiveDifficulty)
             {
-                next=SmartGenerator.GenerateStrategic(board,Next,Score/10,Combo,refillCount,trayHistory,out var report);
+                crowdedTrays=Occupied>=12?System.Math.Min(100,crowdedTrays+1):0;
+                next=SmartGenerator.GenerateStrategic(board,Next,Score/10,Combo,refillCount,trayHistory,out var report,crowdedTrays,previousOccupied,previousMode);
+                previousOccupied=Occupied;previousMode=(int)report.Mode;
                 LastGeneration=report;
                 if(trayHistory==null)
                 {

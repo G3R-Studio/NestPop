@@ -184,11 +184,11 @@ public class CoreTests
         Assert.AreEqual(24,GameplayThemeCycle.Count);
         long[] thresholds=new long[bagSize*3+1];
         for(int i=0;i<thresholds.Length;i++)
-            thresholds[i]=(i+1)*5000L;
+            thresholds[i]=(i+1)*10000L;
         for(uint seed=1;seed<=20;seed++)
         {
             var seen=new System.Collections.Generic.HashSet<int>();
-            Assert.AreEqual(0,GameplayThemeCycle.Index(4999,true,seed));
+            Assert.AreEqual(0,GameplayThemeCycle.Index(9999,true,seed));
             int previous=0;
             for(int i=0;i<bagSize*3;i++)
             {

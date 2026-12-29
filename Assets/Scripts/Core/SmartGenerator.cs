@@ -99,7 +99,7 @@ namespace NestPop.Core
             {25,15,20,15,10,10,5},
             {15,15,20,15,10,10,15}
         };
-        public const int HistorySize=6;
+        public const int HistorySize=16;
         public const int StrategicBudget=1600;
         private const int CandidateBudget=240, CandidateCount=14;
         private const int OrdinaryCandidates=5, PressureCandidates=9;
@@ -121,7 +121,7 @@ namespace NestPop.Core
             public bool Complete;
             public int Nodes,FirstMoves,WinningFirstMoves,WinningPaths,DeadPaths;
             public int MaxClears,MinClears,MaxCombo,MaxChain,MaxJoins,UsefulPieces,MinUsefulPieces;
-            public int PreparedStacks,ComboPaths,ContinuationPaths,BestFreeCells;
+            public int PreparedStacks,ComboPaths,ContinuationPaths,BestFreeCells,FutureReady,ContinuedClears;
             public long ScorePotential;
             public int ForcedPlacements=>Game.TraySize-MaxJoins;
             public bool Playable=>WinningPaths>0;
@@ -157,7 +157,7 @@ namespace NestPop.Core
         }
 
         public static Piece[] GenerateStrategic(Piece[] board,Func<uint> next,long score,int combo,
-            int refillCount,int[] history,out GenerationReport report)
+            int refillCount,int[] history,out GenerationReport report,int crowdedTrays=0,int previousOccupied=0,int previousMode=-1)
         {
             int occupied=CountOccupied(board),shapes=AvailableShapes(score);
             var mode=ChooseMode(occupied,next());
@@ -176,8 +176,12 @@ namespace NestPop.Core
                 if(pressure>0&&wave<(uint)(pressure*12)&&target!=TrayDifficulty.Critical)
                     target=(TrayDifficulty)((int)target+1);
             }
-            if(combo>0&&ready>0&&next()%100u<10u&&mode==TrayMode.Random)
-                mode=TrayMode.Combo;
+            // Replan from actual board after every tray; never reserve pieces blindly.
+            uint scenario=next()%100u;
+            if(combo>0&&ready>0&&scenario<(combo>=3?85u:65u))mode=TrayMode.Combo;
+            else if(occupied>=12&&crowdedTrays>=2&&scenario<75u)mode=ready>0?TrayMode.Rescue:TrayMode.Preparation;
+            else if(previousOccupied-occupied>=2&&scenario<65u)mode=TrayMode.Constructor;
+            else if(previousMode==(int)TrayMode.Preparation&&ready>0&&scenario<70u)mode=TrayMode.Combo;
             // Combo intent needs something the player has already assembled.
             // If not, leave the draw random rather than manufacture a reward.
             if(mode==TrayMode.Combo&&ready<2&&!(combo>0&&ready>0))mode=TrayMode.Random;
@@ -213,11 +217,11 @@ namespace NestPop.Core
             // Ordinary trays sample fewer alternatives; do not silently optimize
             // every deal. Packed boards get additional attempts for solvability.
             int limit=mode==TrayMode.Combo||mode==TrayMode.Rescue?CandidateCount:
-                free<3?PressureCandidates:OrdinaryCandidates;
+                free<=7?PressureCandidates:OrdinaryCandidates;
             for(int attempt=0;attempt<limit&&budget>0;attempt++)
             {
                 report.Attempts++;
-                bool raw=mode==TrayMode.Random||mode==TrayMode.Challenge&&attempt%3!=2
+                bool raw=mode==TrayMode.Random&&(free>=8||attempt%2==0)||mode==TrayMode.Challenge&&attempt%3!=2
                     ||mode==TrayMode.Tactical&&attempt%2==0
                     ||(mode==TrayMode.Constructor||mode==TrayMode.Preparation)&&attempt%3==2;
                 if(raw)
@@ -251,11 +255,11 @@ namespace NestPop.Core
                 }
                 // Stop at a good-enough witness instead of seeking maximum help.
                 // Random draws stay genuinely random, even if a lucky combo exists.
-                if(mode==TrayMode.Random&&penalty<20&&(free>=8||free>=3&&p.MaxJoins>=1||free<3&&p.Complete&&p.Difficulty==target))break;
+                if(mode==TrayMode.Random&&penalty<20&&(free>=8||p.BestFreeCells>=free&&p.MaxJoins>=2))break;
                 if(mode==TrayMode.Combo&&p.Complete&&p.MaxChain==3&&penalty<20)break;
                 if(p.Complete&&penalty<20&&mode!=TrayMode.Combo&&mode!=TrayMode.Random&&
                     mode!=TrayMode.Rescue&&MeetsIntent(mode,p,free,combo)&&
-                    (free>=8||free>=3&&p.MaxJoins>=1||free<3&&p.Difficulty==target))break;
+                    (free>=8||p.BestFreeCells>=free&&p.MaxJoins>=2))break;
             }
             if(!found)
             {
@@ -308,7 +312,9 @@ namespace NestPop.Core
             int rank=(p.Complete?30:0)-distance*(free<3?22:5);
             int spread=(p.UsefulPieces-p.MinUsefulPieces)*8+(p.MaxClears-p.MinClears)*6;
             // Reward useful moves on crowded boards without guaranteeing clears.
-            if(free<=7)rank+=Math.Min(2,p.MaxClears)*18+Math.Min(2,p.MaxJoins)*8;
+            if(free<=7)rank+=p.MaxClears*32+p.MaxJoins*14+Math.Max(0,p.BestFreeCells-free)*30;
+            rank+=Math.Min(4,p.FutureReady)*12;
+            if(combo>0&&p.ContinuationPaths>0)rank+=80+p.ContinuedClears*35;
             switch(mode)
             {
                 case TrayMode.Random:return rank;
@@ -323,8 +329,7 @@ namespace NestPop.Core
                 case TrayMode.Challenge:return rank+difficulty*25+spread+
                     (p.DeadPaths>0?28:0)-p.MaxClears*22-p.MaxChain*12-
                     (free>=8?p.MaxJoins*10:0);
-                case TrayMode.Rescue:return rank+Math.Min(1,Math.Max(0,p.BestFreeCells-free))*60-
-                    Math.Max(0,p.BestFreeCells-free-1)*30-Math.Max(0,p.MaxClears-1)*25;
+                case TrayMode.Rescue:return rank+Math.Max(0,p.BestFreeCells-free)*65+p.MaxClears*20;
                 default:return rank;
             }
         }
@@ -370,7 +375,7 @@ namespace NestPop.Core
                     for(int s=0;s<shapes;s++)
                     for(int layer=0;layer<4;layer++)
                     {
-                        int w=mode==TrayMode.Challenge?14:mode==TrayMode.Tactical?10:8;
+                        int w=CountOccupied(work)>=9?2:mode==TrayMode.Challenge?14:mode==TrayMode.Tactical?10:8;
                         w+=Math.Min(1,shapeCounts[s]);
                         parts[count]=Piece.Cached((Shape)s,layer,layer);destinations[count]=empty;
                         weights[count++]=w;total+=w;
@@ -391,12 +396,12 @@ namespace NestPop.Core
                         int w;
                         switch(mode)
                         {
-                            case TrayMode.Constructor:w=clear?4:slot==0?25:12;break;
+                            case TrayMode.Constructor:w=clear?18:prepare?35:25;break;
                             case TrayMode.Combo:w=clear?80:prepare?44:12;break;
                             case TrayMode.Tactical:w=clear?6:prepare?15:10;break;
                             case TrayMode.Preparation:w=clear?2:prepare?38:14;break;
                             case TrayMode.Challenge:w=clear?2:6;break;
-                            case TrayMode.Rescue:w=clear?(slot==0?60:3):15;break;
+                            case TrayMode.Rescue:w=clear?65:prepare?35:20;break;
                             default:w=10;break;
                         }
                         // Avoid giving identical crowded roots extra lottery
@@ -456,7 +461,9 @@ namespace NestPop.Core
                 p.PreparedStacks=Math.Max(p.PreparedStacks,prepared);
                 p.BestFreeCells=Math.Max(p.BestFreeCells,work.Length-occupied);
                 p.ScorePotential=Math.Max(p.ScorePotential,score);
-                if(extendsCombo)p.ContinuationPaths++;
+                if(extendsCombo){p.ContinuationPaths++;p.ContinuedClears=Math.Max(p.ContinuedClears,Math.Min(clears,bestCombo));}
+                int ready=0;foreach(var root in work)if(root!=null&&root.Outer-root.Inner==2)ready++;
+                p.FutureReady=Math.Max(p.FutureReady,ready);
                 if(bestChain>=2||extendsCombo)p.ComboPaths++;
                 return true;
             }
