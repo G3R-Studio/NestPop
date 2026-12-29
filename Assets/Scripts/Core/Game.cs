@@ -120,7 +120,7 @@ namespace NestPop.Core
             if(IsDailyPuzzle)return snapshot+";"+fixedRoots.ToString(CultureInfo.InvariantCulture);
             // Optional v10 extension. Old snapshots without history still load.
             if(trayHistory!=null)snapshot+=";h:"+string.Join(",",trayHistory.Select(n=>n.ToString(CultureInfo.InvariantCulture)));
-            if(AdaptiveDifficulty)snapshot+=";v2:"+crowdedTrays+","+previousOccupied+","+previousMode;
+            if(AdaptiveDifficulty&&trayHistory!=null)snapshot+=";v2:"+crowdedTrays+","+previousOccupied+","+previousMode;
             return snapshot;
         }
         private static string Encode(Piece p) => p == null ? "-" : p.ToString();

@@ -136,7 +136,7 @@ namespace NestPop.Core
             public TrayMode Mode;
             public TrayDifficulty Target;
             public TrayPotential Potential;
-            public int Occupied,Attempts,Nodes,Pressure;
+            public int Occupied,Attempts,Nodes,Pressure,ForecastNodes;
             public bool Fallback;
             public override string ToString()
             {
@@ -176,6 +176,9 @@ namespace NestPop.Core
             // Each candidate is sampled from a different proposal distribution.
             // No proposal is a required scenario or a guaranteed reward.
             int offset=(int)(next()%5u);
+            int forecastBudget=2100;
+            var futureBoard=new Piece[board.Length];
+            var futureTray=new Piece[Game.TraySize];
             report=new GenerationReport{Mode=TrayMode.Random,Target=TrayDifficulty.Normal,Occupied=occupied};
             for(int attempt=0;attempt<CandidateCount&&budget>0;attempt++)
             {
@@ -207,6 +210,9 @@ namespace NestPop.Core
                 // cap all benefits, and keep a meaningful random component.
                 int rank=OpportunityRank(p,occupied,combo)-(Math.Min(120,HistoryPenalty(signature,history)))
                     +(int)(next()%41u);
+                int forecastAllowance=Math.Min(150,forecastBudget),forecastRemaining=forecastAllowance;
+                rank+=Forecast(board,candidate,shapes,combo,work,futureBoard,futureTray,ref forecastRemaining);
+                forecastBudget-=forecastAllowance-forecastRemaining;
                 if(rank>bestRank)
                 {
                     bestRank=rank;Array.Copy(candidate,best,best.Length);
@@ -214,6 +220,7 @@ namespace NestPop.Core
                 }
             }
             report.Nodes=StrategicBudget-budget;
+            report.ForecastNodes=2100-forecastBudget;
             if(bestRank==int.MinValue)
             {
                 // A legal witness, not an automatic clear or loss.
@@ -228,6 +235,91 @@ namespace NestPop.Core
                 int j=(int)(next()%(uint)(i+1));var t=best[i];best[i]=best[j];best[j]=t;
             }
             return best;
+        }
+
+        // Sample three legal play styles, then two subsequent hypothetical deals.
+        // Forecast never advances the live RNG or commits a future deal.
+        private static int Forecast(Piece[] board,Piece[] tray,int shapes,int combo,
+            Piece[] work,Piece[] scratch,Piece[] future,ref int budget)
+        {
+            int viable=0,styles=0;
+            uint seed=unchecked((uint)TraySignature(tray)+0x9E3779B9u);
+            for(int style=0;style<3&&budget>=30;style++)
+            {
+                Array.Copy(board,work,board.Length);
+                int streak=combo;
+                if(!ForecastPlay(work,tray,style,ref streak))continue;
+                styles++;
+                bool survives=true;
+                for(int horizon=0;horizon<2;horizon++)
+                {
+                    if(budget<15){survives=false;break;}
+                    // Independent random draw plus one compatible proposal.
+                    for(int i=0;i<future.Length;i++)
+                    {
+                        seed=ForecastNext(seed);
+                        int n=(int)(seed%(uint)(shapes*4));
+                        future[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
+                    }
+                    int compatible=0;
+                    Piece offer=null;
+                    for(int i=0;i<work.Length;i++)
+                    {
+                        var root=work[i];
+                        if(root==null||(int)root.Shape>=shapes)continue;
+                        for(int side=0;side<2;side++)
+                        {
+                            int layer=side==0?root.Inner-1:root.Outer+1;
+                            if(layer<0||layer>3)continue;
+                            seed=ForecastNext(seed);
+                            if(seed%(uint)++compatible==0)offer=Piece.Cached(root.Shape,layer,layer);
+                        }
+                    }
+                    if(offer!=null&&horizon==0)future[0]=offer;
+                    Array.Copy(work,scratch,work.Length);
+                    int allowance=Math.Min(25,budget),remaining=allowance;
+                    var p=EvaluatePotential(scratch,future,streak,ref remaining);
+                    budget-=allowance-remaining;
+                    if(!p.Playable||!ForecastPlay(work,future,style,ref streak)){survives=false;break;}
+                }
+                if(survives)viable++;
+            }
+            // Small capped bonus for robust alternatives, never a survival guarantee.
+            return styles*2+viable*4;
+        }
+
+        private static uint ForecastNext(uint x)
+        {
+            x^=x<<13;x^=x>>17;x^=x<<5;return x;
+        }
+
+        private static bool ForecastPlay(Piece[] board,Piece[] tray,int style,ref int combo)
+        {
+            int mask=0;
+            for(int step=0;step<tray.Length;step++)
+            {
+                int best=int.MinValue,slot=-1,cell=-1;
+                Piece selected=null;
+                for(int i=0;i<tray.Length;i++)
+                {
+                    if((mask&(1<<i))!=0)continue;
+                    for(int j=0;j<board.Length;j++)
+                    {
+                        var root=board[j];
+                        var joined=root==null?tray[i]:Piece.Join(root,tray[i]);
+                        if(joined==null)continue;
+                        int rank=style==0?(root==null?0:joined.Complete?40:20):
+                            style==1?(root==null?0:joined.Complete?30+Math.Min(combo,10)*3:joined.Outer-joined.Inner==2?25:10):
+                            (root==null?8:joined.Complete?15:joined.Outer-joined.Inner==2?30:20);
+                        if(rank>best){best=rank;slot=i;cell=j;selected=joined;}
+                    }
+                }
+                if(slot<0)return false;
+                mask|=1<<slot;
+                board[cell]=selected.Complete?null:selected;
+                combo=selected.Complete?(combo==int.MaxValue?combo:combo+1):0;
+            }
+            return true;
         }
 
         private static int OpportunityRank(TrayPotential p,int occupied,int combo)

@@ -776,6 +776,57 @@ public class StrategicGeneratorTests
         Assert.Less(triples,24,"Triple clears should be occasional, not automatic");
     }
 
+    [Test] public void ClassicForecastIsBoundedAndDeterministic()
+    {
+        var board=new Piece[Game.BoardSize];
+        board[0]=new Piece(Shape.Circle,2,0);
+        board[1]=new Piece(Shape.Square,2,1);
+        var original=(Piece[])board.Clone();
+        var a=SmartGenerator.GenerateStrategic(board,Rng(123),0,2,0,null,out var first);
+        var b=SmartGenerator.GenerateStrategic(board,Rng(123),0,2,0,null,out var second);
+        Assert.AreEqual(SmartGenerator.TraySignature(a),SmartGenerator.TraySignature(b));
+        Assert.Greater(first.ForecastNodes,0);
+        Assert.LessOrEqual(first.ForecastNodes,2100);
+        Assert.AreEqual(first.ForecastNodes,second.ForecastNodes);
+        CollectionAssert.AreEqual(original,board);
+    }
+
+    [Test] public void ClassicSimulationAcrossPlayerStyles()
+    {
+        for(int style=0;style<4;style++)
+        {
+            long score=0,occupancy=0;int moves=0,losses=0,peakCombo=0,packed=0;
+            for(uint seed=1;seed<=24;seed++)
+            {
+                var game=new Game(seed);var random=new System.Random((int)seed);
+                for(int turn=0;turn<300&&!game.IsOver;turn++)
+                {
+                    int best=int.MinValue,slot=-1,cell=-1;
+                    for(int i=0;i<Game.TraySize;i++)
+                    for(int j=0;j<Game.BoardSize;j++)
+                    {
+                        if(!game.CanMove(true,i,j))continue;
+                        var root=game.Board(j);
+                        var joined=root==null?game.Tray(i):Piece.Join(root,game.Tray(i));
+                        int rank=style==0?0:style==1?(root==null?0:joined.Complete?40:20):
+                            style==2?(root==null?0:joined.Complete?50+System.Math.Min(game.Combo,10):10):
+                            (root==null?5:joined.Complete?15:joined.Outer-joined.Inner==2?35:20);
+                        rank=rank*100+random.Next(100);
+                        if(rank>best){best=rank;slot=i;cell=j;}
+                    }
+                    Assert.GreaterOrEqual(slot,0);
+                    Assert.IsTrue(game.Move(true,slot,cell));
+                    moves++;occupancy+=game.Occupied;
+                    if(game.Occupied>=14)packed++;
+                    peakCombo=System.Math.Max(peakCombo,game.Combo);
+                }
+                score+=game.Score;if(game.IsOver)losses++;
+            }
+            TestContext.WriteLine("style="+style+" avgScore="+score/24+" avgOccupied="+(double)occupancy/moves+
+                " packedFraction="+(double)packed/moves+" losses="+losses+" maxCombo="+peakCombo+" moves="+moves);
+        }
+    }
+
     [Test] public void ClassicV3DoesNotSchedulePressure()
     {
         var board=new Piece[Game.BoardSize];
