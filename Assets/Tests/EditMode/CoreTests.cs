@@ -776,6 +776,26 @@ public class StrategicGeneratorTests
         Assert.Less(triples,24,"Triple clears should be occasional, not automatic");
     }
 
+    [Test] public void IndependentClassicDrawDoesNotOptimizeForBoard()
+    {
+        var empty=new Piece[Game.BoardSize];
+        var occupied=new Piece[Game.BoardSize];
+        occupied[0]=new Piece(Shape.Circle,2,0);
+        occupied[1]=new Piece(Shape.Square,2,1);
+        int independent=0;
+        for(uint seed=1;seed<=64;seed++)
+        {
+            var a=SmartGenerator.GenerateStrategic(empty,Rng(seed),0,0,0,null,out var first);
+            var b=SmartGenerator.GenerateStrategic(occupied,Rng(seed),0,0,0,null,out var second);
+            Assert.AreEqual(first.IndependentDraw,second.IndependentDraw);
+            if(!first.IndependentDraw)continue;
+            independent++;
+            Assert.AreEqual(SmartGenerator.TraySignature(a),SmartGenerator.TraySignature(b));
+        }
+        Assert.Greater(independent,0);
+        Assert.Less(independent,64);
+    }
+
     [Test] public void ClassicForecastIsBoundedAndDeterministic()
     {
         var board=new Piece[Game.BoardSize];
@@ -795,11 +815,11 @@ public class StrategicGeneratorTests
     {
         for(int style=0;style<4;style++)
         {
-            long score=0,occupancy=0;int moves=0,losses=0,peakCombo=0,packed=0;
+            long score=0,occupancy=0;int moves=0,losses=0,peakCombo=0,packed=0,relaxed=0;
             for(uint seed=1;seed<=24;seed++)
             {
                 var game=new Game(seed);var random=new System.Random((int)seed);
-                for(int turn=0;turn<300&&!game.IsOver;turn++)
+                for(int turn=0;turn<450&&!game.IsOver;turn++)
                 {
                     int best=int.MinValue,slot=-1,cell=-1;
                     for(int i=0;i<Game.TraySize;i++)
@@ -818,12 +838,13 @@ public class StrategicGeneratorTests
                     Assert.IsTrue(game.Move(true,slot,cell));
                     moves++;occupancy+=game.Occupied;
                     if(game.Occupied>=14)packed++;
+                    if(game.Occupied<=6)relaxed++;
                     peakCombo=System.Math.Max(peakCombo,game.Combo);
                 }
                 score+=game.Score;if(game.IsOver)losses++;
             }
             TestContext.WriteLine("style="+style+" avgScore="+score/24+" avgOccupied="+(double)occupancy/moves+
-                " packedFraction="+(double)packed/moves+" losses="+losses+" maxCombo="+peakCombo+" moves="+moves);
+                " packedFraction="+(double)packed/moves+" relaxedFraction="+(double)relaxed/moves+" losses="+losses+" maxCombo="+peakCombo+" moves="+moves);
         }
     }
 

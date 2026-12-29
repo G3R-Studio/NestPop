@@ -137,7 +137,7 @@ namespace NestPop.Core
             public TrayDifficulty Target;
             public TrayPotential Potential;
             public int Occupied,Attempts,Nodes,Pressure,ForecastNodes;
-            public bool Fallback;
+            public bool Fallback,IndependentDraw;
             public override string ToString()
             {
                 var p=Potential;
@@ -160,8 +160,7 @@ namespace NestPop.Core
         public static Piece[] GenerateStrategic(Piece[] board,Func<uint> next,long score,int combo,
             int refillCount,int[] history,out GenerationReport report,int crowdedTrays=0,int previousOccupied=0,int previousMode=-1)
         {
-            // Classic V3: sample opportunities, not a prescribed difficulty or outcome.
-            // Session length, previous mode and occupancy trend never prescribe pressure.
+            // V3.1: fixed proposal probabilities, no pressure or occupancy target.
             int shapes=AvailableShapes(score);
             int occupied=CountOccupied(board),free=board.Length-occupied;
             var work=new Piece[board.Length];
@@ -172,30 +171,25 @@ namespace NestPop.Core
             var candidate=new Piece[Game.TraySize];
             var best=new Piece[Game.TraySize];
             var seen=new int[CandidateCount];
-            int seenCount=0,budget=StrategicBudget,bestRank=int.MinValue;
-            // Each candidate is sampled from a different proposal distribution.
-            // No proposal is a required scenario or a guaranteed reward.
-            int offset=(int)(next()%5u);
+            int seenCount=0,budget=StrategicBudget,totalWeight=0;
+            bool independent=next()%100u<35u,found=false;
             int forecastBudget=2100;
             var futureBoard=new Piece[board.Length];
             var futureTray=new Piece[Game.TraySize];
             report=new GenerationReport{Mode=TrayMode.Random,Target=TrayDifficulty.Normal,Occupied=occupied};
-            for(int attempt=0;attempt<CandidateCount&&budget>0;attempt++)
+            int limit=free>=3?5:10;
+            for(int attempt=0;attempt<limit&&budget>0;attempt++)
             {
                 report.Attempts++;
-                int proposal=(attempt+offset)%5;
-                var mode=proposal==0?TrayMode.Random:proposal==1?TrayMode.Constructor:
-                    proposal==2?TrayMode.Tactical:proposal==3?TrayMode.Preparation:TrayMode.Combo;
-                if(proposal==0)
+                bool raw=independent&&attempt<3;
+                // Raw deals are truly independent if playable. Otherwise
+                // sample mixed deals; a constructed witness is a last resort.
+                if(free<3&&attempt>=5)
                 {
-                    for(int i=0;i<candidate.Length;i++)
-                    {
-                        int n=(int)(next()%(uint)(shapes*4));
-                        candidate[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
-                    }
+                    if(!BuildIntent(board,work,candidate,next,shapes,TrayMode.Tactical,attempt,
+                        parts,destinations,weights,shapeCounts,true))continue;
                 }
-                else if(!BuildIntent(board,work,candidate,next,shapes,mode,attempt,parts,destinations,weights,shapeCounts,true))
-                    continue;
+                else BuildMixedTray(board,work,candidate,next,shapes,!raw);
                 int signature=TraySignature(candidate);
                 bool duplicate=false;
                 for(int i=0;i<seenCount;i++)if(seen[i]==signature){duplicate=true;break;}
@@ -206,25 +200,30 @@ namespace NestPop.Core
                 var p=EvaluatePotential(work,candidate,combo,ref remaining);
                 budget-=allowance-remaining;
                 if(!p.Playable)continue;
-                // Prefer choice, not maximal reward: count distinct outcomes,
-                // cap all benefits, and keep a meaningful random component.
-                int rank=OpportunityRank(p,occupied,combo)-(Math.Min(120,HistoryPenalty(signature,history)))
-                    +(int)(next()%41u);
                 int forecastAllowance=Math.Min(150,forecastBudget),forecastRemaining=forecastAllowance;
-                rank+=Forecast(board,candidate,shapes,combo,work,futureBoard,futureTray,ref forecastRemaining);
+                int forecast=Forecast(board,candidate,shapes,combo,work,futureBoard,futureTray,ref forecastRemaining);
                 forecastBudget-=forecastAllowance-forecastRemaining;
-                if(rank>bestRank)
+                if(raw)
                 {
-                    bestRank=rank;Array.Copy(candidate,best,best.Length);
-                    report.Potential=p;report.Mode=mode;
+                    // Do not optimize a lucky or unlucky independent draw.
+                    Array.Copy(candidate,best,best.Length);report.Potential=p;
+                    report.IndependentDraw=true;found=true;break;
+                }
+                // Weighted reservoir lottery: every playable candidate retains
+                // a chance. No reward for maximum clears, joins, or combo.
+                int weight=OpportunityWeight(p,signature,history,forecast);
+                totalWeight+=weight;
+                if(next()%(uint)totalWeight<(uint)weight)
+                {
+                    Array.Copy(candidate,best,best.Length);
+                    report.Potential=p;report.Mode=TrayMode.Tactical;found=true;
                 }
             }
             report.Nodes=StrategicBudget-budget;
             report.ForecastNodes=2100-forecastBudget;
-            if(bestRank==int.MinValue)
+            if(!found)
             {
-                // A legal witness, not an automatic clear or loss.
-                best=BuildRecovery(board,next,shapes,true)??BuildRecovery(board,next,6,true)
+                best=BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6)
                     ??throw new InvalidOperationException("Invalid board: no recovery sequence");
                 int remaining=CandidateBudget;
                 report.Potential=AnalyzePotential(board,best,combo,ref remaining);
@@ -235,6 +234,55 @@ namespace NestPop.Core
                 int j=(int)(next()%(uint)(i+1));var t=best[i];best[i]=best[j];best[j]=t;
             }
             return best;
+        }
+
+        // Adaptive deals offer two or three compatible pieces (80% three).
+        // Each offer is chosen uniformly among distinct compatible layer codes,
+        // never by whether it clears a root. Random slots remain unconditional.
+        private static void BuildMixedTray(Piece[] board,Piece[] work,Piece[] tray,
+            Func<uint> next,int shapes,bool adaptive)
+        {
+            Array.Copy(board,work,board.Length);
+            int mask=0;
+            if(adaptive)
+            {
+                mask=7;
+                if(next()%100u>=80u)mask^=1<<(int)(next()%3u);
+            }
+            for(int i=0;i<tray.Length;i++)
+            {
+                int code=(int)(next()%(uint)(shapes*4));
+                if((mask&(1<<i))!=0)
+                {
+                    uint options=0;
+                    foreach(var root in work)
+                    {
+                        if(root==null||(int)root.Shape>=shapes)continue;
+                        int offset=(int)root.Shape*4;
+                        if(root.Inner>0)options|=1u<<(offset+root.Inner-1);
+                        if(root.Outer<3)options|=1u<<(offset+root.Outer+1);
+                    }
+                    int count=0;
+                    for(uint bits=options;bits!=0;bits&=bits-1u)count++;
+                    if(count>0)
+                    {
+                        int pick=(int)(next()%(uint)count);
+                        for(int n=0;n<shapes*4;n++)
+                            if((options&(1u<<n))!=0&&pick--==0){code=n;break;}
+                    }
+                }
+                var piece=Piece.Cached((Shape)(code/4),code%4,code%4);
+                tray[i]=piece;
+                int empty=-1;bool placed=false;
+                for(int j=0;j<work.Length;j++)
+                {
+                    if(work[j]==null){if(empty<0)empty=j;continue;}
+                    var joined=Piece.Join(work[j],piece);
+                    if(joined==null)continue;
+                    work[j]=joined.Complete?null:joined;placed=true;break;
+                }
+                if(!placed&&empty>=0)work[empty]=piece;
+            }
         }
 
         // Sample three legal play styles, then two subsequent hypothetical deals.
@@ -322,22 +370,13 @@ namespace NestPop.Core
             return true;
         }
 
-        private static int OpportunityRank(TrayPotential p,int occupied,int combo)
+        private static int OpportunityWeight(TrayPotential p,int signature,int[] history,int forecast)
         {
-            // Different move orders can reach different outcomes. Count distinct
-            // types rather than counting permutations of the same outcome.
             int types=0;
             for(uint bits=p.OutcomeKinds;bits!=0;bits&=bits-1u)types++;
-            int rank=Math.Min(5,types)*9+Math.Min(4,p.WinningFirstMoves)*5;
-            rank+=Math.Min(2,p.MaxJoins)*10;
-            rank+=Math.Min(1,p.MaxClears)*9;
-            rank+=Math.Min(2,p.FutureReady)*5;
-            if(combo>0&&p.ContinuationPaths>0)rank+=12;
-            // A tray that can only add roots has little strategic agency.
-            // This is a soft preference, not an occupancy target.
-            if(occupied>0&&p.MaxJoins==0)rank-=24;
-            if(p.Complete)rank+=5;
-            return rank;
+            int weight=100+Math.Min(3,types)*8+Math.Min(3,p.WinningFirstMoves)*4;
+            // Forecast contributes at most six lottery tickets, not a survival target.
+            return Math.Max(20,weight+forecast/3-Math.Min(80,HistoryPenalty(signature,history)));
         }
 
         public static int SessionPressure(int refillCount)=>refillCount<12?0:refillCount<28?1:refillCount<50?2:3;
@@ -523,7 +562,7 @@ namespace NestPop.Core
                     for(int layer=0;layer<4;layer++)
                     {
                         int w=mode==TrayMode.Challenge?14:mode==TrayMode.Rescue?2:mode==TrayMode.Tactical?10:8;
-                        if(opportunities)w=4;
+                        if(opportunities)w=8;
                         w+=Math.Min(1,shapeCounts[s]);
                         parts[count]=Piece.Cached((Shape)s,layer,layer);destinations[count]=empty;
                         weights[count++]=w;total+=w;
@@ -552,7 +591,7 @@ namespace NestPop.Core
                             case TrayMode.Rescue:w=clear?65:prepare?35:20;break;
                             default:w=10;break;
                         }
-                        if(opportunities)w=clear?18:prepare?22:20;
+                        if(opportunities)w=12;
                         // Avoid giving identical crowded roots extra lottery
                         // tickets; their physical cells are interchangeable.
                         int code=(int)root.Shape*10+root.Outer*(root.Outer+1)/2+root.Inner;
