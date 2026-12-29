@@ -177,22 +177,15 @@ namespace NestPop.Presentation
         }
 #endif
         private int activeFinger=-1;
-        private float dragGrabY;
+        private Vector2 dragGrabPosition;
+        private const float DragLift=48f,DragMoveThreshold=10f;
         private Vector2 DragLiftOffset(Vector2 pos)
         {
-            float bottom=BoardRect(Game.BoardSize-1).center.y;
-            float initial=Mathf.Max(0,dragGrabY-bottom);
-            // Increase lift as the pointer moves upward: at the board bottom
-            // the held piece reaches the second row from the top.
-            float boardBottom=BoardRect(Game.BoardSize-1).yMax+10f;
-            float secondRow=BoardRect(Game.BoardWidth).center.y;
-            float span=Mathf.Max(1f,dragGrabY-boardBottom);
-            float extra=Mathf.Max(0,boardBottom-secondRow-initial);
-            float progress=Mathf.Clamp01((dragGrabY-pos.y)/span);
-            float lift=Mathf.Max(0,initial+extra*progress-BoardPitch*.40f);
-            return new Vector2(0,-lift*(reducedEffects?1f:Ease((Time.unscaledTime-grabTime)/.18f)));
+            // Fixed logical offset keeps the figure close to the finger on
+            // every aspect ratio, rather than lifting it toward the board.
+            return new Vector2(0,-DragLift*(reducedEffects?1f:Ease((Time.unscaledTime-grabTime)/.18f)));
         }
-        
+
         private Page statsReturn=Page.Home;
         private int source = -1, hover = -1, flash = -1;
         private bool over;
