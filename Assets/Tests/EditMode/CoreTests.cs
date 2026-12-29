@@ -184,11 +184,11 @@ public class CoreTests
         Assert.AreEqual(24,GameplayThemeCycle.Count);
         long[] thresholds=new long[bagSize*3+1];
         for(int i=0;i<thresholds.Length;i++)
-            thresholds[i]=i==0?5:i==1?12:i==2?20:30+(i-3)*10;
+            thresholds[i]=(i+1)*5000L;
         for(uint seed=1;seed<=20;seed++)
         {
             var seen=new System.Collections.Generic.HashSet<int>();
-            Assert.AreEqual(0,GameplayThemeCycle.Index(4,true,seed));
+            Assert.AreEqual(0,GameplayThemeCycle.Index(4999,true,seed));
             int previous=0;
             for(int i=0;i<bagSize*3;i++)
             {
@@ -736,9 +736,9 @@ public class StrategicGeneratorTests
     }
 
     [TestCase(0,60,15,5,5,5,10,0)]
-    [TestCase(5,45,10,10,10,5,20,0)]
-    [TestCase(9,30,10,10,15,5,30,0)]
-    [TestCase(13,20,5,10,20,5,35,5)]
+    [TestCase(5,40,15,15,15,5,10,0)]
+    [TestCase(9,25,15,20,15,10,10,5)]
+    [TestCase(13,15,15,20,15,10,10,15)]
     public void IntentWeights(int occupied,int random,int constructor,int combo,int tactical,int prep,int challenge,int rescue)
     {
         var actual=new int[7];

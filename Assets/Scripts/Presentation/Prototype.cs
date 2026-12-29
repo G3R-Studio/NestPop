@@ -112,19 +112,21 @@ namespace NestPop.Presentation
         private int dailyWins,sprintWins;
         private readonly SettingsManager settings=new SettingsManager();
         private bool reducedEffects {get=>settings.ReducedEffects;set=>settings.ReducedEffects=value;}
-        private int themeResetSets;
+        private long themeResetScore;
         private string ThemeKey=>mode==Mode.Classic?"nestpop.theme.classic":mode==Mode.Daily?"nestpop.theme.puzzle":"nestpop.theme.sprint";
-        private int MatchSets=>game==null?0:game.CompletedTraySets;
+        private long MatchScore=>game==null?0:game.Score;
         private void LoadThemeProgress(bool fresh)
         {
-            themeResetSets=fresh?0:Mathf.Clamp(PlayerPrefs.GetInt(ThemeKey+".resetSets",0),0,MatchSets);
+            themeResetScore=0;
+            if(!fresh&&long.TryParse(PlayerPrefs.GetString(ThemeKey+".resetScore","0"),out long savedScore))
+                themeResetScore=System.Math.Max(0,System.Math.Min(savedScore,MatchScore));
             themeSeed=fresh?NewSessionSeed():unchecked((uint)PlayerPrefs.GetInt(ThemeKey+".seed",0));
             if(themeSeed==0)themeSeed=NewSessionSeed();
             SaveThemeProgress();
         }
         private void SaveThemeProgress()
         {
-            PlayerPrefs.SetInt(ThemeKey+".resetSets",themeResetSets);
+            PlayerPrefs.SetString(ThemeKey+".resetScore",themeResetScore.ToString(System.Globalization.CultureInfo.InvariantCulture));
             PlayerPrefs.SetInt(ThemeKey+".seed",unchecked((int)themeSeed));
         }
         private MatchRecord challengeSummary=new MatchRecord();

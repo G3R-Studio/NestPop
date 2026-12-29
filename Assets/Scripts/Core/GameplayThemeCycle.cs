@@ -5,16 +5,12 @@ namespace NestPop.Core
     {
         public const int Count=24;
         private const int BagSize=Count-1;
-        private static readonly int[] Thresholds={5,12,20,30,40};
-        public static long Stage(long sets)
-        {
-            for(int i=0;i<Thresholds.Length;i++)if(sets<Thresholds[i])return i;
-            return 5+(sets-40)/10;
-        }
-        public static int Index(long sets,bool automatic,uint seed=1)
+        public const long ScoreInterval=5000;
+        public static long Stage(long score)=>System.Math.Max(0,score)/ScoreInterval;
+        public static int Index(long score,bool automatic,uint seed=1)
         {
             if(!automatic)return 0;
-            long stage=Stage(sets);
+            long stage=Stage(score);
             if(stage==0)return 0;
             long cycle=(stage-1)/BagSize;
             int slot=(int)((stage-1)%BagSize);

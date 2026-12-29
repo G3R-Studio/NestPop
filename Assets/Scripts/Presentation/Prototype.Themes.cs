@@ -13,7 +13,7 @@ namespace NestPop.Presentation
         private int DesiredGameplayTheme()
         {
             return page==Page.Play&&!InLesson&&!over&&game!=null
-                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchSets-themeResetSets),true,themeSeed):0;
+                ? GameplayThemeCycle.Index(System.Math.Max(0,MatchScore-themeResetScore),true,themeSeed):0;
         }
         private void SnapTheme()
         {
@@ -56,7 +56,7 @@ namespace NestPop.Presentation
         private void ResetCurrentTheme()
         {
             if(game==null)return;
-            themeResetSets=MatchSets;
+            themeResetScore=MatchScore;
             // Manual reset never hides or respawns an existing tray.
             if(trayTime>Time.unscaledTime)trayTime=Time.unscaledTime-TrayEnterDuration-.12f;
             SaveThemeProgress();

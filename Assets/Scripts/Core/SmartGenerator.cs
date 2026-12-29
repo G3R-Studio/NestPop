@@ -95,9 +95,9 @@ namespace NestPop.Core
         public enum TrayMode { Random, Constructor, Combo, Tactical, Preparation, Challenge, Rescue }
         private static readonly int[,] ModeWeights={
             {60,15,5,5,5,10,0},
-            {45,10,10,10,5,20,0},
-            {30,10,10,15,5,30,0},
-            {20,5,10,20,5,35,5}
+            {40,15,15,15,5,10,0},
+            {25,15,20,15,10,10,5},
+            {15,15,20,15,10,10,15}
         };
         public const int HistorySize=6;
         public const int StrategicBudget=1600;
@@ -168,7 +168,7 @@ namespace NestPop.Core
             uint wave=next()%100u;
             // Difficulty grows slowly with completed sets. No score-driven
             // rubber banding, no guaranteed relief at the end of a wave.
-            if(occupied>=5)
+            if(occupied>=5&&occupied<=12)
             {
                 if((phase==5||phase==6)&&wave<25&&mode==TrayMode.Random)mode=TrayMode.Challenge;
                 if(pressure>0&&wave<(uint)(pressure*8)&&
@@ -251,15 +251,15 @@ namespace NestPop.Core
                 }
                 // Stop at a good-enough witness instead of seeking maximum help.
                 // Random draws stay genuinely random, even if a lucky combo exists.
-                if(mode==TrayMode.Random&&penalty<20&&(free>=3||p.Complete&&p.Difficulty==target))break;
+                if(mode==TrayMode.Random&&penalty<20&&(free>=8||free>=3&&p.MaxJoins>=1||free<3&&p.Complete&&p.Difficulty==target))break;
                 if(mode==TrayMode.Combo&&p.Complete&&p.MaxChain==3&&penalty<20)break;
                 if(p.Complete&&penalty<20&&mode!=TrayMode.Combo&&mode!=TrayMode.Random&&
                     mode!=TrayMode.Rescue&&MeetsIntent(mode,p,free,combo)&&
-                    (free>=3?p.MaxClears<=1&&p.MaxJoins<=2:p.Difficulty==target))break;
+                    (free>=8||free>=3&&p.MaxJoins>=1||free<3&&p.Difficulty==target))break;
             }
             if(!found)
             {
-                var fallback=BuildRecovery(board,next,shapes)??BuildRecovery(board,next,6)
+                var fallback=BuildRecovery(board,next,shapes,true)??BuildRecovery(board,next,6,true)
                     ??throw new InvalidOperationException("Invalid board: no recovery sequence");
                 Array.Copy(fallback,best,best.Length);
                 // The recovery sequence itself is a witness; this extra capped
@@ -307,26 +307,22 @@ namespace NestPop.Core
             int distance=Math.Abs(difficulty-(int)target);
             int rank=(p.Complete?30:0)-distance*(free<3?22:5);
             int spread=(p.UsefulPieces-p.MinUsefulPieces)*8+(p.MaxClears-p.MinClears)*6;
-            // Only explicit combo and rescue intents should seek clears.
-            // A third easy join is not inherently better than a useful pair.
-            // Penalize gratuitous relief, not the existence of a legal move.
-            int relief=Math.Max(0,p.MaxClears-1)*35+
-                Math.Max(0,p.BestFreeCells-free)*14;
-            int extraJoin=Math.Max(0,p.MaxJoins-2)*18;
+            // Reward useful moves on crowded boards without guaranteeing clears.
+            if(free<=7)rank+=Math.Min(2,p.MaxClears)*18+Math.Min(2,p.MaxJoins)*8;
             switch(mode)
             {
                 case TrayMode.Random:return rank;
                 case TrayMode.Constructor:return rank+Math.Min(2,p.UsefulPieces)*20+
-                    Math.Min(1,p.PreparedStacks)*10-p.MaxClears*14-extraJoin-relief;
+                    Math.Min(1,p.PreparedStacks)*10;
                 case TrayMode.Combo:return rank+p.MaxChain*110+p.MaxClears*42+
                     (combo>0&&p.ContinuationPaths>0?65:0)+Math.Min(8,p.ComboPaths)*3+p.UsefulPieces*8;
                 case TrayMode.Tactical:return rank+Math.Min(2,p.UsefulPieces)*12+spread+
-                    (p.DeadPaths>0?18:0)-relief-extraJoin;
+                    (p.DeadPaths>0?18:0);
                 case TrayMode.Preparation:return rank+Math.Min(1,p.PreparedStacks)*55+
-                    Math.Min(2,p.UsefulPieces)*10-p.MaxClears*24-extraJoin-relief;
+                    Math.Min(2,p.UsefulPieces)*10;
                 case TrayMode.Challenge:return rank+difficulty*25+spread+
                     (p.DeadPaths>0?28:0)-p.MaxClears*22-p.MaxChain*12-
-                    (free>=3?p.MaxJoins*10:0)-relief;
+                    (free>=8?p.MaxJoins*10:0);
                 case TrayMode.Rescue:return rank+Math.Min(1,Math.Max(0,p.BestFreeCells-free))*60-
                     Math.Max(0,p.BestFreeCells-free-1)*30-Math.Max(0,p.MaxClears-1)*25;
                 default:return rank;
@@ -684,7 +680,7 @@ namespace NestPop.Core
 
         // Construct a legal sequence only when random search fails. Avoid clearing
         // stacks unless necessary to guarantee a playable tray.
-        private static Piece[] BuildRecovery(Piece[] board,Func<uint> next,int shapes)
+        private static Piece[] BuildRecovery(Piece[] board,Func<uint> next,int shapes,bool strategic=false)
         {
             var roots=new List<Piece>();
             foreach(var p in board)if(p!=null)roots.Add(p);
@@ -692,7 +688,7 @@ namespace NestPop.Core
             for(int i=0;i<result.Length;i++)
             {
                 // If a free cell exists, consume it with an unconditioned draw.
-                if(roots.Count<board.Length)
+                if(roots.Count<board.Length&&(!strategic||roots.Count<9))
                 {
                     int n=(int)(next()%(uint)(shapes*4));
                     result[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
@@ -717,8 +713,14 @@ namespace NestPop.Core
                         (Piece.Join(root,part).Complete?clears:partial).Add((j,part));
                     }
                 }
-                var choices=partial.Count>0?partial:clears;
-                if(choices.Count==0)return null;
+                var choices=strategic&&clears.Count>0?clears:partial.Count>0?partial:clears;
+                if(choices.Count==0)
+                {
+                    if(roots.Count>=board.Length)return null;
+                    int n=(int)(next()%(uint)(shapes*4));
+                    result[i]=Piece.Cached((Shape)(n/4),n%4,n%4);
+                    roots.Add(result[i]);continue;
+                }
                 var choice=choices[(int)(next()%(uint)choices.Count)];
                 var joined=Piece.Join(roots[choice.index],choice.part);
                 result[i]=choice.part;
