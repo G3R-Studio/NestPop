@@ -776,16 +776,18 @@ public class StrategicGeneratorTests
         Assert.Less(triples,24,"Triple clears should be occasional, not automatic");
     }
 
-    [Test] public void ComboIntentWithoutPreparedRootsFallsBackToRandom()
+    [Test] public void ClassicV3DoesNotSchedulePressure()
     {
         var board=new Piece[Game.BoardSize];
-        uint[] draws={75,0,99,0,1,2,0,0};
-        int index=0;
-        var tray=SmartGenerator.GenerateStrategic(board,()=>draws[(index++)%draws.Length],
-            0,0,0,null,out var report);
-        Assert.AreEqual(SmartGenerator.TrayMode.Random,report.Mode);
-        Assert.IsTrue(report.Potential.Playable);
+        board[0]=new Piece(Shape.Circle,1,1);
+        var a=SmartGenerator.GenerateStrategic(board,Rng(123),0,0,0,null,out var first);
+        var b=SmartGenerator.GenerateStrategic(board,Rng(123),0,0,100,null,out var later,8,15,5);
+        Assert.AreEqual(SmartGenerator.TraySignature(a),SmartGenerator.TraySignature(b));
+        Assert.AreEqual(0,first.Pressure);
+        Assert.AreEqual(0,later.Pressure);
+        Assert.IsTrue(first.Potential.Playable);
     }
+
 
     [Test] public void ComboIsAvailableOnSpaciousBoardAndCanContinueStreak()
     {
